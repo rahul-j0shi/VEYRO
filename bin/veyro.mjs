@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { config as loadEnv } from 'dotenv';
 import { REPO_ROOT } from '../core/paths.mjs';
 import { listOutreach, draftOutreach, claimOutreach, confirmOutreach, pendingOutreach, markReplied, createDueFollowups } from '../core/outreach.mjs';
 import { getConnector } from '../core/registry.mjs';
-import { openDb, startRun, finishRun } from '../core/db.mjs';
+import { openDb, startRun, finishRun, putDocument } from '../core/db.mjs';
 import { loadConnectors } from '../core/registry.mjs';
 import { isAgentStep } from '../core/connector.mjs';
 import { loadMe, experience, unknowns } from '../core/profile.mjs';
@@ -281,6 +281,49 @@ const commands = {
     } finally {
       db.close();
     }
+  },
+
+  // veyro apps [--status Applied] [--company X] [--limit 50]   the tracker
+  apps() {
+    const f = flags(argv);
+    const where = [];
+    const args = [];
+    if (f.status) { where.push('a.status = ?'); args.push(f.status); }
+    if (f.company) { where.push('a.company_name LIKE ?'); args.push(`%${f.company}%`); }
+    print(withDb((db) => db.prepare(`SELECT a.id, a.company_name AS company, a.role, a.status, a.connector, a.channel,
+        a.applied_at, a.interview_at, a.score, l.url, a.notes FROM applications a LEFT JOIN listings l ON l.id = a.listing_id
+        ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY COALESCE(a.applied_at, a.created_at) DESC LIMIT ?`).all(...args, Number(f.limit ?? 50))));
+  },
+
+  // veyro doc put --kind report|jd|cover_letter|other --title T --file F [--listing ID] [--application ID]
+  // veyro doc list [--kind K] [--application ID] | veyro doc get <id> [--out file]
+  doc() {
+    const [action, id] = argv;
+    const f = flags(argv.slice(1));
+    withDb((db) => {
+      if (action === 'put') {
+        const buf = readFileSync(f.file);
+        const binary = /\.(pdf|png|jpe?g)$/i.test(f.file);
+        const mime = binary ? (f.file.endsWith('.pdf') ? 'application/pdf' : 'image/png') : 'text/markdown';
+        print({ id: putDocument(db, { kind: f.kind, title: f.title ?? f.file, mime, content: binary ? buf : buf.toString('utf8'),
+          source_path: f.file, listing_id: f.listing ? Number(f.listing) : null, application_id: f.application ? Number(f.application) : null }) });
+      } else if (action === 'list') {
+        const where = [];
+        const args = [];
+        if (f.kind) { where.push('kind = ?'); args.push(f.kind); }
+        if (f.application) { where.push('application_id = ?'); args.push(Number(f.application)); }
+        print(db.prepare(`SELECT id, kind, title, mime, size_bytes, listing_id, application_id, created_at FROM documents
+          ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY id DESC LIMIT 100`).all(...args));
+      } else if (action === 'get') {
+        const d = db.prepare('SELECT * FROM documents WHERE id = ?').get(Number(id));
+        if (!d) throw new Error(`no document ${id}`);
+        if (f.out) {
+          writeFileSync(f.out, d.content_blob ?? d.content_text);
+          console.log(f.out);
+        } else if (d.content_text) console.log(d.content_text);
+        else throw new Error('binary document: pass --out <file>');
+      } else throw new Error('usage: veyro doc put|list|get');
+    });
   },
 
   backup() {
