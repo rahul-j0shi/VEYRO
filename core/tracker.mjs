@@ -1,0 +1,116 @@
+import { now, normalizeCompany, upsertListing } from './db.mjs';
+
+const DAY = 86_400_000;
+const STOP = new Set(['senior', 'sr', 'junior', 'jr', 'i', 'ii', 'iii', 'the', 'and', 'of', 'a', 'an', 'for', 'in', 'at', 'remote', 'india', 'hybrid', 'onsite']);
+
+const tokens = (title) =>
+  new Set(String(title ?? '').toLowerCase().replace(/[^a-z0-9+#]+/g, ' ').split(' ').filter((t) => t && !STOP.has(t)));
+
+export function similarTitle(a, b) {
+  const x = tokens(a);
+  const y = tokens(b);
+  if (!x.size || !y.size) return false;
+  let inter = 0;
+  for (const t of x) if (y.has(t)) inter++;
+  return inter / Math.min(x.size, y.size) >= 0.6;
+}
+
+const daysAgo = (iso, at) => (at - new Date(iso).getTime()) / DAY;
+
+// The sweep skill's cooldown rules. Returns { ok, reasons[] }.
+export function check(db, { company, title, url, email, person }, at = Date.now()) {
+  const reasons = [];
+  const key = normalizeCompany(company);
+
+  if (url) {
+    const hit = db.prepare(`SELECT a.status, a.applied_at FROM applications a JOIN listings l ON l.id = a.listing_id
+      WHERE l.url = ? AND a.status NOT IN ('SKIP','Discarded','NeedsInput','NeedsConsent','External')`).get(url);
+    if (hit) reasons.push(`already ${hit.status} for this URL`);
+  }
+
+  if (key) {
+    const rows = db.prepare(`SELECT company_name, role, applied_at, created_at FROM applications
+      WHERE status IN ('Applied','Responded','Assessment','Interview','Offer')`).all()
+      .filter((r) => normalizeCompany(r.company_name) === key);
+    const recent14 = rows.filter((r) => daysAgo(r.applied_at ?? r.created_at, at) <= 14);
+    if (recent14.length >= 2) reasons.push(`${recent14.length} applications to ${company} in the last 14 days (max 2)`);
+    const same = rows.find((r) => daysAgo(r.applied_at ?? r.created_at, at) <= 30 && similarTitle(r.role, title));
+    if (same) reasons.push(`applied to "${same.role}" at ${company} within 30 days`);
+  }
+
+  for (const target of [email, person].filter(Boolean)) {
+    const o = db.prepare(`SELECT kind, created_at FROM outreach WHERE lower(target_address) = lower(?)
+      AND status NOT IN ('skipped') ORDER BY created_at DESC LIMIT 1`).get(target);
+    if (o && daysAgo(o.created_at, at) <= 30) reasons.push(`contacted ${target} (${o.kind}) within 30 days`);
+  }
+
+  if (key && (email || person)) {
+    const ref = db.prepare(`SELECT o.created_at FROM outreach o JOIN companies c ON c.id = o.company_id
+      WHERE c.normalized_name = ? AND o.kind IN ('email_referral') ORDER BY o.created_at DESC LIMIT 1`).get(key);
+    if (ref && daysAgo(ref.created_at, at) <= 30) reasons.push(`referral already asked at ${company} within 30 days`);
+  }
+
+  return { ok: reasons.length === 0, reasons };
+}
+
+const APP_STATUSES = new Set(['Evaluated', 'Speculative', 'Applied', 'Responded', 'Assessment', 'Interview', 'Offer', 'Hired', 'Rejected', 'Discarded', 'SKIP', 'NeedsInput', 'NeedsConsent', 'External']);
+
+export function recordApplication(db, a) {
+  if (!a.company || !a.role || !a.status) throw new Error('application needs company, role, status');
+  if (!APP_STATUSES.has(a.status)) throw new Error(`unknown status "${a.status}"`);
+  const t = now();
+  let listingId = a.listing_id ?? null;
+  if (!listingId && a.url) {
+    listingId = upsertListing(db, {
+      connector: a.connector ?? 'manual', url: a.url, company_name: a.company, title: a.role,
+      location: a.location ?? null, apply_method: a.apply_method ?? 'unknown', jd_text: a.jd_text ?? null,
+    }).id;
+  }
+  const variant = a.resume ? db.prepare('SELECT id FROM resume_variants WHERE slug = ?').get(a.resume)?.id ?? null : null;
+  const appliedAt = a.status === 'Applied' ? (a.applied_at ?? t) : null;
+  const id = Number(db.prepare(`INSERT INTO applications (listing_id, company_name, role, connector, channel, resume_variant_id,
+      status, score, location, applied_at, interview_at, confirmation_text, notes, created_at, updated_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+    listingId, a.company, a.role, a.connector ?? null, a.channel ?? 'board', variant, a.status, a.score ?? null,
+    a.location ?? null, appliedAt, a.interview_at ?? null, a.confirmation ?? null, a.notes ?? null, t, t).lastInsertRowid);
+  db.prepare('INSERT INTO application_events (application_id, status, note, at) VALUES (?,?,?,?)').run(id, a.status, a.notes ?? null, t);
+  if (listingId && a.status === 'Applied') db.prepare(`UPDATE listings SET status = 'applied' WHERE id = ?`).run(listingId);
+  if (listingId && a.status === 'SKIP') {
+    db.prepare(`UPDATE listings SET status = 'skip', skip_reason = COALESCE(?, skip_reason) WHERE id = ?`).run(a.notes ?? null, listingId);
+  }
+  return id;
+}
+
+const OUTREACH_KINDS = new Set(['email_application', 'email_referral', 'email_cold', 'connect_note', 'dm_draft', 'follow_up']);
+
+export function recordOutreach(db, o) {
+  if (!OUTREACH_KINDS.has(o.kind)) throw new Error(`unknown outreach kind "${o.kind}"`);
+  if (!o.target || !o.body || !o.status) throw new Error('outreach needs target, body, status');
+  const companyId = o.company ? db.prepare('SELECT id FROM companies WHERE normalized_name = ?').get(normalizeCompany(o.company))?.id ?? null : null;
+  const listingId = o.url ? db.prepare('SELECT id FROM listings WHERE url = ?').get(o.url)?.id ?? null : null;
+  const variant = o.resume ? db.prepare('SELECT id FROM resume_variants WHERE slug = ?').get(o.resume)?.id ?? null : null;
+  const t = now();
+  return Number(db.prepare(`INSERT INTO outreach (kind, company_id, listing_id, target_name, target_address, subject, body_md,
+      resume_variant_id, status, provider_ref, created_at, sent_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+    o.kind, companyId, listingId, o.name ?? null, o.target, o.subject ?? null, o.body, variant, o.status,
+    o.provider_ref ?? null, t, ['sent', 'invite_sent'].includes(o.status) ? t : null).lastInsertRowid);
+}
+
+export function recordQuestion(db, q) {
+  if (!q.question) throw new Error('question needs text');
+  const listingId = q.url ? db.prepare('SELECT id FROM listings WHERE url = ?').get(q.url)?.id ?? null : null;
+  return Number(db.prepare('INSERT INTO open_questions (question, connector, listing_id, created_at) VALUES (?,?,?,?)')
+    .run(q.question, q.connector ?? null, listingId, now()).lastInsertRowid);
+}
+
+// Fit listings not yet applied to, best first.
+export function queue(db, { connector, region, priority, limit = 25 } = {}) {
+  const where = [`l.status = 'fit'`, `NOT EXISTS (SELECT 1 FROM applications a WHERE a.listing_id = l.id AND a.status NOT IN ('Evaluated','NeedsInput','NeedsConsent'))`];
+  const args = [];
+  if (connector) { where.push('l.connector = ?'); args.push(connector); }
+  if (region) { where.push('l.region = ?'); args.push(region); }
+  if (priority) { where.push('l.priority = ?'); args.push(priority); }
+  return db.prepare(`SELECT l.id, l.connector, l.company_name AS company, l.title, l.location, l.region, l.priority,
+      l.fit_score AS score, l.url, l.apply_url FROM listings l WHERE ${where.join(' AND ')}
+      ORDER BY (l.priority = 'must_apply') DESC, l.fit_score DESC, l.first_seen_at DESC LIMIT ?`).all(...args, limit);
+}
