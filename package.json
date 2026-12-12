@@ -13,7 +13,7 @@
     "init": "node bin/veyro.mjs init",
     "import": "node bin/veyro.mjs import upstream",
     "status": "node bin/veyro.mjs status",
-    "test": "node --test tests/"
+    "test": "node --test tests/*.test.mjs"
   },
   "engines": {
     "node": ">=22.13.0"
