@@ -1,0 +1,17 @@
+# Personal data never leaves this machine. Everything about Rahul lives here.
+/profile/
+/data/
+/exports/
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*
+!.env.example
+
+node_modules/
+.next/
+*.log
+__pycache__/
+*.pyc
+.DS_Store
