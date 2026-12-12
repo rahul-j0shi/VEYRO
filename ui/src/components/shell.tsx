@@ -1,11 +1,12 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { BellRing, Briefcase, Building2, FileText, Gauge, ListChecks, Mail, Play, Search, Settings, UserRound } from 'lucide-react';
+import { LayoutGrid, BellRing, Briefcase, Building2, FileText, Gauge, ListChecks, Mail, Play, Search, Settings, UserRound } from 'lucide-react';
 import { count } from '@/lib/db';
 
 const NAV = [
   { href: '/', label: 'Dashboard', icon: Gauge },
   { href: '/runs', label: 'Runs', icon: Play },
+  { href: '/boards', label: 'Boards', icon: LayoutGrid },
   { href: '/needs-you', label: 'Needs you', icon: BellRing, badge: true },
   { href: '/queue', label: 'Queue', icon: ListChecks },
   { href: '/applications', label: 'Applications', icon: Briefcase },

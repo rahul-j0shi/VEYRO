@@ -13,7 +13,7 @@ test('drops titles, 5+ years and pay under the floor', () => {
 
 test('keeps fits, flags stretches', () => {
   assert.deepEqual(judge({ title: 'AI Engineer', location: 'Bengaluru, India', min_years: 2 }), { verdict: 'KEEP', reason: 'India' });
-  assert.equal(judge({ title: 'Backend Engineer', location: 'Remote', min_years: 4 }).verdict, 'STRETCH');
+  assert.equal(judge({ title: 'Backend Engineer', location: 'Remote', min_years: 4 }).verdict, 'DROP', '4+ is above the 2-3 band');
   assert.equal(judge({ title: 'Senior Data Engineer', location: 'Pune' }).verdict, 'STRETCH');
   assert.match(judge({ title: 'Backend Engineer', location: 'Remote (United Kingdom)' }).reason, /another country/);
   assert.match(judge({ title: 'Backend Engineer', location: 'Berlin, Germany' }).reason, /sponsorship/);

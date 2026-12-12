@@ -319,10 +319,22 @@ test('profile: facts, computed experience and file editors load', async () => {
   assert.ok(await page.getByRole('button', { name: 'Save and rebuild PDF' }).count() >= 1);
 });
 
+test('boards: every board is shown and the queue respects the experience band', async () => {
+  const band = JSON.parse(cli('me')).targets.experience_band;
+  const above = live().prepare(`SELECT COUNT(*) n FROM listings WHERE status = 'fit' AND min_years > ?`).get(band.max).n;
+  assert.equal(above, 0, `fit roles asking more than ${band.max} yrs`);
+  await go('/boards');
+  for (const id of ['ats', 'yc', 'naukri', 'linkedin', 'instahyre', 'wellfound', 'indeed', 'hirist', 'hackajob', 'cutshort', 'shine', 'nextraise']) {
+    await page.getByTestId(`board-${id}`).waitFor();
+  }
+  const ats = live().prepare(`SELECT COUNT(*) n FROM listings WHERE connector = 'ats'`).get().n;
+  assert.match(await page.getByTestId('board-ats').textContent(), new RegExp(fmt(ats)));
+});
+
 test('no page logs a console error', async () => {
   const errors = [];
   page.on('console', (m) => m.type() === 'error' && errors.push(`${page.url()}: ${m.text()}`));
-  for (const p of ['/', '/runs', `/runs/${uiRun ?? 1}`, '/needs-you', '/queue', '/applications', '/listings', '/companies', '/outreach',
+  for (const p of ['/', '/runs', '/boards', `/runs/${uiRun ?? 1}`, '/needs-you', '/queue', '/applications', '/listings', '/companies', '/outreach',
     '/resumes', '/profile', '/profile?tab=answers', '/profile?tab=templates', '/profile?tab=resumes', '/settings', '/applications/1']) await go(p);
   assert.deepEqual(errors, []);
 });

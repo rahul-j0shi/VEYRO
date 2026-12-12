@@ -9,6 +9,7 @@ node bin/veyro.mjs queue --connector yc --region india
 ```
 
 - Sign-in: `workatastartup.com` with Rahul's YC account. Signed out → report and move on.
+- The queue is already screened to the 2–3 year band (YC states a minimum: "1+", "3+", "any" are in; "4+", "5+" are out).
 - Open each queued job from its `url` (the ycombinator.com job page). Re-read the JD (Step 1): YC JDs change, and roles close. "This job is no longer accepting applications" / a 404 → record `SKIP` with note `closed`.
 - The **Apply** button goes to Work at a Startup. The application is a short note to the founder, sent with the profile (and the resume on it):
   - Write 3–5 sentences in Rahul's voice (`profile/writing-samples/`, direct, no filler): one specific line about the company from its YC page, then the matching proof from the answer bank (Tailspin for backend / product roles, CMS Ops Buddy for AI roles), then notice + early-join.

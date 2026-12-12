@@ -4,7 +4,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { upsertListing } from '../../core/db.mjs';
-import { regionOf, connectorForUrl, parseMinYears } from '../../core/listing-utils.mjs';
+import { regionOf, connectorForUrl, parseYearsRange } from '../../core/listing-utils.mjs';
 
 export const read = (f) => (existsSync(f) ? readFileSync(f, 'utf8').replace(/\r/g, '') : '');
 export const jdHash = (url) => createHash('sha1').update(url).digest('hex').slice(0, 16);
@@ -65,7 +65,8 @@ export function importPipeline(db, root, runId, stats) {
         location: p.location,
         region: regionFromPre(p.fields.pre ?? '', p.location),
         salary_text: p.salary ?? null,
-        min_years: parseMinYears(p.fields.yrs === 'unread' ? null : p.fields.yrs),
+        min_years: parseYearsRange(p.fields.yrs).min,
+        max_years: parseYearsRange(p.fields.yrs).max,
         posted_at: p.fields.posted ?? null,
         jd_text: existsSync(jdFile) ? readFileSync(jdFile, 'utf8') : null,
         status: dropped ? 'skip' : (TRIAGE_STATUS[tri?.verdict] ?? 'new'),

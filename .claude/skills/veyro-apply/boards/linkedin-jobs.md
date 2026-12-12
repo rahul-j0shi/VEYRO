@@ -4,7 +4,7 @@ Easy Apply only. Jobs without Easy Apply → record `External` (the ATS pass may
 
 ## Search
 
-- Useful URL: `/jobs/search/?keywords=<kw>&f_TPR=r604800&f_AL=true&f_E=2%2C3%2C4` (`f_AL` = Easy Apply, `f_E=2,3,4` = entry + associate + mid-senior, `f_TPR=r172800` = past 2 days, `f_WT=2` = remote, `f_WT=1,3` = onsite + hybrid). Drop `f_AL` to find external-apply fits.
+- Useful URL: `/jobs/search/?keywords=<kw>&f_TPR=r604800&f_AL=true&f_E=2%2C3` (`f_AL` = Easy Apply, `f_E=2,3` = entry + associate, the 2–3 year levels; mid-senior (`4`) is mostly 4+ years, `f_TPR=r172800` = past 2 days, `f_WT=2` = remote, `f_WT=1,3` = onsite + hybrid). Drop `f_AL` to find external-apply fits.
 - LinkedIn keeps the last location and **ignores `location=` in the URL**. Change it with the location filter button: click it, pick **India** from Recent, then filter by city text. For abroad, set the country, and add "visa sponsorship" to the keywords.
 - The jobs UI uses obfuscated class names. Get job ids from the `componentkey` attribute (10-digit ids starting 44…) and click that element to load the detail pane, or open `/jobs/view/<id>/` and read `main` innerText after ~3.5 s (the JD starts at "About the job").
 - Card text includes "Applied" for jobs already applied to; "Application submitted" near the top of a job page = already applied; "No longer accepting applications" = closed.

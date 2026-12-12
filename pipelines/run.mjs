@@ -3,7 +3,8 @@
 import { startRun, finishRun } from '../core/db.mjs';
 import { connectorsFor, getConnector } from '../core/registry.mjs';
 import { isAgentStep } from '../core/connector.mjs';
-import { screenNew } from '../core/screen.mjs';
+import { screenNew, screenBand } from '../core/screen.mjs';
+import { bandOf } from '../core/band.mjs';
 import { loadMe } from '../core/profile.mjs';
 
 export async function runStep(db, step, { connector, offline = false, args = [], log = console.error } = {}) {
@@ -32,8 +33,10 @@ export async function runStep(db, step, { connector, offline = false, args = [],
 
 export async function find(db, opts = {}) {
   const out = await runStep(db, 'find', opts);
-  const minLpa = Number(loadMe().compensation?.minimum_lpa ?? 0);
-  out.screened = screenNew(db, { minimumInr: minLpa * 100_000 });
+  const me = loadMe();
+  const band = bandOf(me);
+  out.screened = screenNew(db, { minimumInr: Number(me.compensation?.minimum_lpa ?? 0) * 100_000, band });
+  out.band = { [`${band.min}-${band.max} yrs`]: 1, ...screenBand(db, band) };
   if (opts.triage !== false) {
     const { triage } = await import('./triage.mjs');
     out.triage = await triage(db, { limit: opts.triageLimit ?? 50, log: opts.log });
