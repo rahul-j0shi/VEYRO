@@ -1,7 +1,7 @@
 # Codebase structure
 
 ```
-bin/veyro.mjs              CLI entry point
+bin/veyro.mjs              CLI: init, import, status, me, check, record, queue, run, connectors
 core/                      shared foundation, no source-specific code
   schema.sql               every table (records + artifacts as TEXT/BLOB)
   db.mjs                   open/migrate, upserts, documents, runs
@@ -9,18 +9,21 @@ core/                      shared foundation, no source-specific code
   registry.mjs             loads connectors/*/connector.mjs
   profile.mjs              reads profile/me.yml, computes experience
   listing-utils.mjs        region, min-years, URL -> connector
+  tracker.mjs              cooldown check, record application/outreach/question, queue
   paths.mjs                repo / profile / engine / exports paths
 connectors/<id>/           one folder per source; connector.mjs is the adapter
   yc/                      YC directory, founders, Work at a Startup (py/ = harvest scripts)
   ats/                     company career pages: Greenhouse, Lever, Ashby, Workable, Workday, ...
-  linkedin/ naukri/ ...    signed-in job boards, driven by Claude in Chrome
+  linkedin/ naukri/ indeed/ hirist/ hackajob/ instahyre/ cutshort/ wellfound/ shine/ nextraise/
+                           signed-in job boards, driven by Claude in Chrome
   gmail/                   reach-out channel: drafts and sends with the resume attached
 pipelines/                 research, find, apply, reachout runners
 resume/                    the two variants: render (md -> pdf), pick per JD, ATS check
-skills/                    Claude playbooks
-  veyro-apply/             SKILL.md + boards/<id>.md (one per connector)
+.claude/skills/            the flows, as Claude Code skills (/veyro-apply, ...)
+  veyro-apply/             SKILL.md + boards/<id>.md (one playbook per board)
   veyro-reachout/          SKILL.md
-scripts/                   one-off jobs (import from upstream)
+.mcp.json                  Playwright MCP (company ATS forms)
+scripts/                   one-off jobs (import-upstream.mjs)
 ui/                        web UI (Next.js + shadcn, orange/black)
 tests/                     node --test
 docs/                      spec.md, this file
