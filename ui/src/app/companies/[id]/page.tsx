@@ -1,0 +1,72 @@
+import { notFound } from 'next/navigation';
+import { ExternalLink } from 'lucide-react';
+import { PageTitle } from '@/components/shell';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { StatusBadge } from '@/components/ui/badge';
+import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
+import { one, read } from '@/lib/db';
+
+type Company = { id: number; name: string; website: string; yc_page: string; yc_batch: string; yc_status: string; team_size: number;
+  location: string; one_liner: string; description: string; linkedin: string; tags: string };
+
+export default async function CompanyPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const c = one<Company>(`SELECT * FROM companies WHERE id = ?`, Number(id));
+  if (!c) notFound();
+  const people = read<{ id: number; name: string; title: string; linkedin: string; twitter: string; bio: string }>(
+    `SELECT id, name, title, linkedin, twitter, bio FROM people WHERE company_id = ? ORDER BY name`, c.id);
+  const listings = read<{ id: number; title: string; status: string; location: string; url: string; score: number }>(
+    `SELECT id, title, status, location, url, fit_score AS score FROM listings WHERE company_id = ? ORDER BY status = 'fit' DESC, first_seen_at DESC LIMIT 100`, c.id);
+  const apps = read<{ id: number; role: string; status: string }>(`SELECT id, role, status FROM applications WHERE company_name = ?`, c.name);
+  const links = [['Website', c.website], ['YC', c.yc_page], ['LinkedIn', c.linkedin]].filter(([, u]) => u) as [string, string][];
+
+  return (
+    <>
+      <PageTitle title={c.name} sub={[c.one_liner, c.yc_batch && `YC ${c.yc_batch}`, c.yc_status, c.team_size && `${c.team_size} people`, c.location].filter(Boolean).join(' · ')} />
+      <div className="mb-4 flex flex-wrap gap-4 text-sm">
+        {links.map(([l, u]) => <a key={l} href={u} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary">{l} <ExternalLink className="size-3" /></a>)}
+      </div>
+      <div className="grid gap-4 lg:grid-cols-3">
+        <div className="space-y-4 lg:col-span-2">
+          <h2 className="text-sm font-medium text-muted-foreground">Roles</h2>
+          <Table>
+            <THead><TR><TH>Role</TH><TH>Where</TH><TH>Status</TH></TR></THead>
+            <TBody>
+              {listings.map((l) => (
+                <TR key={l.id}>
+                  <TD><a href={l.url} target="_blank" rel="noreferrer" className="hover:text-primary">{l.title}</a></TD>
+                  <TD className="text-muted-foreground">{l.location}</TD>
+                  <TD><StatusBadge status={l.status} /> {l.score != null && <span className="text-xs text-primary">{l.score}</span>}</TD>
+                </TR>
+              ))}
+            </TBody>
+          </Table>
+          {c.description && <Card><CardHeader><CardTitle>About</CardTitle></CardHeader><CardContent className="whitespace-pre-wrap text-sm text-muted-foreground">{c.description}</CardContent></Card>}
+        </div>
+        <div className="space-y-4">
+          <Card>
+            <CardHeader><CardTitle>People ({people.length})</CardTitle></CardHeader>
+            <CardContent className="space-y-3 text-sm">
+              {people.map((p) => (
+                <div key={p.id}>
+                  <div className="font-medium">{p.name} <span className="font-normal text-muted-foreground">{p.title}</span></div>
+                  <div className="flex gap-3 text-xs">
+                    {p.linkedin && <a className="text-primary" href={p.linkedin} target="_blank" rel="noreferrer">LinkedIn</a>}
+                    {p.twitter && <a className="text-primary" href={p.twitter} target="_blank" rel="noreferrer">X</a>}
+                  </div>
+                </div>
+              ))}
+              {people.length === 0 && <div className="text-muted-foreground">none recorded</div>}
+            </CardContent>
+          </Card>
+          {apps.length > 0 && (
+            <Card>
+              <CardHeader><CardTitle>Your applications</CardTitle></CardHeader>
+              <CardContent className="space-y-1 text-sm">{apps.map((a) => <div key={a.id}><a href={`/applications/${a.id}`} className="hover:text-primary">{a.role}</a> <StatusBadge status={a.status} /></div>)}</CardContent>
+            </Card>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
