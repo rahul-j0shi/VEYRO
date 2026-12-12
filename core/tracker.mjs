@@ -96,10 +96,11 @@ export function recordOutreach(db, o) {
   const listingId = o.url ? db.prepare('SELECT id FROM listings WHERE url = ?').get(o.url)?.id ?? null : null;
   const variant = o.resume ? db.prepare('SELECT id FROM resume_variants WHERE slug = ?').get(o.resume)?.id ?? null : null;
   const t = now();
-  return Number(db.prepare(`INSERT INTO outreach (kind, company_id, listing_id, target_name, target_address, subject, body_md,
-      resume_variant_id, status, provider_ref, created_at, sent_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).run(
-    o.kind, companyId, listingId, o.name ?? null, o.target, o.subject ?? null, o.body, variant, o.status,
-    o.provider_ref ?? null, t, ['sent', 'invite_sent'].includes(o.status) ? t : null).lastInsertRowid);
+  const personId = o.person_id ?? null;
+  return Number(db.prepare(`INSERT INTO outreach (kind, company_id, person_id, listing_id, target_name, target_address, subject, body_md,
+      resume_variant_id, status, provider_ref, parent_id, created_at, sent_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+    o.kind, companyId, personId, listingId, o.name ?? null, o.target, o.subject ?? null, o.body, variant, o.status,
+    o.provider_ref ?? null, o.parent_id ?? null, t, ['sent', 'invite_sent'].includes(o.status) ? t : null).lastInsertRowid);
 }
 
 export function recordQuestion(db, q) {

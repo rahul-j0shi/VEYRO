@@ -1,5 +1,10 @@
 #!/usr/bin/env node
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { config as loadEnv } from 'dotenv';
+import { REPO_ROOT } from '../core/paths.mjs';
+import { listOutreach, draftOutreach, claimOutreach, confirmOutreach, pendingOutreach, markReplied, createDueFollowups } from '../core/outreach.mjs';
+import { getConnector } from '../core/registry.mjs';
 import { openDb, startRun, finishRun } from '../core/db.mjs';
 import { loadConnectors } from '../core/registry.mjs';
 import { isAgentStep } from '../core/connector.mjs';
@@ -8,6 +13,8 @@ import { check, recordApplication, recordOutreach, recordQuestion, queue, setSta
 import { buildVariant, variantFiles, exportVariant, markSynced, staleBoards } from '../resume/build.mjs';
 import { pickVariant } from '../resume/pick.mjs';
 import { claim, confirm, pending, stop, go, backup, dailyBackup, startApplyRun, setSetting } from '../core/gates.mjs';
+
+loadEnv({ path: join(REPO_ROOT, '.env'), quiet: true });
 
 const [cmd, ...argv] = process.argv.slice(2);
 
@@ -176,6 +183,62 @@ const commands = {
     }
   },
 
+  // veyro outreach list [--status needs_you|drafted|sent|...] [--kind ...] | draft <id> '<json>'
+  //   | claim <id> | confirm <id> '<json>' | pending     (claim/confirm: LinkedIn notes and DMs via Chrome)
+  outreach() {
+    const [action, id, json] = argv;
+    const f = flags(argv.slice(1));
+    withDb((db) => {
+      if (action === 'list') print(listOutreach(db, { status: f.status, kind: f.kind, limit: f.limit ? Number(f.limit) : 50 }));
+      else if (action === 'draft') print(draftOutreach(db, id, payload(json)));
+      else if (action === 'claim') {
+        const r = claimOutreach(db, id);
+        print(r);
+        if (!r.ok) process.exitCode = r.retry_after_seconds ? 4 : 3;
+      } else if (action === 'confirm') print(confirmOutreach(db, id, payload(json)));
+      else if (action === 'pending') print(pendingOutreach(db));
+      else if (action === 'followups') print({ created: createDueFollowups(db, Number(f.days ?? 7)) });
+      else throw new Error('usage: veyro outreach list|draft|claim|confirm|pending|followups [--days 7]');
+    });
+  },
+
+  // veyro email send <outreach id> [--draft] | replies [--days 14] | test
+  async email() {
+    const [action, id] = argv;
+    const f = flags(argv.slice(1));
+    const gmail = await getConnector('gmail');
+    if (action === 'send') {
+      const db = openDb();
+      try {
+        const r = await gmail.reachout({ db, outreachId: id, draftOnly: Boolean(f.draft) });
+        print(r);
+        if (!r.ok) process.exitCode = r.retry_after_seconds ? 4 : 3;
+      } finally {
+        db.close();
+      }
+    } else if (action === 'replies') {
+      const { findReplies } = await import('../connectors/gmail/mailer.mjs');
+      const days = Number(f.days ?? 14);
+      const db = openDb();
+      try {
+        const targets = db.prepare(`SELECT DISTINCT target_address AS a FROM outreach WHERE status IN ('sent','replied') AND target_address LIKE '%@%'`).all().map((r) => r.a);
+        const replies = await findReplies(targets, new Date(Date.now() - days * 86_400_000));
+        for (const r of replies) r.marked = markReplied(db, r.from);
+        print(replies);
+      } finally {
+        db.close();
+      }
+    } else if (action === 'test') {
+      const { credentials } = await import('../connectors/gmail/mailer.mjs');
+      const nodemailer = (await import('nodemailer')).default;
+      const creds = credentials();
+      await nodemailer.createTransport({ host: 'smtp.gmail.com', port: 465, secure: true, auth: creds }).verify();
+      console.log(`Gmail login works for ${creds.user}`);
+    } else {
+      throw new Error('usage: veyro email send <id> [--draft] | replies [--days N] | test');
+    }
+  },
+
   backup() {
     console.log(withDb((db) => backup(db)));
   },
@@ -198,4 +261,10 @@ if (!run) {
   console.log(`usage: veyro <${Object.keys(commands).join('|')}>`);
   process.exit(cmd ? 1 : 0);
 }
-await run(...argv);
+try {
+  await run(...argv);
+} catch (err) {
+  console.error(`veyro ${cmd}: ${err.message}`);
+  if (process.env.VEYRO_DEBUG) console.error(err.stack);
+  process.exit(1);
+}
