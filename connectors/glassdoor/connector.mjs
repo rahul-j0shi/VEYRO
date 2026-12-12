@@ -1,0 +1,13 @@
+import { defineConnector, agent } from '../../core/connector.mjs';
+
+const playbook = '.claude/skills/veyro-apply/boards/glassdoor.md';
+
+export default defineConnector({
+  id: 'glassdoor',
+  label: 'Glassdoor India',
+  requiresLogin: true,
+  loginUrl: 'https://www.glassdoor.co.in/Job/index.htm',
+  resumeMode: 'profile',
+  find: agent({ playbook, actor: 'claude-in-chrome' }),
+  apply: agent({ playbook, actor: 'claude-in-chrome' }),
+});

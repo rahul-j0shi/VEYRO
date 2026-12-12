@@ -10,7 +10,7 @@ import { one, read } from '@/lib/db';
 import { doctorChecks } from '@/lib/doctor';
 import { resumeAll, saveSettings, stopAll } from '../actions';
 
-const BOARDS = ['naukri', 'linkedin', 'instahyre', 'wellfound', 'yc', 'indeed', 'hirist', 'hackajob', 'cutshort', 'shine', 'ats'];
+const BOARDS = ['naukri', 'linkedin', 'instahyre', 'wellfound', 'yc', 'foundit', 'indeed', 'glassdoor', 'hirist', 'hackajob', 'cutshort', 'shine', 'uplers', 'arc', 'ats'];
 
 function Field({ name, label, def, values }: { name: string; label: string; def: number | string; values: Record<string, string> }) {
   return (

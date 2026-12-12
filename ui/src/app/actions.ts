@@ -58,7 +58,7 @@ export async function setStatus(form: FormData) {
 }
 
 // ---- runs ----
-const BOARDS = ['naukri', 'linkedin', 'instahyre', 'wellfound', 'yc', 'indeed', 'hirist', 'hackajob', 'cutshort', 'shine', 'ats', 'nextraise'];
+const BOARDS = ['naukri', 'linkedin', 'instahyre', 'wellfound', 'yc', 'foundit', 'indeed', 'glassdoor', 'hirist', 'hackajob', 'cutshort', 'shine', 'uplers', 'arc', 'ats', 'nextraise', 'google-jobs'];
 export async function startRun(form: FormData) {
   const pipeline = str(form, 'pipeline');
   let params: Record<string, unknown> = {};
@@ -115,6 +115,24 @@ export async function setProfileValue(form: FormData) {
       return `Band is now ${r.band}: ${r.out} roles left the queue, ${r.back} came back`;
     }
     return `Saved ${path}`;
+  });
+}
+
+// Several fields at once: inputs named "v:<dotted.path>"; empty ones are left as they are.
+export async function setProfileValues(form: FormData) {
+  await act(form, async () => {
+    let saved = 0;
+    for (const [key, raw] of form.entries()) {
+      if (!key.startsWith('v:')) continue;
+      const path = key.slice(2);
+      const value = String(raw).trim();
+      if (!value) continue;
+      if (!/^[a-z0-9_.]+$/i.test(path)) throw new Error(`bad field ${path}`);
+      await veyro(['profile', 'set', path, value]);
+      saved++;
+    }
+    if (!saved) throw new Error('Nothing filled in');
+    return `Saved ${saved} field${saved === 1 ? '' : 's'} to your profile`;
   });
 }
 

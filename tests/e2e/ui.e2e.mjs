@@ -324,7 +324,7 @@ test('boards: every board is shown and the queue respects the experience band', 
   const above = live().prepare(`SELECT COUNT(*) n FROM listings WHERE status = 'fit' AND min_years > ?`).get(band.max).n;
   assert.equal(above, 0, `fit roles asking more than ${band.max} yrs`);
   await go('/boards');
-  for (const id of ['ats', 'yc', 'naukri', 'linkedin', 'instahyre', 'wellfound', 'indeed', 'hirist', 'hackajob', 'cutshort', 'shine', 'nextraise']) {
+  for (const id of ['ats', 'yc', 'naukri', 'linkedin', 'instahyre', 'wellfound', 'foundit', 'indeed', 'glassdoor', 'hirist', 'hackajob', 'cutshort', 'shine', 'uplers', 'arc', 'nextraise', 'google-jobs']) {
     await page.getByTestId(`board-${id}`).waitFor();
   }
   const ats = live().prepare(`SELECT COUNT(*) n FROM listings WHERE connector = 'ats'`).get().n;

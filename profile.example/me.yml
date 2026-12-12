@@ -1,13 +1,24 @@
 # Shape of profile/me.yml. Copy profile.example/ to profile/ and fill it in.
-# `ASK` means unknown: the flows ask once, then write the answer back.
+# Gitignored. Values come from cv.md, config/profile.yml, modes/_profile.md,
+# modes/_brief.md, or from you directly.
+#   ASK   = needed and unknown: the flow asks once (Needs you page), then it's written here
+#   null  = optional and unknown: left blank on forms (fill it on the Profile page if you want)
+# Never stored here: PAN, Aadhaar, passport number, bank details, passwords.
 
 identity:
   full_name: "Your Name"
   first_name: "Your"
+  middle_name: null
   last_name: "Name"
-  headline: "Software Engineer | Backend, Data & AI"
-  date_of_birth: ASK
+  preferred_name: "Your"
+  headline: "Software Engineer"
+  date_of_birth: ASK              # YYYY-MM-DD
   nationality: "Indian"
+  languages_known: ASK            # e.g. "English (fluent), Hindi (native)"
+  # Some Indian portals require these. Used only where a form makes them required, never on optional EEO pages.
+  gender: null
+  marital_status: null
+  father_name: null
 
 contact:
   email: "you@example.com"
@@ -15,86 +26,201 @@ contact:
   phone: "+91 00000 00000"
   phone_digits: "0000000000"
   country_code: "+91"
+  whatsapp: ASK                   # same as phone, or another number
+  alternate_phone: null
   linkedin: "https://www.linkedin.com/in/your-handle"
   github: "https://github.com/your-handle"
   portfolio: "https://example.com"
   flagship_demo: "https://demo.example.com"
+  twitter: null
+  leetcode: null
+  hackerrank: null
+  stackoverflow: null
+  blog: null
 
 location:
   city: "City"
   state: "State"
   country: "India"
   postal_code: ASK
-  address_line_1: ASK            # always asked, never guessed
+  address_line_1: ASK             # the skill's rule: always ask, never guess
+  address_line_2: null
+  permanent_address_same_as_current: ASK   # yes / no
+  permanent_address: null         # one line, only if different
+  hometown: null
   timezone: "Asia/Kolkata (IST)"
-  open_to: "Any location, any mode"
+  open_to: "Any location, any mode (onsite, hybrid, remote); relocation anywhere in India or abroad"
   preferred_city_order: ["City A", "City B"]
+  willing_to_relocate: true
+  willing_to_relocate_abroad: true
 
 work_authorization:
   authorized_in: ["India"]
   needs_sponsorship_outside_india: true
   needs_sponsorship_for_india: false
+  has_passport: ASK               # yes / no (the number is never stored)
+  passport_valid_until: null
+  security_clearance: "None"
 
 experience:
-  full_time_start: "2024-01-01"  # experience is computed from this date on every run
-  internship: { company: "Intern Co", start: "2023-06-01", end: "2023-12-31" }
+  # Full-time years are computed at run time from this date (Current Co start).
+  full_time_start: "2024-08-01"
+  # Answer formats, per the sweep skill: integer fields -> whole years,
+  # decimal fields -> one decimal, text -> "N years M months".
   current_employer: "Current Co"
   current_title: "Software Engineer"
-  current_start: "2024-01-01"
+  current_start: "2024-08-01"
+  domain: ""
+  company_type: "Product-based SaaS (not IT services / staffing)"
+  career_gap: "None"
   employment:
-    - company: "Current Co"
+    current_co:
+      company: "Current Co"
+      legal_name: ASK             # the payroll entity on your offer letter / payslip
       title: "Software Engineer"
+      employment_type: "Full-time"
       location: "City, India"
-      start: "2024-01-01"
-      end: null
-  domain: "Your domain"
-  company_type: "Product-based SaaS"
+      start: "2024-08-01"
+      end: null                   # current
+      industry: ""
+      team_size: null
+      reason_for_leaving: ""
+    previous_co:
+      company: "Previous Co"
+      legal_name: null
+      title: "Data Engineering Intern"
+      employment_type: "Internship"
+      location: "Remote"
+      start: "2024-04-01"
+      end: "2024-07-31"
+      industry: ""
+      reason_for_leaving: ""
 
 education:
-  highest: "Degree"
-  field: "Field"
+  highest: "MCA"
+  field: "Computer Applications"
+  active_backlogs: ASK            # yes / no
   degrees:
-    - degree: "Degree"
-      institution: "University"
-      start: 2020
+    mca:
+      degree: "Master of Computer Applications (MCA)"
+      institution: "College, City"
+      university: ASK             # the affiliating / degree-awarding university
+      start: 2022
       end: 2024
+      mode: "Full-time"
+      score: ASK                  # CGPA (e.g. "8.1 / 10") or percentage
+    bca:
+      degree: "Bachelor of Computer Applications (BCA)"
+      institution: "College, City"
+      university: ASK
+      start: 2019
+      end: 2022
+      mode: "Full-time"
+      score: ASK
+    class_12:
+      board: ASK                  # CBSE / ICSE / state board
+      school: null
+      year: ASK
+      stream: null
+      score: ASK                  # percentage
+    class_10:
+      board: ASK
+      school: null
+      year: ASK
+      score: ASK
+  certifications: "None"
 
 compensation:
   currency: "INR"
   current_ctc_lpa: ASK
-  minimum_lpa: 0
-  preferred_lpa: 0
-  expected_text: ASK
+  current_fixed_lpa: ASK
+  current_variable_lpa: ASK       # 0 if none
+  current_in_hand_monthly: null   # left blank on forms unless required
+  minimum_lpa: 15                 # India floor: below this is a comp miss
+  preferred_lpa: 20               # modes/_brief.md: "20 LPA+ preferred; no upper limit"
+  expected_lpa: 20
+  expected_text: ""
+  expected_confirmed: ASK         # yes, or the number you want forms to use
   abroad: "Local market median for the level, plus sponsorship and relocation"
   never_volunteer_current_first: true
+  open_to_market_standard: true
+  offers_in_hand: ASK             # no, or "yes: <CTC>"
 
 notice:
-  contractual_days: 30
-  text: "Notice period is 30 days."
-  immediate_joiner_roles: "Flag them"
+  contractual_days: 60
+  text: ""
+  immediate_joiner_roles: "Not a blocker: flag them and offer the early-join option"
   serving_notice: false
+  last_working_day: null          # set once you resign
+  earliest_join_if_bought_out: ASK   # e.g. "2 weeks"
+
+availability:
+  employment_types: "Full-time"
+  contract_or_c2h_ok: ASK         # yes / no
+  shifts_ok: ASK                  # e.g. "day; rotational ok; no night shifts"
+  travel_percent_ok: ASK          # e.g. 25
+  weekend_interviews_ok: true
+  secure_remote_setup: ASK        # private space + reliable internet for remote work: yes / no
+  own_laptop: ASK                 # yes / no (some remote roles ask)
+
+declarations:
+  background_check_ok: ASK        # yes / no
+  non_compete_or_bond: ASK        # no, or what it is
+  international_assignments: ASK  # no, or where
+  relatives_at_companies_default: ASK   # the usual answer to "relatives/friends working here?" (per company it can differ)
+  referred_by: "N/A"
+
+self_assessment:
+  english_1_10: ASK
+  ai_tools_usage: ASK             # how much you use Copilot / Cursor / Claude Code at work
+  ai_tools_years: ASK
+  ai_ml_genai_years: ASK
+  design_patterns: ASK            # ones you have actually implemented
+  dsa_1_10: ASK
+  system_design_1_10: ASK
 
 targets:
   # Only roles whose experience range overlaps this band are searched, kept and applied to.
   experience_band:
     min: 2
     max: 3
-  roles: ["Backend Engineer"]
-  adjacent: []
+  roles: ["Data Engineer", "AI Engineer", "Backend Engineer"]
+  adjacent: ["ML / LLM Infrastructure Engineer", "MLOps", "Integration Engineer", "Forward Deployed Engineer (heavy coding)"]
   company_preference: ""
+  # Detailed targeting, framing and lead stories: modes/_profile.md, modes/_brief.md
 
 skills:
-  languages: []
-  backend: []
-  data: []
-  aws: []
-  databases: []
-  analytics: []
-  ai: []
-  vector_dbs: []
-  tools: []
-  years_per_skill: ASK
-  never_claim: "see config/cv-facts.json forbidden_phrases"
+  # From cv.md Technical Skills.
+  languages: ["Python", "SQL", "Java", "Go", "TypeScript"]
+  backend: ["REST APIs", "FastAPI", "WebSockets", "Kafka", "RabbitMQ", "Keycloak", "event-driven systems"]
+  data: ["ETL/ELT", "data pipelines", "dimensional modeling", "star schemas", "medallion architecture", "data quality"]
+  aws: ["S3", "Lambda", "Step Functions", "Data Firehose", "Glue Data Catalog", "Athena", "Amazon Bedrock"]
+  databases: ["PostgreSQL", "MySQL", "MongoDB", "Redis", "MinIO", "Neo4j"]
+  analytics: ["OLAP", "Apache Superset", "Apache Airflow"]
+  ai: ["Amazon Bedrock", "LLM applications", "AI agents (human-in-the-loop)", "MCP", "Gemini", "Azure AI Search", "ONNX Runtime"]
+  vector_dbs: ["Pinecone", "Milvus", "Qdrant"]
+  tools: ["Docker", "GitHub Actions", "OpenTelemetry", "React"]
+  # Years of hands-on use per skill, as forms ask them ("years of Python?"). Never more than total experience.
+  years:
+    python: ASK
+    sql: ASK
+    java: ASK
+    go: ASK
+    typescript: ASK
+    aws: ASK
+    kafka: ASK
+    rabbitmq: ASK
+    redis: ASK
+    postgresql: ASK
+    mysql: ASK
+    mongodb: ASK
+    airflow: ASK
+    docker: ASK
+    fastapi: ASK
+    llm_genai: ASK
+    react: ASK
+  never_claim: "see config/cv-facts.json forbidden_phrases (Kubernetes, Spark, Snowflake, dbt, Databricks, team lead, ...)"
 
 eeo_and_sensitive:
-  policy: "skip-and-list"   # never auto-answer: stop and list the job
+  # Never auto-answered: ethnicity, disability, veteran status, government IDs, bank details, criminal-record declarations.
+  policy: "skip-and-list"
