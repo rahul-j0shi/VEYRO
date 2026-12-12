@@ -9,7 +9,7 @@ import { startApplyRun } from '../core/gates.mjs';
 import { logEvent } from '../core/prompts.mjs';
 import { REPO_ROOT } from '../core/paths.mjs';
 
-export const BOARDS = ['naukri', 'linkedin', 'instahyre', 'wellfound', 'yc', 'indeed', 'hirist', 'hackajob', 'cutshort', 'shine', 'ats', 'nextraise'];
+export const BOARDS = ['naukri', 'linkedin', 'instahyre', 'wellfound', 'yc', 'foundit', 'indeed', 'glassdoor', 'hirist', 'hackajob', 'cutshort', 'shine', 'uplers', 'arc', 'ats', 'nextraise', 'google-jobs'];
 
 const KINDS = {
   find: 'cli',

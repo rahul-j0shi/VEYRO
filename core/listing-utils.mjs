@@ -53,6 +53,10 @@ export function connectorForUrl(url) {
     [/wellfound\.com|angel\.co/, 'wellfound'],
     [/shine\.com/, 'shine'],
     [/nextraise\./, 'nextraise'],
+    [/foundit\.in|monsterindia\./, 'foundit'],
+    [/glassdoor\./, 'glassdoor'],
+    [/uplers\.com/, 'uplers'],
+    [/arc\.dev/, 'arc'],
   ];
   for (const [re, id] of table) if (re.test(host)) return id;
   return 'ats';

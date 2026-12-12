@@ -15,7 +15,7 @@ type Connector = { id: string; label: string; resumeMode: string; requiresLogin:
 type Stats = { connector: string; total: number; fit: number; queued: number; skipped: number; applied: number; last_seen: string };
 
 const WHO: Record<string, string> = { 'claude-in-chrome': 'Claude in Chrome', playwright: 'Playwright', code: 'code' };
-const APPLY_BOARDS = new Set(['naukri', 'linkedin', 'instahyre', 'wellfound', 'yc', 'indeed', 'hirist', 'hackajob', 'cutshort', 'shine', 'ats', 'nextraise']);
+const APPLY_BOARDS = new Set(['naukri', 'linkedin', 'instahyre', 'wellfound', 'yc', 'foundit', 'indeed', 'glassdoor', 'hirist', 'hackajob', 'cutshort', 'shine', 'uplers', 'arc', 'ats', 'nextraise', 'google-jobs']);
 
 export default async function Boards({ searchParams }: { searchParams: Search }) {
   const q = await searchParams;

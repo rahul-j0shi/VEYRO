@@ -20,6 +20,15 @@ work_authorization:
   needs_sponsorship_outside_india: true
 skills:
   years_per_skill: ASK
+experience:
+  employment:
+    enveu:
+      company: "Enveu"
+      legal_name: ASK
+education:
+  degrees:
+    class_12:
+      score: ASK
 `;
 
 const { openDb } = await import('../core/db.mjs');
@@ -41,7 +50,7 @@ test('setMeValue fills an ASK value and keeps comments and layout', () => {
   assert.match(text, /^# comment stays/);
   assert.match(text, /postal_code: 201301\s+# asked once/);
   assert.match(text, /date_of_birth: "2000-01-31"/);
-  assert.deepEqual(unknowns(loadMe()), ['location.address_line_1', 'skills.years_per_skill']);
+  assert.deepEqual(unknowns(loadMe()), ['location.address_line_1', 'skills.years_per_skill', 'experience.employment.enveu.legal_name', 'education.degrees.class_12.score']);
 });
 
 test('booleans and numbers keep their YAML type', () => {
@@ -51,6 +60,16 @@ test('booleans and numbers keep their YAML type', () => {
   const me = loadMe();
   assert.equal(me.work_authorization.needs_sponsorship_outside_india, false);
   assert.equal(me.compensation.current_ctc_lpa, 8);
+});
+
+test('nested profile fields (employment, degrees) are written in place', () => {
+  reset();
+  setMeValue('experience.employment.enveu.legal_name', 'Example Media Pvt Ltd');
+  setMeValue('education.degrees.class_12.score', '88%');
+  const me = loadMe();
+  assert.equal(me.experience.employment.enveu.legal_name, 'Example Media Pvt Ltd');
+  assert.equal(me.education.degrees.class_12.score, '88%');
+  assert.equal(me.experience.employment.enveu.company, 'Enveu');
 });
 
 test('setMeValue refuses unknown paths and leaves the file alone', () => {

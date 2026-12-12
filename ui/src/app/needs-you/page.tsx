@@ -10,17 +10,8 @@ import { Input } from '@/components/ui/input';
 import { veyroJson } from '@/lib/cli';
 import { read } from '@/lib/db';
 import { ago } from '@/lib/utils';
-import { answerQuestion, setProfileValue } from '../actions';
-
-// What each ASK field means, in plain words.
-const HINT: Record<string, string> = {
-  'identity.date_of_birth': 'Date of birth (YYYY-MM-DD)',
-  'location.postal_code': 'PIN code',
-  'location.address_line_1': 'Street address (line 1)',
-  'skills.years_per_skill': 'Years per skill, e.g. "Python 2, SQL 2, AWS 2, Kafka 1, Go 1"',
-  'compensation.current_ctc_lpa': 'Current CTC in LPA',
-  'compensation.expected_text': 'Expected CTC, as you want it written',
-};
+import { answerQuestion, setProfileValues } from '../actions';
+import { fieldGroup, fieldLabel } from '@/lib/fields';
 
 export default async function NeedsYou({ searchParams }: { searchParams: Search }) {
   const q = await searchParams;
@@ -49,19 +40,24 @@ export default async function NeedsYou({ searchParams }: { searchParams: Search 
       {me.ask.length > 0 && (
         <section className="mb-8">
           <h2 className="mb-1 text-sm font-medium text-muted-foreground">Profile gaps ({me.ask.length})</h2>
-          <p className="mb-3 text-xs text-muted-foreground">Forms that ask for these are skipped until you fill them. Saved to profile/me.yml.</p>
-          <div className="grid gap-3 md:grid-cols-2">
-            {me.ask.map((path) => (
-              <Card key={path}>
-                <CardContent className="pt-4">
-                  <form action={setProfileValue} className="space-y-2">
+          <p className="mb-3 text-xs text-muted-foreground">What application forms ask for that VEYRO doesn&apos;t know yet. A form that needs one of these is skipped until it&apos;s filled. Fill what you can; blanks stay as they are. Saved to profile/me.yml.</p>
+          <div className="grid gap-4 lg:grid-cols-2">
+            {Object.entries(Object.groupBy(me.ask, fieldGroup)).map(([group, paths]) => (
+              <Card key={group} data-testid={`gaps-${group}`}>
+                <CardHeader><CardTitle className="text-foreground">{group} ({paths!.length})</CardTitle></CardHeader>
+                <CardContent>
+                  <form action={setProfileValues} className="space-y-2">
                     <Back to={back} />
-                    <input type="hidden" name="path" value={path} />
-                    <label className="block text-sm">{HINT[path] ?? path} <span className="text-xs text-muted-foreground">({path})</span></label>
-                    <div className="flex gap-2">
-                      <Input name="value" aria-label={path} required className="flex-1" />
-                      <Button type="submit" size="sm">Save</Button>
-                    </div>
+                    {paths!.map((path) => {
+                      const f = fieldLabel(path);
+                      return (
+                        <label key={path} className="grid grid-cols-[minmax(8rem,14rem)_1fr] items-center gap-2 text-sm">
+                          <span>{f.label}</span>
+                          <Input name={`v:${path}`} aria-label={path} placeholder={f.hint ?? ''} className="h-8" />
+                        </label>
+                      );
+                    })}
+                    <Button type="submit" size="sm">Save {group.toLowerCase()}</Button>
                   </form>
                 </CardContent>
               </Card>

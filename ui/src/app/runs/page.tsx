@@ -17,8 +17,9 @@ import { startRun } from '../actions';
 
 const BOARDS: [string, string][] = [
   ['naukri', 'Naukri'], ['linkedin', 'LinkedIn'], ['instahyre', 'Instahyre'], ['wellfound', 'Wellfound'], ['yc', 'YC (Work at a Startup)'],
-  ['indeed', 'Indeed'], ['hirist', 'Hirist'], ['hackajob', 'hackajob'], ['cutshort', 'Cutshort'], ['shine', 'Shine'],
-  ['ats', 'Company career pages (queue)'], ['nextraise', 'NextRaise (list only)'],
+  ['foundit', 'Foundit'], ['indeed', 'Indeed'], ['glassdoor', 'Glassdoor'], ['hirist', 'Hirist'], ['hackajob', 'hackajob'],
+  ['cutshort', 'Cutshort'], ['shine', 'Shine'], ['uplers', 'Uplers (remote)'], ['arc', 'Arc.dev (remote)'],
+  ['ats', 'Company career pages (queue)'], ['nextraise', 'NextRaise (list only)'], ['google-jobs', 'Google Jobs (list only)'],
 ];
 const DEFAULT_BOARDS = new Set(['naukri', 'linkedin', 'instahyre', 'wellfound', 'yc']);
 
