@@ -32,5 +32,5 @@ export default defineConnector({
     return ingestYc(ctx.db, profilePath('data', 'yc'), ctx.runId);
   },
 
-  apply: agent({ playbook: 'skills/veyro-apply/boards/yc.md', actor: 'claude-in-chrome' }),
+  apply: agent({ playbook: '.claude/skills/veyro-apply/boards/yc.md', actor: 'claude-in-chrome' }),
 });
