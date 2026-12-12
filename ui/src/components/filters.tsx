@@ -6,9 +6,10 @@ type Field =
   | { name: string; type: 'select'; options: (string | [string, string])[] };
 
 // A plain GET form: filters live in the URL, so every view is linkable.
-export function Filters({ fields, values }: { fields: Field[]; values: Record<string, string | undefined> }) {
+export function Filters({ fields, values, keep = [] }: { fields: Field[]; values: Record<string, string | undefined>; keep?: string[] }) {
   return (
     <form className="mb-4 flex flex-wrap gap-2">
+      {keep.filter((k) => values[k]).map((k) => <input key={k} type="hidden" name={k} value={values[k]} />)}
       {fields.map((f) =>
         f.type === 'search' ? (
           <Input key={f.name} name={f.name} aria-label={f.name} placeholder={f.placeholder} defaultValue={values[f.name] ?? ''} className="w-64" />

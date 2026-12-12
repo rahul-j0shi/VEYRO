@@ -18,8 +18,34 @@ node bin/veyro.mjs queue --limit 20           # what's ready to apply, best firs
 ```
 
 - The ATS scan reads `profile/portals.yml` (companies, title filter, age limit) and reuses the HTTP cache, so only new postings cost anything. The YC refresh reuses cached company pages and fetches new ones.
-- Screening is free (titles, 5+ years, pay under the floor, pinned remote, sponsorship). Triage costs about $0.009 per job on Haiku: keep `--triage-limit` in proportion to what Rahul will actually apply to.
-- Job boards (LinkedIn, Naukri, Instahyre, ...) are searched live inside `/veyro-apply`, not here.
+- Screening is free (titles, the 2–3 year band, pay under the floor, pinned remote, sponsorship). Triage costs about $0.009 per job on Haiku: keep `--triage-limit` in proportion to what Rahul will actually apply to.
+- Job boards (LinkedIn, Naukri, Cutshort, ...) are scanned one at a time by Claude in Chrome: see **Board scan** below.
+
+## Board scan (one board, Claude in Chrome)
+
+Started from the Boards page ("Scan") or `veyro agent start find '{"connector": "<board>"}'`. The point is
+noise reduction: after a scan, the board's **To apply** list holds only roles Rahul should apply to, and
+Apply works from it. A scan never applies, claims, messages or connects.
+
+1. Sign-in: open the board (its playbook: `.claude/skills/veyro-apply/boards/<board>.md`). Signed out →
+   `veyro ask` (kind "action", "Sign in to <board>, then press Done").
+2. Search the way the playbook says, with its 2–3 year filters, the keywords and places from `/veyro-apply`
+   Step 2, newest first. Stop at ~60 candidate cards or when results run out.
+3. For each card: if the card alone rules it out (title, years outside 2–3, location, comp), record it as
+   `skip` with the reason. Otherwise **open the JD and read it**, and judge it with `/veyro-apply` Step 1
+   (archetypes, the 2–3 band, location and sponsorship, stack, skip lists, contract roles). Also run
+   `veyro check --company ... --title ... --url ...`: a role already applied to, or in a company cooldown, is `skip`.
+4. Record every card, one call per page of results, with the JD for the ones you opened:
+   `node bin/veyro.mjs record listings '[{"connector": "<board>", "url", "company", "title", "location", "years",
+   "salary", "status": "fit" | "maybe" | "skip", "reason": "<one line: why>", "apply_method": "in_platform" |
+   "external", "jd_text": "<the JD>"}]'`
+   - **fit** = you'd apply: a clear archetype match, in band, location OK, nothing blocking.
+   - **maybe** = a real gap or an open question (missing stack piece, unclear sponsorship); say which.
+   - **skip** = everything else, with the reason.
+   External-apply roles are `fit` with `apply_method: "external"` when they qualify: the company-page pass applies to them.
+5. Progress with `veyro log` after each page ("Cutshort: 20 read → 4 fit, 3 maybe, 13 skip").
+6. Finish with `veyro run finish <run> ok '{"read": N, "fit": n, "maybe": n, "skip": n}'` and a 3-line report:
+   the fits (company, role, why), the maybes (the open question), and the main skip reasons.
 
 ## A single job (pasted URL or JD)
 

@@ -3,6 +3,7 @@
 // salary text, stated minimum years. DROP -> skip; KEEP / STRETCH -> on to triage.
 import { now } from './db.mjs';
 import { inBand, DEFAULT_BAND } from './band.mjs';
+import { regionOf } from './listing-utils.mjs';
 
 const DROP_TITLE = /\b(staff|principal|director|head|vp|vice president|chief|manager|lead|intern|internship|front[- ]?end|ios|android|mobile|designer|qa|sdet|test engineer|recruit(er|ing)?|sales|account executive|support|marketing|devrel|developer advocate|hardware|electrical|mechanical|firmware|embedded|robot(ics)?|fpga|asic|analyst|quant(itative)?|researcher|scientist|phd|sde[ -]?(iii|3|iv|4)|senior staff|devops|site reliability|sre|security engineer|solutions? architect|architect|customer success|legal|kotlin)\b/i;
 const SENIOR = /\b(senior|sr\.?)\b/i;
@@ -10,6 +11,8 @@ const FRESHER = /\b(fresher|freshers|trainee|graduate trainee|campus hire|new gr
 const INDIA = /india|bengaluru|bangalore|gurugram|gurgaon|noida|delhi|mumbai|pune|hyderabad|chennai|kolkata|ahmedabad/i;
 const REMOTE = /remote|anywhere|worldwide/i;
 // "Remote (United Kingdom)", "Remote - US", "US-Remote": remote, but only inside another country.
+// A remote option open to India: "Remote (Asia)", "Remote - APAC", "Remote (Worldwide)".
+const OPEN_REMOTE = /remote\s*[-(:,]?\s*(asia|apac|global|worldwide|anywhere)/i;
 const PINNED_REMOTE = /remote\s*[-(:,]\s*(?!india|worldwide|global|anywhere|apac|asia)[a-z]|\b(us|usa|united states|uk|eu|emea|europe|canada)[ -]remote/i;
 
 function inrMax(s) {
@@ -62,8 +65,17 @@ export function screenNew(db, opts = {}) {
 // Apply the experience band to every active listing (and bring back ones a wider band now allows).
 // Out of band -> skip with a "band:" reason; back in band -> fit if triage passed it, else seen.
 export function screenBand(db, band = DEFAULT_BAND) {
-  const counts = { out: 0, back: 0 };
+  const counts = { out: 0, back: 0, pinned_remote: 0 };
   const t = now();
+  // Remote only for other countries ("Remote (United States, Europe)") isn't open to Rahul (modes/_brief.md hard DQ).
+  const remoteRows = db.prepare(`SELECT id, location FROM listings WHERE status IN ('new','seen','fit','maybe') AND location LIKE '%remote%'`).all();
+  const pin = db.prepare(`UPDATE listings SET status = 'skip', region = 'abroad', skip_reason = ? WHERE id = ?`);
+  for (const l of remoteRows) {
+    if (regionOf(l.location) !== 'india' && PINNED_REMOTE.test(l.location) && !OPEN_REMOTE.test(l.location)) {
+      pin.run(`remote only outside India: ${l.location}`, l.id);
+      counts.pinned_remote++;
+    }
+  }
   const active = db.prepare(`SELECT id, min_years, max_years FROM listings WHERE status IN ('new','seen','fit','maybe')
     AND (min_years IS NOT NULL OR max_years IS NOT NULL)`).all();
   const out = db.prepare(`UPDATE listings SET status = 'skip', skip_reason = ? WHERE id = ?`);

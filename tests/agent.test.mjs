@@ -4,7 +4,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDb } from '../core/db.mjs';
-import { startUiRun, stopUiRun, reapDeadRuns } from '../pipelines/agent.mjs';
+import { startUiRun, stopUiRun, reapDeadRuns, kindFor } from '../pipelines/agent.mjs';
 import { ask } from '../core/prompts.mjs';
 
 const freshDb = () => openDb(join(mkdtempSync(join(tmpdir(), 'veyro-')), 'test.db'));
@@ -39,4 +39,15 @@ test('stopping a run expires its waiting prompts', () => {
   assert.equal(stopUiRun(db, id).status, 'failed');
   assert.equal(db.prepare('SELECT status FROM prompts WHERE id = ?').get(p).status, 'expired');
   assert.equal(stopUiRun(db, id).status, 'failed');
+});
+
+test('a scan of a Chrome board is a Claude session; code sources stay code', () => {
+  assert.equal(kindFor('find', { connector: 'cutshort' }), 'agent');
+  assert.equal(kindFor('find', { connector: 'naukri' }), 'agent');
+  assert.equal(kindFor('find', { connector: 'ats' }), 'cli');
+  assert.equal(kindFor('find', { connector: 'yc' }), 'cli');
+  assert.equal(kindFor('find', {}), 'cli');
+  assert.equal(kindFor('apply', { boards: ['yc'] }), 'agent');
+  const db = freshDb();
+  assert.throws(() => startUiRun(db, 'find', { connector: 'nope' }), /unknown board/);
 });
