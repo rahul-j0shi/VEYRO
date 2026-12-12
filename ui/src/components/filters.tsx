@@ -11,9 +11,10 @@ export function Filters({ fields, values }: { fields: Field[]; values: Record<st
     <form className="mb-4 flex flex-wrap gap-2">
       {fields.map((f) =>
         f.type === 'search' ? (
-          <Input key={f.name} name={f.name} placeholder={f.placeholder} defaultValue={values[f.name] ?? ''} className="w-64" />
+          <Input key={f.name} name={f.name} aria-label={f.name} placeholder={f.placeholder} defaultValue={values[f.name] ?? ''} className="w-64" />
         ) : (
-          <Select key={f.name} name={f.name} options={f.options} defaultValue={values[f.name] ?? ''} />
+          <Select key={f.name} name={f.name} aria-label={f.name} defaultValue={values[f.name] ?? ''}
+            options={f.options.map((o) => (o === '' ? ['', `${f.name}: all`] : o))} />
         ),
       )}
       <Button type="submit" variant="outline">Filter</Button>

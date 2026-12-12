@@ -1,9 +1,10 @@
 import Link from 'next/link';
 import { Empty, PageTitle } from '@/components/shell';
 import { Filters, type Search } from '@/components/filters';
+import { Pager, paging } from '@/components/pager';
 import { StatusBadge } from '@/components/ui/badge';
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
-import { read } from '@/lib/db';
+import { count, read } from '@/lib/db';
 import { day } from '@/lib/utils';
 
 const STATUSES = ['', 'Applied', 'Responded', 'Assessment', 'Interview', 'Offer', 'Hired', 'Rejected', 'Discarded', 'Evaluated',
@@ -17,9 +18,11 @@ export default async function Applications({ searchParams }: { searchParams: Sea
   const args: string[] = [];
   if (q.status) { where.push('status = ?'); args.push(q.status); }
   if (q.q) { where.push('(company_name LIKE ? OR role LIKE ?)'); args.push(`%${q.q}%`, `%${q.q}%`); }
+  const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  const pg = paging(q, count(`SELECT COUNT(*) n FROM applications ${w}`, ...args));
   const rows = read<Row>(`SELECT id, company_name AS company, role, status, connector, channel, score, location,
-      COALESCE(applied_at, created_at) AS at FROM applications ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
-      ORDER BY COALESCE(applied_at, created_at) DESC LIMIT 500`, ...args);
+      COALESCE(applied_at, created_at) AS at FROM applications ${w}
+      ORDER BY COALESCE(applied_at, created_at) DESC, id DESC LIMIT ? OFFSET ?`, ...args, pg.size, pg.offset);
   const counts = read<{ status: string; n: number }>(`SELECT status, COUNT(*) n FROM applications GROUP BY status ORDER BY n DESC`);
 
   return (
@@ -46,6 +49,7 @@ export default async function Applications({ searchParams }: { searchParams: Sea
           </TBody>
         </Table>
       )}
+      <Pager q={q} {...pg} />
     </>
   );
 }

@@ -62,7 +62,7 @@ export default function Dashboard() {
             <>
               <div className="text-sm text-muted-foreground">Kill switch: flows can submit and send within their caps.</div>
               <form action={stopAll} className="flex gap-2">
-                <Input name="reason" placeholder="reason (optional)" className="h-8 w-48" />
+                <Input name="reason" aria-label="reason" placeholder="reason (optional)" className="h-8 w-48" />
                 <Button size="sm" variant="destructive"><OctagonX className="size-4" /> Stop everything</Button>
               </form>
             </>
