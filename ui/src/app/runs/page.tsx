@@ -73,10 +73,7 @@ export default async function Runs({ searchParams }: { searchParams: SearchQ }) 
                   <label key={id} className="flex items-center gap-2"><input type="checkbox" name="boards" value={id} defaultChecked={DEFAULT_BOARDS.has(id)} /> {label}</label>
                 ))}
               </fieldset>
-              <div className="grid grid-cols-2 gap-2">
-                <label className="space-y-1"><span className="text-xs text-muted-foreground">Cap per board</span><Input name="cap" type="number" min={1} max={50} defaultValue={10} className="w-full" /></label>
-                <label className="space-y-1"><span className="text-xs text-muted-foreground">Budget (USD)</span><Input name="budget" type="number" min={1} max={50} step="0.5" defaultValue={5} className="w-full" /></label>
-              </div>
+              <label className="block space-y-1"><span className="text-xs text-muted-foreground">Cap per board</span><Input name="cap" type="number" min={1} max={50} defaultValue={10} className="w-full" /></label>
               <label className="space-y-1"><span className="text-xs text-muted-foreground">Model</span>
                 <Select name="model" aria-label="model" options={[['sonnet', 'Sonnet (recommended)'], ['opus', 'Opus (slower, more careful)'], ['haiku', 'Haiku (cheapest)']]} className="w-full" />
               </label>
@@ -98,7 +95,6 @@ export default async function Runs({ searchParams }: { searchParams: SearchQ }) 
               <input type="hidden" name="pipeline" value="reachout" />
               <p className="text-muted-foreground">Write and send the {leads} waiting leads and drafts (emails with your resume attached, LinkedIn notes), plus due follow-ups. Each one passes the outreach gates.</p>
               <Select name="mode" aria-label="mode" options={[['send', 'Send'], ['draft', 'Save as Gmail drafts only']]} className="w-full" />
-              <input type="hidden" name="budget" value="2" />
               <Button type="submit" className="w-full" disabled={Boolean(running) || leads === 0}><Play className="size-4" /> Start reach-out run</Button>
             </form>
           </CardContent>

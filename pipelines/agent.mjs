@@ -22,8 +22,8 @@ const KINDS = {
  * params:
  *   find:     { connector?, triage?: boolean, triageLimit? }
  *   research: { connector? }
- *   apply:    { boards: string[], cap: number, dryRun: boolean, budgetUsd?, model? }
- *   reachout: { leads?: number[], mode: 'send' | 'draft', budgetUsd?, model? }
+ *   apply:    { boards: string[], cap: number, dryRun: boolean, model? }
+ *   reachout: { leads?: number[], mode: 'send' | 'draft', model? }
  */
 export function startUiRun(db, pipeline, params = {}) {
   const kind = KINDS[pipeline];
