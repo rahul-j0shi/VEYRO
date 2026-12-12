@@ -24,13 +24,13 @@ export function check(db, { company, title, url, email, person }, at = Date.now(
 
   if (url) {
     const hit = db.prepare(`SELECT a.status, a.applied_at FROM applications a JOIN listings l ON l.id = a.listing_id
-      WHERE l.url = ? AND a.status NOT IN ('SKIP','Discarded','NeedsInput','NeedsConsent','External')`).get(url);
+      WHERE l.url = ? AND a.status NOT IN ('SKIP','Discarded','NeedsInput','NeedsConsent','External','DryRun','Failed','Evaluated')`).get(url);
     if (hit) reasons.push(`already ${hit.status} for this URL`);
   }
 
   if (key) {
     const rows = db.prepare(`SELECT company_name, role, applied_at, created_at FROM applications
-      WHERE status IN ('Applied','Responded','Assessment','Interview','Offer')`).all()
+      WHERE status IN ('Submitting','Applied','Responded','Assessment','Interview','Offer')`).all()
       .filter((r) => normalizeCompany(r.company_name) === key);
     const recent14 = rows.filter((r) => daysAgo(r.applied_at ?? r.created_at, at) <= 14);
     if (recent14.length >= 2) reasons.push(`${recent14.length} applications to ${company} in the last 14 days (max 2)`);
@@ -53,11 +53,17 @@ export function check(db, { company, title, url, email, person }, at = Date.now(
   return { ok: reasons.length === 0, reasons };
 }
 
-const APP_STATUSES = new Set(['Evaluated', 'Speculative', 'Applied', 'Responded', 'Assessment', 'Interview', 'Offer', 'Hired', 'Rejected', 'Discarded', 'SKIP', 'NeedsInput', 'NeedsConsent', 'External']);
+// Statuses a direct record may write. 'Applied' from a flow goes through gates.claim/confirm;
+// only channel 'manual' (Rahul applied by hand) may record it directly.
+const RECORDABLE = new Set(['Evaluated', 'Speculative', 'Applied', 'SKIP', 'NeedsInput', 'NeedsConsent', 'External']);
+export const LIFECYCLE = ['Applied', 'Responded', 'Assessment', 'Interview', 'Offer', 'Hired', 'Rejected', 'Discarded'];
 
 export function recordApplication(db, a) {
   if (!a.company || !a.role || !a.status) throw new Error('application needs company, role, status');
-  if (!APP_STATUSES.has(a.status)) throw new Error(`unknown status "${a.status}"`);
+  if (!RECORDABLE.has(a.status)) throw new Error(`record can't write "${a.status}"; use claim/confirm or set-status`);
+  if (a.status === 'Applied' && a.channel !== 'manual') {
+    throw new Error('flows submit through "veyro claim" + "veyro confirm"; record Applied only with channel "manual"');
+  }
   const t = now();
   let listingId = a.listing_id ?? null;
   if (!listingId && a.url) {
@@ -114,3 +120,15 @@ export function queue(db, { connector, region, priority, limit = 25 } = {}) {
       l.fit_score AS score, l.url, l.apply_url FROM listings l WHERE ${where.join(' AND ')}
       ORDER BY (l.priority = 'must_apply') DESC, l.fit_score DESC, l.first_seen_at DESC LIMIT ?`).all(...args, limit);
 }
+
+// Lifecycle updates after a submit (a reply, an interview, an offer, a rejection).
+export function setStatus(db, id, status, note = null) {
+  if (!LIFECYCLE.includes(status)) throw new Error(`status must be one of ${LIFECYCLE.join(', ')}`);
+  const app = db.prepare('SELECT id FROM applications WHERE id = ?').get(Number(id));
+  if (!app) throw new Error(`no application ${id}`);
+  const t = now();
+  db.prepare('UPDATE applications SET status = ?, notes = COALESCE(?, notes), updated_at = ? WHERE id = ?').run(status, note, t, app.id);
+  db.prepare('INSERT INTO application_events (application_id, status, note, at) VALUES (?,?,?,?)').run(app.id, status, note, t);
+  return { id: app.id, status };
+}
+

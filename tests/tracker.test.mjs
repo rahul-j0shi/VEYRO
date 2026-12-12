@@ -19,7 +19,7 @@ test('similar titles', () => {
 
 test('cooldown: same company + similar title within 30 days', () => {
   const db = freshDb();
-  recordApplication(db, { company: 'Acme Inc', role: 'Backend Engineer', status: 'Applied', url: 'https://x.test/1' });
+  recordApplication(db, { company: 'Acme Inc', role: 'Backend Engineer', status: 'Applied', channel: 'manual', url: 'https://x.test/1' });
   const r = check(db, { company: 'ACME', title: 'Senior Backend Engineer' });
   assert.equal(r.ok, false);
   assert.match(r.reasons.join(), /within 30 days/);
@@ -28,8 +28,8 @@ test('cooldown: same company + similar title within 30 days', () => {
 
 test('cooldown: max 2 per company per 14 days', () => {
   const db = freshDb();
-  recordApplication(db, { company: 'Acme', role: 'Backend Engineer', status: 'Applied' });
-  recordApplication(db, { company: 'Acme', role: 'Data Engineer', status: 'Applied' });
+  recordApplication(db, { company: 'Acme', role: 'Backend Engineer', status: 'Applied', channel: 'manual' });
+  recordApplication(db, { company: 'Acme', role: 'Data Engineer', status: 'Applied', channel: 'manual' });
   const r = check(db, { company: 'Acme', title: 'AI Engineer' });
   assert.equal(r.ok, false);
   assert.match(r.reasons.join(), /max 2/);
@@ -37,7 +37,7 @@ test('cooldown: max 2 per company per 14 days', () => {
 
 test('cooldown: old applications do not block', () => {
   const db = freshDb();
-  recordApplication(db, { company: 'Acme', role: 'Backend Engineer', status: 'Applied', applied_at: '2026-01-01T00:00:00.000Z' });
+  recordApplication(db, { company: 'Acme', role: 'Backend Engineer', status: 'Applied', channel: 'manual', applied_at: '2026-01-01T00:00:00.000Z' });
   assert.ok(check(db, { company: 'Acme', title: 'Backend Engineer' }, Date.parse('2026-03-01')).ok);
 });
 
@@ -64,7 +64,7 @@ test('applied listings leave the queue', () => {
   const db = freshDb();
   db.prepare(`INSERT INTO listings (connector, url, title, status, fit_score, first_seen_at, last_seen_at) VALUES ('yc','https://x.test/q','Backend','fit',4.5,'2026-01-01','2026-01-01')`).run();
   assert.equal(queue(db).length, 1);
-  recordApplication(db, { company: 'Q', role: 'Backend', status: 'Applied', url: 'https://x.test/q' });
+  recordApplication(db, { company: 'Q', role: 'Backend', status: 'Applied', channel: 'manual', url: 'https://x.test/q' });
   assert.equal(queue(db).length, 0);
 });
 
