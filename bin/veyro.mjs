@@ -12,7 +12,7 @@ import { startUiRun, stopUiRun, reapDeadRuns } from '../pipelines/agent.mjs';
 import { openDb, startRun, finishRun, putDocument } from '../core/db.mjs';
 import { loadConnectors } from '../core/registry.mjs';
 import { isAgentStep } from '../core/connector.mjs';
-import { loadMe, experience, unknowns } from '../core/profile.mjs';
+import { loadMe, experience, unknowns, profilePath } from '../core/profile.mjs';
 import { check, recordApplication, recordOutreach, recordQuestion, queue, setStatus } from '../core/tracker.mjs';
 import { buildVariant, variantFiles, exportVariant, markSynced, staleBoards } from '../resume/build.mjs';
 import { pickVariant } from '../resume/pick.mjs';
@@ -387,19 +387,40 @@ const commands = {
     print(withDb((db) => answerQuestion(db, id, rest.join(' '))));
   },
 
-  // veyro profile set <dotted.path> "<value>"   fill an ASK value in profile/me.yml
+  // veyro profile set <dotted.path> "<value>"     one value in profile/me.yml
+  // veyro profile write <file> < content          replace an editable profile file (resume variants rebuild)
   profile() {
     const [action, path, ...rest] = argv;
-    if (action !== 'set' || !path) throw new Error('usage: veyro profile set <dotted.path> "<value>"');
-    print(setMeValue(path, rest.join(' ')));
+    if (action === 'set' && path) return print(setMeValue(path, rest.join(' ')));
+    if (action === 'write' && path) {
+      const rel = path.replace(/^profile\//, '');
+      const editable = /^(cv\.md|article-digest\.md|answer-bank\.md|outreach\/[a-z0-9-]+\.md|resume\/[a-z0-9-]+\.md)$/;
+      if (!editable.test(rel)) throw new Error(`${rel} is not editable from here`);
+      const content = readFileSync(0, 'utf8');
+      if (!content.trim()) throw new Error('refusing to write an empty file');
+      writeFileSync(profilePath(rel), content.endsWith('\n') ? content : `${content}\n`);
+      if (rel.startsWith('resume/')) {
+        const r = withDb((db) => buildVariant(db, profilePath(rel)));
+        return print({ written: rel, built: r });
+      }
+      return print({ written: rel });
+    }
+    throw new Error('usage: veyro profile set <dotted.path> "<value>" | profile write <file> < content');
   },
 
-  // veyro doctor [--chrome] [--force]   pre-flight checks (--chrome probes the extension, ~$0.03, cached 10 min)
+  // veyro unset <key>   remove a setting (back to the default)
+  unset() {
+    withDb((db) => db.prepare('DELETE FROM settings WHERE key = ?').run(argv[0]));
+    console.log(`${argv[0]} reset to default`);
+  },
+
+  // veyro doctor [--chrome] [--force] [--strict]   pre-flight checks
+  //   --chrome probes the extension (~$0.03, cached 10 min); --strict exits 3 when a check fails
   doctor() {
     const f = flags(argv);
     const r = withDb((db) => doctorChecks(db, { chrome: Boolean(f.chrome), forceChrome: Boolean(f.force) }));
     print(r);
-    if (!r.ok) process.exitCode = 3;
+    if (!r.ok && f.strict) process.exitCode = 3;
   },
 
   // veyro agent start <find|research|apply|reachout> '<json params>' | stop <run id> | reap

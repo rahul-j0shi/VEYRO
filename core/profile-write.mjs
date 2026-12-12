@@ -7,9 +7,10 @@ import { profilePath } from './profile.mjs';
 const indentOf = (line) => line.match(/^ */)[0].length;
 const isContent = (line) => line.trim() !== '' && !line.trim().startsWith('#');
 
+// Numbers and true/false/null stay bare so YAML keeps their type ("false" as a string is truthy).
 function scalar(value) {
   const s = String(value).trim();
-  if (/^-?\d+(\.\d+)?$/.test(s)) return s;
+  if (/^-?\d+(\.\d+)?$/.test(s) || /^(true|false|null)$/.test(s)) return s;
   return JSON.stringify(s);
 }
 
@@ -41,6 +42,7 @@ export function setMeValue(dotted, value, file = profilePath('me.yml')) {
   let v = parsed;
   for (const k of keys) v = v?.[k];
   if (String(v) !== String(value).trim()) throw new Error(`write check failed for ${dotted}`);
+  // (String(false) === 'false', so booleans pass this check with their type intact)
   writeFileSync(file, next);
   return { path: dotted, value: v };
 }

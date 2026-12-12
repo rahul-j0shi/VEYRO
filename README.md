@@ -78,9 +78,25 @@ Open **http://localhost:4317**. The port defaults to **4317**; to use another
 one, set it when starting: `VEYRO_PORT=5000 npm run ui`. For development with
 hot reload: `npm run ui:dev`.
 
-The UI reads `data/veyro.db` live, so leave it running while the flows work.
-The dashboard's **Stop everything** button is the kill switch: no application
-or message goes out until you press **Resume**.
+The UI only listens on this machine (127.0.0.1), and it's where you run VEYRO:
+
+| Page | What you do there |
+|---|---|
+| **Dashboard** | Counts, latest applications, and the kill switch (**Stop everything** / **Resume**) |
+| **Runs** | Start **Find**, **Apply** (pick boards, cap per board, budget, model, dry run) and **Reach out**; pre-flight checks with fixes; history |
+| **Run page** | The live log, a **Stop run** button, and anything the run is waiting on |
+| **Needs you** | Answer what a running run asks (questions, "solve the CAPTCHA then press Done"), fill profile gaps, answer form questions the bank didn't cover |
+| **Queue / Applications / Listings / Companies** | Filter, page through, open details; update an application's status |
+| **Outreach** | Write or edit a message, pick the resume to attach, **Send now** or **Save to Gmail drafts** |
+| **Resumes** | Previews, ATS scores, PDF downloads, which board holds which version |
+| **Profile** | Edit your facts, CV, answer bank, outreach templates and resume variants (saving a variant rebuilds its PDF) |
+| **Settings** | Daily caps and pacing per board and per channel, the kill switch, the Chrome extension check |
+
+Apply and Reach-out runs start a background Claude session with Claude in
+Chrome. Before anything is spent, the run checks Claude Code, Chrome and the
+extension, and stops with the fix if one is missing. The session can only use
+the `veyro` CLI, a few read-only engine scripts, Claude in Chrome and
+Playwright. When it needs you, it pauses and asks on **Needs you**.
 
 ### 5. Gmail (for emails)
 

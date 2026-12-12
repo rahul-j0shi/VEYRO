@@ -1,15 +1,25 @@
+import { Paperclip } from 'lucide-react';
+import { Back, backTo, Flash } from '@/components/flash';
 import { Empty, PageTitle } from '@/components/shell';
 import { Filters, type Search } from '@/components/filters';
 import { Pager, paging } from '@/components/pager';
 import { Badge, StatusBadge } from '@/components/ui/badge';
-import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
+import { Button } from '@/components/ui/button';
+import { Input, Select } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { count, read } from '@/lib/db';
 import { day } from '@/lib/utils';
+import { draftOutreach, sendOutreach } from '../actions';
 
-type Row = { id: number; kind: string; status: string; name: string; target: string; subject: string; company: string; body: string; at: string; error: string; attachment: string };
+type Row = { id: number; kind: string; status: string; name: string; target: string; subject: string; company: string; body: string;
+  at: string; error: string; attachment: string; resume: string; url: string };
+
+const EMAIL = new Set(['email_application', 'email_referral', 'email_cold', 'follow_up']);
+const EDITABLE = new Set(['needs_you', 'drafted', 'failed']);
 
 export default async function Outreach({ searchParams }: { searchParams: Search }) {
   const q = await searchParams;
+  const back = backTo('/outreach', q);
   const where: string[] = [];
   const args: string[] = [];
   if (q.status) { where.push('o.status = ?'); args.push(q.status); }
@@ -17,37 +27,76 @@ export default async function Outreach({ searchParams }: { searchParams: Search 
   const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
   const pg = paging(q, count(`SELECT COUNT(*) n FROM outreach o ${w}`, ...args));
   const rows = read<Row>(`SELECT o.id, o.kind, o.status, o.target_name AS name, o.target_address AS target, o.subject, c.name AS company,
-      substr(o.body_md, 1, 280) AS body, COALESCE(o.sent_at, o.created_at) AS at, o.error, o.attachment_name AS attachment
-    FROM outreach o LEFT JOIN companies c ON c.id = o.company_id ${w}
-    ORDER BY COALESCE(o.sent_at, o.created_at) DESC, o.id DESC LIMIT ? OFFSET ?`, ...args, pg.size, pg.offset);
+      o.body_md AS body, COALESCE(o.sent_at, o.created_at) AS at, o.error, o.attachment_name AS attachment, v.slug AS resume, l.url
+    FROM outreach o LEFT JOIN companies c ON c.id = o.company_id LEFT JOIN resume_variants v ON v.id = o.resume_variant_id
+    LEFT JOIN listings l ON l.id = o.listing_id ${w}
+    ORDER BY (o.status IN ('needs_you','drafted','failed')) DESC, COALESCE(o.sent_at, o.created_at) DESC, o.id DESC LIMIT ? OFFSET ?`, ...args, pg.size, pg.offset);
   const counts = read<{ status: string; n: number }>(`SELECT status, COUNT(*) n FROM outreach GROUP BY status ORDER BY n DESC`);
+  const variants = read<{ slug: string; label: string }>('SELECT slug, label FROM resume_variants ORDER BY is_default DESC');
 
   return (
     <>
       <PageTitle title="Outreach" sub={counts.map((c) => `${c.status} ${c.n}`).join(' · ') || 'Emails, referral asks, LinkedIn notes and DMs.'} />
+      <Flash q={q} />
       <Filters values={q} fields={[
         { name: 'status', type: 'select', options: ['', 'needs_you', 'drafted', 'sending', 'sent', 'invite_sent', 'dm_drafted', 'replied', 'failed', 'skipped'] },
         { name: 'kind', type: 'select', options: ['', 'email_application', 'email_referral', 'email_cold', 'follow_up', 'connect_note', 'dm_draft'] },
       ]} />
-      {rows.length === 0 ? <Empty>No outreach yet. /veyro-apply collects leads; /veyro-reachout sends them.</Empty> : (
-        <Table>
-          <THead><TR><TH>When</TH><TH>To</TH><TH>Kind</TH><TH>Status</TH><TH>Message</TH></TR></THead>
-          <TBody>
-            {rows.map((r) => (
-              <TR key={r.id}>
-                <TD className="whitespace-nowrap text-muted-foreground">{day(r.at)}</TD>
-                <TD>{r.name ?? r.target}<div className="text-xs text-muted-foreground">{r.company ?? ''} {r.name ? r.target : ''}</div></TD>
-                <TD><Badge variant="muted">{r.kind}</Badge></TD>
-                <TD><StatusBadge status={r.status} />{r.error && <div className="text-xs text-destructive">{r.error}</div>}</TD>
-                <TD className="max-w-lg text-xs">
+      {rows.length === 0 ? <Empty>No outreach yet. Apply runs collect leads from LinkedIn hiring posts; a Reach-out run (Runs page) writes and sends them.</Empty> : (
+        <div className="space-y-3">
+          {rows.map((r) => (
+            <div key={r.id} className="rounded-lg border bg-card p-4" data-testid="outreach-row">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <div className="font-medium">{r.name ?? r.target} <span className="text-sm font-normal text-muted-foreground">{r.company ?? ''}</span></div>
+                  <div className="text-xs text-muted-foreground">{r.name ? r.target : ''} · {day(r.at)} {r.url && <a className="text-primary" href={r.url} target="_blank" rel="noreferrer">source</a>}</div>
+                </div>
+                <div className="flex items-center gap-2"><Badge variant="muted">{r.kind}</Badge><StatusBadge status={r.status} /></div>
+              </div>
+              {r.error && <div className="mt-2 text-xs text-destructive">{r.error}</div>}
+
+              {EDITABLE.has(r.status) ? (
+                <details className="mt-3" open={r.status === 'drafted'}>
+                  <summary className="cursor-pointer text-sm text-primary">{r.status === 'needs_you' ? 'Write the message' : 'Edit, then send'}</summary>
+                  <form action={draftOutreach} className="mt-3 space-y-2">
+                    <Back to={back} />
+                    <input type="hidden" name="id" value={r.id} />
+                    {EMAIL.has(r.kind) && r.kind !== 'follow_up' && <Input name="subject" aria-label="subject" placeholder="Subject" defaultValue={r.subject ?? ''} className="w-full" />}
+                    <Textarea name="body" aria-label="body" rows={10} defaultValue={r.status === 'needs_you' ? '' : r.body} placeholder={r.status === 'needs_you' ? `The lead (what the post said):\n\n${r.body}` : ''} required />
+                    {EMAIL.has(r.kind) && (
+                      <div className="flex items-center gap-2 text-sm">
+                        <Paperclip className="size-4 text-muted-foreground" />
+                        <Select name="resume" aria-label="resume" defaultValue={r.resume ?? ''} options={[['', 'no attachment'], ...variants.map((v) => [v.slug, `Resume: ${v.label}`] as [string, string])]} />
+                      </div>
+                    )}
+                    <Button type="submit" size="sm" variant="outline">Save draft</Button>
+                  </form>
+                  {r.status === 'drafted' && EMAIL.has(r.kind) && (
+                    <div className="mt-2 flex gap-2">
+                      <form action={sendOutreach}>
+                        <Back to={back} /><input type="hidden" name="id" value={r.id} /><input type="hidden" name="mode" value="send" />
+                        <Button type="submit" size="sm">Send now</Button>
+                      </form>
+                      <form action={sendOutreach}>
+                        <Back to={back} /><input type="hidden" name="id" value={r.id} /><input type="hidden" name="mode" value="draft" />
+                        <Button type="submit" size="sm" variant="outline">Save to Gmail drafts</Button>
+                      </form>
+                    </div>
+                  )}
+                  {r.status === 'drafted' && !EMAIL.has(r.kind) && (
+                    <p className="mt-2 text-xs text-muted-foreground">LinkedIn notes and DMs are sent by a Reach-out run (Claude in Chrome).</p>
+                  )}
+                </details>
+              ) : (
+                <div className="mt-2 text-sm">
                   {r.subject && <div className="font-medium">{r.subject}</div>}
-                  <div className="text-muted-foreground">{r.body}</div>
-                  {r.attachment && <div className="mt-1 text-primary">📎 {r.attachment}</div>}
-                </TD>
-              </TR>
-            ))}
-          </TBody>
-        </Table>
+                  <div className="whitespace-pre-wrap text-muted-foreground">{r.body.slice(0, 600)}</div>
+                  {r.attachment && <div className="mt-1 flex items-center gap-1 text-xs text-primary"><Paperclip className="size-3" /> {r.attachment}</div>}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
       )}
       <Pager q={q} {...pg} />
     </>

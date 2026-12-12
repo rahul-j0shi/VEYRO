@@ -3,9 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev -p ${VEYRO_PORT:-4317}",
+    "dev": "next dev -H 127.0.0.1 -p ${VEYRO_PORT:-4317}",
     "build": "next build",
-    "start": "next start -p ${VEYRO_PORT:-4317}"
+    "start": "next start -H 127.0.0.1 -p ${VEYRO_PORT:-4317}"
   },
   "dependencies": {
     "class-variance-authority": "^0.7.1",

@@ -211,9 +211,118 @@ test('kill switch: stop and resume through the CLI, state restored', async () =>
   }
 });
 
+const cli = (...a) => execFileSync(process.execPath, [join(REPO_ROOT, 'bin', 'veyro.mjs'), ...a], { cwd: REPO_ROOT, encoding: 'utf8' });
+const live = () => new DatabaseSync(DEFAULT_DB_PATH, { readOnly: true });
+const until = async (fn, ms = 60_000) => {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    const v = await fn();
+    if (v) return v;
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  throw new Error('timed out waiting');
+};
+
+let uiRun;
+
+test('runs: an offline find started from the UI streams its log and finishes', async () => {
+  await go('/runs');
+  await page.getByLabel('Triage new roles with Haiku').uncheck();
+  await page.getByLabel('Offline (re-read saved pages only)').check();
+  await page.getByRole('button', { name: 'Run find' }).click();
+  await page.waitForURL(/\/runs\/\d+$/);
+  uiRun = Number(page.url().split('/').pop());
+  await page.getByTestId('log').getByText('Started find').waitFor();
+  await until(() => live().prepare('SELECT status FROM runs WHERE id = ?').get(uiRun).status !== 'running');
+  assert.equal(live().prepare('SELECT status FROM runs WHERE id = ?').get(uiRun).status, 'ok');
+  await page.getByTestId('log').getByText('Finished').waitFor({ timeout: 15_000 });
+  assert.equal(live().prepare(`SELECT COUNT(*) n FROM screenings WHERE stage = 'triage' AND created_at > (SELECT started_at FROM runs WHERE id = ?)`).get(uiRun).n, 0, 'triage was off');
+});
+
+test('needs you: a waiting run is released by Done in the UI', async () => {
+  const child = spawn(process.execPath, [join(REPO_ROOT, 'bin', 'veyro.mjs'), 'ask', JSON.stringify({ kind: 'action', text: 'e2e: press Done' }), '--wait', '120'],
+    { cwd: REPO_ROOT, env: { ...process.env, VEYRO_RUN: String(uiRun) } });
+  let out = '';
+  child.stdout.on('data', (d) => { out += d; });
+  const exited = new Promise((r) => child.on('close', r));
+  await until(() => live().prepare(`SELECT id FROM prompts WHERE status = 'waiting' AND text = 'e2e: press Done'`).get());
+  await go('/needs-you');
+  await page.getByText('A run is waiting for you').waitFor();
+  const card = page.getByTestId('prompt').filter({ hasText: 'e2e: press Done' });
+  await card.getByRole('button', { name: 'Done, continue' }).click();
+  await page.waitForURL(/ok=/);
+  assert.equal(await exited, 0);
+  assert.equal(JSON.parse(out).status, 'done');
+});
+
+test('needs you: profile gaps match me.yml', async () => {
+  const ask = JSON.parse(cli('me')).ask;
+  await go('/needs-you');
+  if (ask.length) assert.match(await page.getByText(/^Profile gaps/).textContent(), new RegExp(`\\(${ask.length}\\)`));
+});
+
+test('settings: a per-board cap saves and clears', async () => {
+  const key = 'cap_per_day:shine';
+  const value = () => live().prepare('SELECT value FROM settings WHERE key = ?').get(key)?.value ?? null;
+  const original = value();
+  try {
+    await go('/settings');
+    await page.getByLabel(key).fill('7');
+    await page.getByRole('button', { name: 'Save settings' }).click();
+    await until(() => value() === '7', 15_000);
+    await go('/settings');
+    assert.equal(await page.getByLabel(key).inputValue(), '7');
+    await page.getByLabel(key).fill('');
+    await page.getByRole('button', { name: 'Save settings' }).click();
+    await until(() => value() === null, 15_000);
+  } finally {
+    if (original) cli('set', key, original);
+    else if (value() !== null) cli('unset', key);
+  }
+});
+
+test('outreach: a lead is written, saved as a draft, and send reports Gmail state', async () => {
+  const target = `e2e-${Date.now()}@example.invalid`; // .invalid never delivers
+  const id = JSON.parse(cli('record', 'outreach', JSON.stringify({ kind: 'email_application', target, body: 'e2e lead text', status: 'needs_you' }))).id;
+  try {
+    await go('/outreach?status=needs_you');
+    const row = page.getByTestId('outreach-row').filter({ hasText: target });
+    await row.getByText('Write the message').click();
+    await row.getByLabel('subject').fill('e2e subject');
+    await row.getByLabel('body').fill('e2e body');
+    await row.getByLabel('resume').selectOption({ index: 1 });
+    await row.getByRole('button', { name: 'Save draft' }).click();
+    await page.getByText('Draft saved').waitFor();
+    const o = live().prepare('SELECT status, subject, resume_variant_id FROM outreach WHERE id = ?').get(id);
+    assert.deepEqual({ ...o, resume_variant_id: o.resume_variant_id !== null }, { status: 'drafted', subject: 'e2e subject', resume_variant_id: true });
+    if (!process.env.GMAIL_APP_PASSWORD) {
+      await go('/outreach?status=drafted');
+      await page.getByTestId('outreach-row').filter({ hasText: target }).getByRole('button', { name: 'Send now' }).click();
+      await page.getByRole('alert').getByText(/Gmail is not set up/).waitFor();
+      assert.equal(live().prepare('SELECT status FROM outreach WHERE id = ?').get(id).status, 'drafted');
+    }
+  } finally {
+    const w = new DatabaseSync(DEFAULT_DB_PATH);
+    w.prepare('DELETE FROM outreach WHERE id = ?').run(id);
+    w.close();
+  }
+});
+
+test('profile: facts, computed experience and file editors load', async () => {
+  const me = JSON.parse(cli('me'));
+  await go('/profile');
+  await page.getByText(me.computed.experience.text, { exact: true }).waitFor();
+  assert.equal(await page.locator('#identity\\.full_name').inputValue(), me.identity.full_name);
+  await go('/profile?tab=cv');
+  assert.ok((await page.getByLabel('cv.md').inputValue()).length > 200);
+  await go('/profile?tab=resumes');
+  assert.ok(await page.getByRole('button', { name: 'Save and rebuild PDF' }).count() >= 1);
+});
+
 test('no page logs a console error', async () => {
   const errors = [];
   page.on('console', (m) => m.type() === 'error' && errors.push(`${page.url()}: ${m.text()}`));
-  for (const p of ['/', '/queue', '/applications', '/listings', '/companies', '/outreach', '/resumes', '/applications/1']) await go(p);
+  for (const p of ['/', '/runs', `/runs/${uiRun ?? 1}`, '/needs-you', '/queue', '/applications', '/listings', '/companies', '/outreach',
+    '/resumes', '/profile', '/profile?tab=answers', '/profile?tab=templates', '/profile?tab=resumes', '/settings', '/applications/1']) await go(p);
   assert.deepEqual(errors, []);
 });

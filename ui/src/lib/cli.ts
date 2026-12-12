@@ -1,12 +1,33 @@
-import { execFile } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { join } from 'node:path';
-import { promisify } from 'node:util';
 import { REPO_ROOT } from './db';
 
-const run = promisify(execFile);
-
 // Every write the UI makes goes through the same CLI the skills use.
-export async function veyro(...args: string[]): Promise<string> {
-  const { stdout } = await run(process.execPath, [join(REPO_ROOT, 'bin', 'veyro.mjs'), ...args], { cwd: REPO_ROOT, timeout: 60_000 });
-  return stdout;
+// Rejects with the CLI's one-line error message on a non-zero exit (3 = refused by a gate).
+export function veyro(args: string[], input?: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [join(REPO_ROOT, 'bin', 'veyro.mjs'), ...args], { cwd: REPO_ROOT });
+    let out = '';
+    let err = '';
+    child.stdout.on('data', (d) => { out += d; });
+    child.stderr.on('data', (d) => { err += d; });
+    const timer = setTimeout(() => child.kill(), 120_000);
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      if (code === 0) return resolve(out);
+      // exit 3 = a gate refused: the reasons are in the JSON on stdout
+      let reasons = '';
+      try {
+        reasons = (JSON.parse(out).reasons ?? []).join('; ');
+      } catch {
+        // not JSON
+      }
+      reject(new Error(reasons || err.trim().replace(/^veyro \S+: /, '') || out.trim() || `veyro ${args[0]} exited ${code}`));
+    });
+    child.stdin.end(input ?? '');
+  });
+}
+
+export async function veyroJson<T = unknown>(args: string[], input?: string): Promise<T> {
+  return JSON.parse(await veyro(args, input)) as T;
 }

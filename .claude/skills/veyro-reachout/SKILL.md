@@ -12,6 +12,12 @@ Read once per run: `node bin/veyro.mjs me`, `profile/outreach/templates.md`,
 voice: direct, confident, short, no corporate filler), `profile/modes/_profile.md`
 (lead stories, gambit rules).
 
+## Started from the UI
+
+If the prompt names a run id (a Reach-out run from the UI), report progress with
+`node bin/veyro.mjs log "<one line>"` and ask Rahul through `node bin/veyro.mjs ask ... --wait 600`
+(see `/veyro-apply` → "Started from the UI"); plain-text questions reach nobody.
+
 ## Sources of leads
 
 | Lead | How it gets in |

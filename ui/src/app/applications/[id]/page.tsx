@@ -10,12 +10,15 @@ import { Input, Select } from '@/components/ui/input';
 import { one, read } from '@/lib/db';
 import { day } from '@/lib/utils';
 import { setStatus } from '../../actions';
+import { Back, Flash } from '@/components/flash';
+import type { Search } from '@/components/filters';
 
 type App = { id: number; company: string; role: string; status: string; connector: string; channel: string; score: number; location: string;
   applied_at: string; interview_at: string; confirmation_text: string; answers_json: string; notes: string; url: string; jd: string; resume: string; listing_id: number };
 
-export default async function Application({ params }: { params: Promise<{ id: string }> }) {
+export default async function Application({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Search }) {
   const { id } = await params;
+  const q = await searchParams;
   const a = one<App>(`SELECT a.id, a.company_name AS company, a.role, a.status, a.connector, a.channel, a.score, a.location, a.applied_at,
       a.interview_at, a.confirmation_text, a.answers_json, a.notes, l.url, l.jd_text AS jd, v.slug AS resume, a.listing_id
     FROM applications a LEFT JOIN listings l ON l.id = a.listing_id LEFT JOIN resume_variants v ON v.id = a.resume_variant_id
@@ -30,6 +33,7 @@ export default async function Application({ params }: { params: Promise<{ id: st
       <PageTitle title={`${a.company} · ${a.role}`} sub={[a.location, a.connector ?? a.channel, a.score ? `score ${a.score}` : ''].filter(Boolean).join(' · ')}>
         <StatusBadge status={a.status} />
       </PageTitle>
+      <Flash q={q} />
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
           {a.url && <a href={a.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-primary">Posting <ExternalLink className="size-3" /></a>}
@@ -61,6 +65,7 @@ export default async function Application({ params }: { params: Promise<{ id: st
             <CardHeader><CardTitle>Update status</CardTitle></CardHeader>
             <CardContent>
               <form action={setStatus} className="flex flex-col gap-2">
+                <Back to={`/applications/${a.id}`} />
                 <input type="hidden" name="id" value={a.id} />
                 <Select name="status" defaultValue="Responded" options={['Applied', 'Responded', 'Assessment', 'Interview', 'Offer', 'Hired', 'Rejected', 'Discarded']} />
                 <Input name="note" placeholder="note (e.g. round 1, Thu 3pm)" />
