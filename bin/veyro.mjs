@@ -7,6 +7,8 @@ import { listOutreach, draftOutreach, claimOutreach, confirmOutreach, pendingOut
 import { getConnector } from '../core/registry.mjs';
 import { ask, answerPrompt, getPrompt, expirePrompt, logEvent, events, waitingPrompts, answerQuestion } from '../core/prompts.mjs';
 import { setMeValue } from '../core/profile-write.mjs';
+import { doctor as doctorChecks } from '../core/doctor.mjs';
+import { startUiRun, stopUiRun, reapDeadRuns } from '../pipelines/agent.mjs';
 import { openDb, startRun, finishRun, putDocument } from '../core/db.mjs';
 import { loadConnectors } from '../core/registry.mjs';
 import { isAgentStep } from '../core/connector.mjs';
@@ -390,6 +392,25 @@ const commands = {
     const [action, path, ...rest] = argv;
     if (action !== 'set' || !path) throw new Error('usage: veyro profile set <dotted.path> "<value>"');
     print(setMeValue(path, rest.join(' ')));
+  },
+
+  // veyro doctor [--chrome] [--force]   pre-flight checks (--chrome probes the extension, ~$0.03, cached 10 min)
+  doctor() {
+    const f = flags(argv);
+    const r = withDb((db) => doctorChecks(db, { chrome: Boolean(f.chrome), forceChrome: Boolean(f.force) }));
+    print(r);
+    if (!r.ok) process.exitCode = 3;
+  },
+
+  // veyro agent start <find|research|apply|reachout> '<json params>' | stop <run id> | reap
+  agent() {
+    const [action, a, b] = argv;
+    withDb((db) => {
+      if (action === 'start') print(startUiRun(db, a, b ? payload(b) : {}));
+      else if (action === 'stop') print(stopUiRun(db, a));
+      else if (action === 'reap') reapDeadRuns(db);
+      else throw new Error('usage: veyro agent start <pipeline> <json> | stop <run id> | reap');
+    });
   },
 
   backup() {
