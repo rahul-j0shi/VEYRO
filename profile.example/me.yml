@@ -75,6 +75,10 @@ notice:
   serving_notice: false
 
 targets:
+  # Only roles whose experience range overlaps this band are searched, kept and applied to.
+  experience_band:
+    min: 2
+    max: 3
   roles: ["Backend Engineer"]
   adjacent: []
   company_preference: ""

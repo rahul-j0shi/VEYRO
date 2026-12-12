@@ -4,7 +4,7 @@ In-platform apply with a short note. Strong source for funded startups (many imp
 
 - Start with the queue: imported fit roles first. Then search.
 - The logged-in `/jobs` feed often hangs on a loader. Use the public role pages, which show apply buttons when signed in: `/role/l/data-engineer/india`, `/role/l/backend-engineer/india`, `/role/l/machine-learning-engineer/india`, `/role/l/software-engineer/<city>` (`?page=N`), and `/role/r/<role>` for remote. They're server-rendered, so `fetch()` + `DOMParser` works for scanning; job links are `/jobs/<id>-<slug>`.
-- Cards show `Title Full-time ₹x – ₹y • Location N years of exp <age> ago` with no stack: fetch each job page for the stack (the page also contains other jobs' text, so treat keyword counts as rough). Skip postings older than ~1 month.
+- Cards show `Title Full-time ₹x – ₹y • Location N years of exp <age> ago` with no stack: fetch each job page for the stack (the page also contains other jobs' text, so treat keyword counts as rough). Keep `N years of exp` of 3 or less (2–3 band); skip postings older than ~1 month.
 - **Apply** opens a dialog: "What interests you about working for this company?" Write 3–4 sentences: one specific line about the company from its page, then Rahul's matching proof from the answer bank. If it says "This job does not support the locations on your profile", choose **I can relocate to…** and pick the job's city.
 - After sending, a "Share your AI interview" panel may appear with sharing **on**: turn the switch **off** and click Save.
 

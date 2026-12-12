@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { upsertCompany, upsertListing, now, tx } from '../../core/db.mjs';
-import { regionOf, parseMinYears } from '../../core/listing-utils.mjs';
+import { regionOf, parseYearsRange } from '../../core/listing-utils.mjs';
 
 const YC_BASE = 'https://www.ycombinator.com';
 
@@ -77,7 +77,8 @@ export function ingestYc(db, ycDir, runId = null) {
           region: regionOf(j.location),
           employment_type: j.type || null,
           salary_text: j.salaryRange || null,
-          min_years: parseMinYears(j.minExperience),
+          min_years: parseYearsRange(j.minExperience).min,
+          max_years: parseYearsRange(j.minExperience).max,
           visa_text: j.visa || null,
           apply_method: 'in_platform',
           jd_text: detail?.description || null,

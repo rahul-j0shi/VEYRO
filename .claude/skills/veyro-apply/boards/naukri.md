@@ -4,7 +4,7 @@ Most applies per run. In-platform "Apply" only; "Apply on company site" → reco
 
 ## Search
 
-- URL: `/<slug>-jobs?k=<keywords>&l=<cities>&experience=<X integer>&jobAge=3&sort=f`
+- URL: `/<slug>-jobs?k=<keywords>&l=<cities>&experience=2&jobAge=3&sort=f`, then the same with `experience=3`. Naukri's `experience` shows jobs whose range includes that number, so 2 and 3 cover the band.
   - slugs: `data-engineer`, `ai-engineer`, `backend-developer`, `python-developer`, `genai-engineer`, `software-engineer`
   - `l=`: `noida%2C%20gurugram%2C%20delhi%20%2F%20ncr%2C%20bengaluru%2C%20hyderabad%2C%20pune%2C%20chennai`
 - Naukri sometimes ignores a changed `k` and returns the same list: change the path slug and `k` together.

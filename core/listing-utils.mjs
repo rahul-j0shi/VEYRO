@@ -12,6 +12,19 @@ export function regionOf(location) {
   return 'abroad';
 }
 
+// "2-5 years" -> {min 2, max 5}; "3+ years" -> {3, null}; "Any (new grads ok)" -> {0, null};
+// "0-1 yrs" -> {0, 1}; "pref 3+", "3/5+" -> {3, null}; "unread", "none stated", null -> {null, null}
+export function parseYearsRange(text) {
+  if (text === null || text === undefined) return { min: null, max: null };
+  const s = String(text).toLowerCase();
+  if (/unread|none stated|not stated/.test(s)) return { min: null, max: null };
+  if (/new grad|^\s*any|fresher/.test(s) && !/\d/.test(s.replace(/new grads?/, ''))) return { min: 0, max: /fresher/.test(s) ? 1 : null };
+  const range = s.match(/(\d+(?:\.\d+)?)\s*(?:-|–|to)\s*(\d+(?:\.\d+)?)/);
+  if (range) return { min: Number(range[1]), max: Number(range[2]) };
+  const one = s.match(/(\d+(?:\.\d+)?)/);
+  return one ? { min: Number(one[1]), max: null } : { min: null, max: null };
+}
+
 // "3+ years" -> 3, "1-3 yrs" -> 1, "Any (new grads ok)" -> 0, unknown -> null
 export function parseMinYears(text) {
   if (text === null || text === undefined) return null;

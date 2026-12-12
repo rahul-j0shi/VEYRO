@@ -110,6 +110,10 @@ export async function setProfileValue(form: FormData) {
     const path = str(form, 'path');
     if (!/^[a-z0-9_.]+$/i.test(path)) throw new Error('bad field');
     await veyro(['profile', 'set', path, str(form, 'value')]);
+    if (path.startsWith('targets.experience_band')) {
+      const r = await veyroJson<{ band: string; out: number; back: number }>(['screen']);
+      return `Band is now ${r.band}: ${r.out} roles left the queue, ${r.back} came back`;
+    }
     return `Saved ${path}`;
   });
 }

@@ -13,10 +13,11 @@ import { openDb, startRun, finishRun, putDocument } from '../core/db.mjs';
 import { loadConnectors } from '../core/registry.mjs';
 import { isAgentStep } from '../core/connector.mjs';
 import { loadMe, experience, unknowns, profilePath } from '../core/profile.mjs';
-import { check, recordApplication, recordOutreach, recordQuestion, queue, setStatus } from '../core/tracker.mjs';
+import { check, recordApplication, recordOutreach, recordQuestion, recordListings, queue, setStatus } from '../core/tracker.mjs';
 import { buildVariant, variantFiles, exportVariant, markSynced, staleBoards } from '../resume/build.mjs';
 import { pickVariant } from '../resume/pick.mjs';
 import * as screening from '../core/screen.mjs';
+import { bandOf } from '../core/band.mjs';
 import { claim, confirm, pending, stop, go, backup, dailyBackup, startApplyRun, setSetting } from '../core/gates.mjs';
 
 loadEnv({ path: join(REPO_ROOT, '.env'), quiet: true });
@@ -74,7 +75,14 @@ const commands = {
     print({ ...me, computed: { experience: x, earliest_start: start.toISOString().slice(0, 10), today: new Date().toISOString().slice(0, 10) }, ask: unknowns(me) });
   },
 
+  // veyro connectors [--json]
   async connectors() {
+    if (flags(argv).json) {
+      return print([...(await loadConnectors()).values()].map((c) => ({
+        id: c.id, label: c.label, resumeMode: c.resumeMode, requiresLogin: c.requiresLogin, loginUrl: c.loginUrl,
+        steps: Object.fromEntries(c.steps.map((s) => [s, isAgentStep(c[s]) ? c[s].actor : 'code'])),
+      })));
+    }
     for (const c of (await loadConnectors()).values()) {
       const steps = c.steps.map((s) => (isAgentStep(c[s]) ? `${s}:${c[s].actor}` : `${s}:code`)).join('  ');
       console.log(`${c.id.padEnd(12)} resume=${c.resumeMode.padEnd(15)} ${steps}`);
@@ -89,11 +97,15 @@ const commands = {
     if (!r.ok) process.exitCode = 3;
   },
 
-  // veyro record application|outreach|question '<json>' (or - for stdin)
+  // veyro record application|outreach|question '<json>' | record listings '<json array>' (or - for stdin)
   record() {
     const [kind, json] = argv;
+    if (kind === 'listings') {
+      const band = bandOf(loadMe());
+      return print(withDb((db) => recordListings(db, payload(json), band, process.env.VEYRO_RUN ? Number(process.env.VEYRO_RUN) : null)));
+    }
     const fns = { application: recordApplication, outreach: recordOutreach, question: recordQuestion };
-    if (!fns[kind]) throw new Error('usage: veyro record application|outreach|question <json|->');
+    if (!fns[kind]) throw new Error('usage: veyro record application|outreach|question|listings <json|->');
     print({ id: withDb((db) => fns[kind](db, payload(json))) });
   },
 
@@ -269,10 +281,15 @@ const commands = {
     }
   },
 
-  // free prefilter of listings still 'new'
+  // free prefilter of listings still 'new', then the experience band over every active listing
   screen() {
-    const { screenNew } = screening;
-    print(withDb((db) => screenNew(db, { minimumInr: Number(loadMe().compensation?.minimum_lpa ?? 0) * 100_000 })));
+    const me = loadMe();
+    const band = bandOf(me);
+    print(withDb((db) => ({
+      band: `${band.min}-${band.max} yrs`,
+      screened: screening.screenNew(db, { minimumInr: Number(me.compensation?.minimum_lpa ?? 0) * 100_000, band }),
+      ...screening.screenBand(db, band),
+    })));
   },
 
   // veyro triage [--limit 50] [--workers 2] [--model haiku]

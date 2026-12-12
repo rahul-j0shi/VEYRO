@@ -112,18 +112,19 @@ export function upsertListing(db, l, runId = null) {
   const existing = db.prepare('SELECT id FROM listings WHERE url = ?').get(l.url);
   if (existing) {
     db.prepare(`UPDATE listings SET last_seen_at = ?, jd_text = COALESCE(jd_text, ?),
-        apply_url = COALESCE(apply_url, ?), posted_at = COALESCE(posted_at, ?) WHERE id = ?`)
-      .run(t, l.jd_text ?? null, l.apply_url ?? null, l.posted_at ?? null, existing.id);
+        apply_url = COALESCE(apply_url, ?), posted_at = COALESCE(posted_at, ?),
+        min_years = COALESCE(min_years, ?), max_years = COALESCE(max_years, ?) WHERE id = ?`)
+      .run(t, l.jd_text ?? null, l.apply_url ?? null, l.posted_at ?? null, l.min_years ?? null, l.max_years ?? null, existing.id);
     return { id: existing.id, isNew: false };
   }
   const companyId = l.company_name ? upsertCompany(db, { name: l.company_name, source: l.company_source ?? 'board' }) : null;
   const r = db.prepare(`INSERT INTO listings (connector, external_id, url, apply_url, company_id, company_name, title,
-      location, region, work_mode, employment_type, salary_text, min_years, visa_text, apply_method, posted_at, jd_text,
+      location, region, work_mode, employment_type, salary_text, min_years, max_years, visa_text, apply_method, posted_at, jd_text,
       status, priority, fit_score, fit_reason, skip_reason, fingerprint, source_run_id, first_seen_at, last_seen_at, extra_json)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
     l.connector, l.external_id ?? null, l.url, l.apply_url ?? null, companyId, l.company_name ?? null,
     l.title ?? null, l.location ?? null, l.region ?? null, l.work_mode ?? null, l.employment_type ?? null,
-    l.salary_text ?? null, l.min_years ?? null, l.visa_text ?? null, l.apply_method ?? 'unknown',
+    l.salary_text ?? null, l.min_years ?? null, l.max_years ?? null, l.visa_text ?? null, l.apply_method ?? 'unknown',
     l.posted_at ?? null, l.jd_text ?? null, l.status ?? 'new', l.priority ?? null, l.fit_score ?? null,
     l.fit_reason ?? null, l.skip_reason ?? null, l.fingerprint ?? null, runId, l.first_seen_at ?? t, t,
     l.extra ? JSON.stringify(l.extra) : null);

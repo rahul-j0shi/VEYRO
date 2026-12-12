@@ -18,6 +18,7 @@ export default async function Applications({ searchParams }: { searchParams: Sea
   const args: string[] = [];
   if (q.status) { where.push('status = ?'); args.push(q.status); }
   if (q.q) { where.push('(company_name LIKE ? OR role LIKE ?)'); args.push(`%${q.q}%`, `%${q.q}%`); }
+  if (q.connector) { where.push('connector = ?'); args.push(q.connector); }
   const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
   const pg = paging(q, count(`SELECT COUNT(*) n FROM applications ${w}`, ...args));
   const rows = read<Row>(`SELECT id, company_name AS company, role, status, connector, channel, score, location,
@@ -31,6 +32,7 @@ export default async function Applications({ searchParams }: { searchParams: Sea
       <Filters values={q} fields={[
         { name: 'q', type: 'search', placeholder: 'company or role' },
         { name: 'status', type: 'select', options: STATUSES },
+        { name: 'connector', type: 'select', options: ['', ...read<{ c: string }>(`SELECT DISTINCT connector c FROM applications WHERE connector IS NOT NULL ORDER BY 1`).map((r) => r.c)] },
       ]} />
       {rows.length === 0 ? <Empty>No applications match.</Empty> : (
         <Table>

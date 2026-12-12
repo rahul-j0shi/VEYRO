@@ -89,11 +89,14 @@ Read the JD, not just the card: cards and JDs often disagree.
 - **AI Engineer**: GenAI, LLM, applied AI, agents, RAG, AI platform
 - **Backend Engineer**: SDE / Software Engineer with a backend stack (Python, Java, Go, TypeScript/Node accepted when not frontend-only), platform engineer, integration engineer
 - Adjacent, also fine: ML engineer with LLM-serving/infra focus, MLOps, forward-deployed / solutions engineer with heavy coding, founding engineer
-- Levels: SDE-1, SDE-2, Engineer / Engineer II, and "Senior" titles whose JD asks ≤ 4 years
+- Levels: SDE-1, SDE-2, Engineer / Engineer II, and "Senior" titles whose JD asks ≤ 3 years
 
-**Experience**: X = `computed.experience.decimal`.
-- JD minimum ≤ 3 years → OK. Minimum 4 → stretch: apply only when the stack is a direct match, and note "stretch: 4 yrs". Minimum 5+ (or JD body says 5+/6+/8+ even if the card says less) → skip.
-- Fresher / intern / trainee programs → skip.
+**Experience band: 2–3 years** (`veyro me` → `targets.experience_band`). Search, keep and apply only where the
+experience the posting asks for **overlaps 2–3 years**. Read the JD body, not just the card: they often disagree.
+- In band: 1+, 2+, 3+, 1–3, 2–4, 2–5, 3–5, "any experience", years not stated.
+- Out (skip): a minimum of 4 or more (4+, 4–6, 5+, …), including when only the JD body says it; fresher-only roles
+  (0–1 years, trainee / graduate / campus programmes, internships).
+- X = `computed.experience.decimal` is what forms are answered with, never inflated to match a JD.
 
 **Location**: Rahul will work anywhere, any mode.
 - Any city in India, onsite / hybrid / remote → OK.
@@ -108,7 +111,7 @@ Read the JD, not just the card: cards and JDs often disagree.
 - IT services / body-shop / staffing-agency contract roles with no named client; training-and-hire, part-time, annotation / "AI training" gigs; recruiter self-posts; job-seekers' posts
 - Anything in `profile/config/cv-facts.json` → `forbidden_phrases` that the JD makes mandatory (e.g. "must have led a team", "Kubernetes required")
 
-**Not blockers** (apply, and note it): "immediate joiner" roles (Rahul can join early without a relieving letter; answer per the bank), "max 30 days notice", a 4-year minimum on a direct-match stack.
+**Not blockers** (apply, and note it): "immediate joiner" roles (Rahul can join early without a relieving letter; answer per the bank), "max 30 days notice".
 
 **Then `veyro check`** (a cheap pre-screen before filling a form; `claim` re-checks at the end). Exit 3 → skip; record nothing new.
 
@@ -120,6 +123,15 @@ Read `boards/<id>.md` for the board you're on. To reach the cap, widen in this o
 3. **Date**: past 3 days → past week → past 2 weeks
 
 Keep a `sessionStorage` set of seen job ids per board while searching, and pool candidates from several searches before opening job pages.
+
+**Record everything you look at**, one call per page of results, so the UI shows the whole board, not only what was applied to:
+
+```bash
+node bin/veyro.mjs record listings '[{"connector": "naukri", "url": "<job url>", "company": "...", "title": "...", "location": "...", "years": "2-5 Yrs", "salary": "...", "status": "fit" | "maybe" | "skip", "reason": "<one line: why>"}]'
+```
+
+`years` is the card's own text; the code applies the 2–3 band to it and stores out-of-band cards as skips. Then
+apply to the `fit` ones (claim → click → confirm).
 
 ## Step 3: submit
 

@@ -1,4 +1,6 @@
-import { now, normalizeCompany, upsertListing } from './db.mjs';
+import { now, normalizeCompany, upsertListing, tx } from './db.mjs';
+import { parseYearsRange, regionOf } from './listing-utils.mjs';
+import { inBand, DEFAULT_BAND } from './band.mjs';
 
 const DAY = 86_400_000;
 const STOP = new Set(['senior', 'sr', 'junior', 'jr', 'i', 'ii', 'iii', 'the', 'and', 'of', 'a', 'an', 'for', 'in', 'at', 'remote', 'india', 'hybrid', 'onsite']);
@@ -133,3 +135,41 @@ export function setStatus(db, id, status, note = null) {
   return { id: app.id, status };
 }
 
+
+// Every job a board pass looks at, in one call per page of results:
+// [{ connector, url, company, title, location, years, salary, status: 'fit'|'maybe'|'skip', reason, apply_method, jd_text }]
+// The band is enforced here too: a card whose stated years fall outside it is stored as a skip.
+export function recordListings(db, items, band = DEFAULT_BAND, runId = null) {
+  if (!Array.isArray(items)) throw new Error('record listings needs a JSON array');
+  const counts = { new: 0, updated: 0, fit: 0, skip: 0, band: 0 };
+  tx(db, () => {
+    for (const it of items) {
+      if (!it.url || !it.connector) throw new Error('each listing needs url and connector');
+      const range = parseYearsRange(it.years);
+      const b = inBand(it.min_years ?? range.min, it.max_years ?? range.max, band);
+      let status = ['fit', 'maybe', 'skip', 'seen'].includes(it.status) ? it.status : 'seen';
+      let reason = it.reason ?? null;
+      if (!b.ok && status !== 'skip') {
+        status = 'skip';
+        reason = `band: ${b.reason}`;
+        counts.band++;
+      }
+      const { id, isNew } = upsertListing(db, {
+        connector: it.connector, url: it.url, company_name: it.company ?? null, title: it.title ?? null,
+        location: it.location ?? null, region: regionOf(it.location), salary_text: it.salary ?? null,
+        min_years: it.min_years ?? range.min, max_years: it.max_years ?? range.max,
+        apply_method: it.apply_method ?? 'unknown', jd_text: it.jd_text ?? null, status,
+        fit_reason: status === 'skip' ? null : reason, skip_reason: status === 'skip' ? reason : null,
+      }, runId);
+      if (!isNew) {
+        db.prepare(`UPDATE listings SET status = ?, fit_reason = CASE WHEN ? = 'skip' THEN fit_reason ELSE COALESCE(?, fit_reason) END,
+            skip_reason = CASE WHEN ? = 'skip' THEN ? ELSE skip_reason END
+          WHERE id = ? AND status NOT IN ('applied')`).run(status, status, reason, status, reason, id);
+      }
+      counts[isNew ? 'new' : 'updated']++;
+      if (status === 'skip') counts.skip++;
+      if (status === 'fit') counts.fit++;
+    }
+  });
+  return counts;
+}
