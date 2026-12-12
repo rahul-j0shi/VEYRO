@@ -1,0 +1,96 @@
+# Shape of profile/me.yml. Copy profile.example/ to profile/ and fill it in.
+# `ASK` means unknown: the flows ask once, then write the answer back.
+
+identity:
+  full_name: "Your Name"
+  first_name: "Your"
+  last_name: "Name"
+  headline: "Software Engineer | Backend, Data & AI"
+  date_of_birth: ASK
+  nationality: "Indian"
+
+contact:
+  email: "you@example.com"
+  alternate_emails: []
+  phone: "+91 00000 00000"
+  phone_digits: "0000000000"
+  country_code: "+91"
+  linkedin: "https://www.linkedin.com/in/your-handle"
+  github: "https://github.com/your-handle"
+  portfolio: "https://example.com"
+  flagship_demo: "https://demo.example.com"
+
+location:
+  city: "City"
+  state: "State"
+  country: "India"
+  postal_code: ASK
+  address_line_1: ASK            # always asked, never guessed
+  timezone: "Asia/Kolkata (IST)"
+  open_to: "Any location, any mode"
+  preferred_city_order: ["City A", "City B"]
+
+work_authorization:
+  authorized_in: ["India"]
+  needs_sponsorship_outside_india: true
+  needs_sponsorship_for_india: false
+
+experience:
+  full_time_start: "2024-01-01"  # experience is computed from this date on every run
+  internship: { company: "Intern Co", start: "2023-06-01", end: "2023-12-31" }
+  current_employer: "Current Co"
+  current_title: "Software Engineer"
+  current_start: "2024-01-01"
+  employment:
+    - company: "Current Co"
+      title: "Software Engineer"
+      location: "City, India"
+      start: "2024-01-01"
+      end: null
+  domain: "Your domain"
+  company_type: "Product-based SaaS"
+
+education:
+  highest: "Degree"
+  field: "Field"
+  degrees:
+    - degree: "Degree"
+      institution: "University"
+      start: 2020
+      end: 2024
+
+compensation:
+  currency: "INR"
+  current_ctc_lpa: ASK
+  minimum_lpa: 0
+  preferred_lpa: 0
+  expected_text: ASK
+  abroad: "Local market median for the level, plus sponsorship and relocation"
+  never_volunteer_current_first: true
+
+notice:
+  contractual_days: 30
+  text: "Notice period is 30 days."
+  immediate_joiner_roles: "Flag them"
+  serving_notice: false
+
+targets:
+  roles: ["Backend Engineer"]
+  adjacent: []
+  company_preference: ""
+
+skills:
+  languages: []
+  backend: []
+  data: []
+  aws: []
+  databases: []
+  analytics: []
+  ai: []
+  vector_dbs: []
+  tools: []
+  years_per_skill: ASK
+  never_claim: "see config/cv-facts.json forbidden_phrases"
+
+eeo_and_sensitive:
+  policy: "skip-and-list"   # never auto-answer: stop and list the job
