@@ -37,14 +37,18 @@ export function normalizeCompany(name) {
     .trim();
 }
 
+let savepointSeq = 0;
+
+// Savepoints instead of BEGIN/COMMIT so a step can run inside another step's transaction.
 export function tx(db, fn) {
-  db.exec('BEGIN');
+  const name = `sp${++savepointSeq}`;
+  db.exec(`SAVEPOINT ${name}`);
   try {
     const out = fn();
-    db.exec('COMMIT');
+    db.exec(`RELEASE ${name}`);
     return out;
   } catch (err) {
-    db.exec('ROLLBACK');
+    db.exec(`ROLLBACK TO ${name}; RELEASE ${name}`);
     throw err;
   }
 }
