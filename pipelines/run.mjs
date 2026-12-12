@@ -1,0 +1,44 @@
+// Run the code steps of a pipeline across connectors. Agent steps are listed,
+// not run: those belong to a skill session (Claude in Chrome / Playwright).
+import { startRun, finishRun } from '../core/db.mjs';
+import { connectorsFor, getConnector } from '../core/registry.mjs';
+import { isAgentStep } from '../core/connector.mjs';
+import { screenNew } from '../core/screen.mjs';
+import { loadMe } from '../core/profile.mjs';
+
+export async function runStep(db, step, { connector, offline = false, args = [], log = console.error } = {}) {
+  const targets = connector ? [await getConnector(connector)] : await connectorsFor(step);
+  const results = {};
+  const agentOnly = [];
+  for (const c of targets) {
+    const impl = c[step];
+    if (!impl) throw new Error(`${c.id} has no ${step} step`);
+    if (isAgentStep(impl)) {
+      agentOnly.push(c.id);
+      continue;
+    }
+    const runId = startRun(db, step === 'find' ? 'find' : step, c.id);
+    log(`${step}: ${c.id}`);
+    try {
+      results[c.id] = await impl({ db, runId, offline, args });
+      finishRun(db, runId, 'ok', results[c.id]);
+    } catch (err) {
+      finishRun(db, runId, 'failed', { error: String(err.message ?? err) });
+      results[c.id] = { error: String(err.message ?? err) };
+    }
+  }
+  return { results, agentOnly };
+}
+
+export async function find(db, opts = {}) {
+  const out = await runStep(db, 'find', opts);
+  const minLpa = Number(loadMe().compensation?.minimum_lpa ?? 0);
+  out.screened = screenNew(db, { minimumInr: minLpa * 100_000 });
+  if (opts.triage !== false) {
+    const { triage } = await import('./triage.mjs');
+    out.triage = await triage(db, { limit: opts.triageLimit ?? 50, log: opts.log });
+  }
+  return out;
+}
+
+export const research = (db, opts = {}) => runStep(db, 'research', opts);

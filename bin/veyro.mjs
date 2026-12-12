@@ -12,6 +12,7 @@ import { loadMe, experience, unknowns } from '../core/profile.mjs';
 import { check, recordApplication, recordOutreach, recordQuestion, queue, setStatus } from '../core/tracker.mjs';
 import { buildVariant, variantFiles, exportVariant, markSynced, staleBoards } from '../resume/build.mjs';
 import { pickVariant } from '../resume/pick.mjs';
+import * as screening from '../core/screen.mjs';
 import { claim, confirm, pending, stop, go, backup, dailyBackup, startApplyRun, setSetting } from '../core/gates.mjs';
 
 loadEnv({ path: join(REPO_ROOT, '.env'), quiet: true });
@@ -236,6 +237,49 @@ const commands = {
       console.log(`Gmail login works for ${creds.user}`);
     } else {
       throw new Error('usage: veyro email send <id> [--draft] | replies [--days N] | test');
+    }
+  },
+
+  // veyro find [--connector ats|yc] [--offline] [--no-triage] [--triage-limit 50]
+  //   code find steps -> free prefilter -> lean Haiku triage. --offline re-reads caches only.
+  async find() {
+    const f = flags(argv);
+    const { find } = await import('../pipelines/run.mjs');
+    const db = openDb();
+    try {
+      print(await find(db, { connector: f.connector, offline: Boolean(f.offline), triage: !f['no-triage'], triageLimit: Number(f['triage-limit'] ?? 50) }));
+    } finally {
+      db.close();
+    }
+  },
+
+  // veyro research [--connector yc] [--offline]
+  async research() {
+    const f = flags(argv);
+    const { research } = await import('../pipelines/run.mjs');
+    const db = openDb();
+    try {
+      print(await research(db, { connector: f.connector, offline: Boolean(f.offline) }));
+    } finally {
+      db.close();
+    }
+  },
+
+  // free prefilter of listings still 'new'
+  screen() {
+    const { screenNew } = screening;
+    print(withDb((db) => screenNew(db, { minimumInr: Number(loadMe().compensation?.minimum_lpa ?? 0) * 100_000 })));
+  },
+
+  // veyro triage [--limit 50] [--workers 2] [--model haiku]
+  async triage() {
+    const f = flags(argv);
+    const { triage } = await import('../pipelines/triage.mjs');
+    const db = openDb();
+    try {
+      print(await triage(db, { limit: Number(f.limit ?? 50), workers: Number(f.workers ?? 2), model: f.model ?? 'haiku' }));
+    } finally {
+      db.close();
     }
   },
 
