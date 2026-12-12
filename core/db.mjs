@@ -1,25 +1,51 @@
 import { DatabaseSync } from 'node:sqlite';
-import { readFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, readdirSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { REPO_ROOT } from './paths.mjs';
 
-export const SCHEMA_VERSION = 1;
 export const DEFAULT_DB_PATH = process.env.VEYRO_DB || join(REPO_ROOT, 'data', 'veyro.db');
+const MIGRATIONS_DIR = join(REPO_ROOT, 'core', 'migrations');
+
+// schema.sql is version 1 and never changes; core/migrations/NNN-*.sql are 2, 3, ...
+const migrations = () =>
+  readdirSync(MIGRATIONS_DIR)
+    .filter((f) => /^\d{3}-.+\.sql$/.test(f))
+    .sort()
+    .map((f) => ({ version: Number(f.slice(0, 3)), file: join(MIGRATIONS_DIR, f) }));
+
+export const SCHEMA_VERSION = Math.max(1, ...migrations().map((m) => m.version));
 
 export function openDb(path = DEFAULT_DB_PATH) {
   mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
-  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;');
   migrate(db);
+  db.exec('PRAGMA foreign_keys = ON;');
   return db;
 }
 
 function migrate(db) {
   db.exec(readFileSync(join(REPO_ROOT, 'core', 'schema.sql'), 'utf8'));
-  const row = db.prepare('SELECT MAX(version) AS v FROM schema_version').get();
-  if (!row?.v) {
-    db.prepare('INSERT INTO schema_version (version, applied_at) VALUES (?, ?)').run(SCHEMA_VERSION, now());
+  let version = db.prepare('SELECT MAX(version) AS v FROM schema_version').get()?.v ?? 0;
+  if (!version) {
+    db.prepare('INSERT INTO schema_version (version, applied_at) VALUES (1, ?)').run(now());
+    version = 1;
+  }
+  for (const m of migrations().filter((x) => x.version > version)) {
+    // Table rebuilds need foreign keys off, and the pragma is a no-op inside a transaction.
+    db.exec('PRAGMA foreign_keys = OFF;');
+    db.exec('BEGIN');
+    try {
+      db.exec(readFileSync(m.file, 'utf8'));
+      const broken = db.prepare('PRAGMA foreign_key_check').all();
+      if (broken.length) throw new Error(`migration ${m.version} broke ${broken.length} foreign keys`);
+      db.prepare('INSERT INTO schema_version (version, applied_at) VALUES (?, ?)').run(m.version, now());
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw new Error(`migration ${m.file}: ${err.message}`);
+    }
   }
 }
 

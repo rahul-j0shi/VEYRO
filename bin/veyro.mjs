@@ -4,7 +4,8 @@ import { openDb, startRun, finishRun } from '../core/db.mjs';
 import { loadConnectors } from '../core/registry.mjs';
 import { isAgentStep } from '../core/connector.mjs';
 import { loadMe, experience, unknowns } from '../core/profile.mjs';
-import { check, recordApplication, recordOutreach, recordQuestion, queue } from '../core/tracker.mjs';
+import { check, recordApplication, recordOutreach, recordQuestion, queue, setStatus } from '../core/tracker.mjs';
+import { claim, confirm, pending, stop, go, backup, dailyBackup, startApplyRun, setSetting } from '../core/gates.mjs';
 
 const [cmd, ...argv] = process.argv.slice(2);
 
@@ -82,14 +83,64 @@ const commands = {
     print({ id: withDb((db) => fns[kind](db, payload(json))) });
   },
 
-  // veyro run start <pipeline> [connector] | veyro run finish <id> <ok|partial|failed> [json]
+  // veyro run start apply [--cap N] [--cap-<board> N] [--dry-run]   (other pipelines: veyro run start <pipeline> [connector])
+  // veyro run finish <id> <ok|partial|failed> [json]
   run() {
     const [action, a, b, c] = argv;
     withDb((db) => {
-      if (action === 'start') print({ run: startRun(db, a, b ?? null) });
+      if (action === 'start' && a === 'apply') {
+        const f = flags(argv.slice(2));
+        const caps = {};
+        if (f.cap) caps.default = Number(f.cap);
+        for (const [k, v] of Object.entries(f)) if (k.startsWith('cap-')) caps[k.slice(4)] = Number(v);
+        const saved = dailyBackup(db);
+        print({ run: startApplyRun(db, { caps, dryRun: Boolean(f['dry-run']) }), dry_run: Boolean(f['dry-run']), backup: saved, pending: pending(db) });
+      } else if (action === 'start') print({ run: startRun(db, a, b ?? null) });
       else if (action === 'finish') finishRun(db, Number(a), b, c ? payload(c) : null);
-      else throw new Error('usage: veyro run start <pipeline> [connector] | veyro run finish <id> <status> [json]');
+      else throw new Error('usage: veyro run start <pipeline> [...] | veyro run finish <id> <status> [json]');
     });
+  },
+
+  // veyro claim '<json>'  -> reserve one submit; exit 3 = refused, 4 = wait (pacing)
+  claim() {
+    const r = withDb((db) => claim(db, payload(argv[0])));
+    print(r);
+    if (!r.ok) process.exitCode = r.retry_after_seconds ? 4 : 3;
+  },
+
+  // veyro confirm <application id> '<json>'  -> what actually happened after the click
+  confirm() {
+    print(withDb((db) => confirm(db, argv[0], payload(argv[1]))));
+  },
+
+  // claims that were never confirmed: verify each on the board first
+  pending() {
+    print(withDb((db) => pending(db)));
+  },
+
+  // veyro set-status <application id> <Responded|Interview|Offer|Rejected|...> [note]
+  'set-status'() {
+    print(withDb((db) => setStatus(db, argv[0], argv[1], argv[2] ?? null)));
+  },
+
+  // kill switch: veyro stop "<reason>" blocks every claim until veyro go
+  stop() {
+    withDb((db) => stop(db, argv.join(' ') || undefined));
+    console.log('stopped: no claims will be granted until "veyro go"');
+  },
+  go() {
+    withDb((db) => go(db));
+    console.log('kill switch cleared');
+  },
+
+  // veyro set <key> <value>   e.g. cap_per_day 30, cap_per_day:linkedin 15, min_gap_seconds 20
+  set() {
+    withDb((db) => setSetting(db, argv[0], argv[1]));
+    console.log(`${argv[0]} = ${argv[1]}`);
+  },
+
+  backup() {
+    console.log(withDb((db) => backup(db)));
   },
 
   // veyro queue [--connector c] [--region india|remote|abroad] [--priority must_apply] [--limit n]
