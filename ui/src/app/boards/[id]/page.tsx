@@ -47,12 +47,13 @@ export default async function Board({ params, searchParams }: { params: Promise<
   const rows = read<Row>(`SELECT l.id, l.company_name AS company, l.title, l.location, l.region, l.status, l.fit_score AS score, l.url,
       COALESCE(l.fit_reason, l.skip_reason) AS why, l.last_seen_at AS seen, l.min_years, l.max_years, l.apply_method
     FROM listings l WHERE ${w} ORDER BY (l.priority = 'must_apply') DESC, l.fit_score DESC, l.last_seen_at DESC, l.id DESC LIMIT ? OFFSET ?`, ...args, pg.size, pg.offset);
+  const lastApply = one<{ id: number; status: string; started_at: string }>(`SELECT r.id, r.status, r.started_at FROM runs r WHERE r.pipeline = 'apply' AND r.params_json LIKE ? ORDER BY r.id DESC LIMIT 1`, `%"${id}"%`);
   const lastScan = one<{ id: number; status: string; started_at: string }>(`SELECT id, status, started_at FROM runs WHERE pipeline = 'find' AND connector = ? ORDER BY id DESC LIMIT 1`, id);
 
   return (
     <>
       <Link href="/boards" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary"><ArrowLeft className="size-4" /> All boards</Link>
-      <PageTitle title={c.label} sub={`${lastScan ? `Last scan ${ago(lastScan.started_at)} (${lastScan.status})` : 'Not scanned yet'} · Scan keeps only roles worth applying to; Apply works from that list.`}>
+      <PageTitle title={c.label} sub={`${lastScan ? `Last scan ${ago(lastScan.started_at)} (${lastScan.status})` : lastApply ? `Last scan & apply ${ago(lastApply.started_at)} (${lastApply.status})` : 'Not run yet'} · To apply holds only roles that pass your rules.`}>
         <div className="flex flex-wrap items-center gap-3">
           {c.loginUrl && <a href={c.loginUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-primary">open board <ExternalLink className="size-3" /></a>}
           <BoardActions id={id} back={back} canApply={Boolean(c.steps.apply)} busy={busy} />
@@ -75,7 +76,7 @@ export default async function Board({ params, searchParams }: { params: Promise<
       ]} />
 
       {rows.length === 0 ? (
-        <Empty>{view[0] === 'fit' ? 'Nothing to apply to on this board yet. Press Scan.' : 'Nothing here.'}</Empty>
+        <Empty>{view[0] === 'fit' ? 'Nothing queued for this board. Scan & Apply finds and applies in one pass; Refresh fetches new roles for company pages and YC.' : 'Nothing here.'}</Empty>
       ) : (
         <Table>
           <THead><TR><TH>Company</TH><TH>Role</TH><TH>Where</TH><TH>Years</TH><TH>Status</TH><TH>Why</TH><TH>Seen</TH></TR></THead>
