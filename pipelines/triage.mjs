@@ -47,9 +47,18 @@ export function eligible(db, limit) {
     ORDER BY l.region = 'india' DESC, l.region = 'remote' DESC, l.first_seen_at DESC LIMIT ?`).all(limit);
 }
 
+// Plain fetch first; pages that only render in a browser (Wellfound, startup.jobs, ...)
+// go through upstream's headless extractor, like Rahul's browser_jds.py. Both are free.
 function fetchJd(url) {
   const r = spawnSync('node', ['fetch-jd.mjs', url], { cwd: ENGINE_DIR, encoding: 'utf8', timeout: 90_000 });
-  return r.status === 0 ? r.stdout : '';
+  if (r.status === 0 && r.stdout.length >= 200) return r.stdout;
+  const b = spawnSync('node', ['browser-extract.mjs', url, '--timeout', '30000'], { cwd: ENGINE_DIR, encoding: 'utf8', timeout: 120_000 });
+  try {
+    const d = JSON.parse(b.stdout || '{}');
+    return d.text && d.text.length >= 200 ? `${d.title ?? ''}\n\n${d.text}` : '';
+  } catch {
+    return '';
+  }
 }
 
 function ask(prompt, model, cwd) {

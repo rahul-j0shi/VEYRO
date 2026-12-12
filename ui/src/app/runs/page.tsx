@@ -1,0 +1,138 @@
+import Link from 'next/link';
+import { Play, Search, Send } from 'lucide-react';
+import { DoctorPanel } from '@/components/doctor-panel';
+import { Back, backTo, Flash } from '@/components/flash';
+import { Pager, paging } from '@/components/pager';
+import { Empty, PageTitle } from '@/components/shell';
+import type { Search as SearchQ } from '@/components/filters';
+import { StatusBadge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input, Select } from '@/components/ui/input';
+import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
+import { count, read } from '@/lib/db';
+import { doctorChecks } from '@/lib/doctor';
+import { ago } from '@/lib/utils';
+import { startRun } from '../actions';
+
+const BOARDS: [string, string][] = [
+  ['naukri', 'Naukri'], ['linkedin', 'LinkedIn'], ['instahyre', 'Instahyre'], ['wellfound', 'Wellfound'], ['yc', 'YC (Work at a Startup)'],
+  ['indeed', 'Indeed'], ['hirist', 'Hirist'], ['hackajob', 'hackajob'], ['cutshort', 'Cutshort'], ['shine', 'Shine'],
+  ['ats', 'Company career pages (queue)'], ['nextraise', 'NextRaise (list only)'],
+];
+const DEFAULT_BOARDS = new Set(['naukri', 'linkedin', 'instahyre', 'wellfound', 'yc']);
+
+type Run = { id: number; pipeline: string; connector: string; kind: string; status: string; started_at: string; finished_at: string; dry_run: number; cost_usd: number; params_json: string };
+
+export default async function Runs({ searchParams }: { searchParams: SearchQ }) {
+  const q = await searchParams;
+  const back = backTo('/runs', q);
+  const doc = await doctorChecks();
+  const total = count('SELECT COUNT(*) n FROM runs');
+  const pg = paging(q, total);
+  const runs = read<Run>(`SELECT id, pipeline, connector, kind, status, started_at, finished_at, dry_run, cost_usd, params_json FROM runs ORDER BY id DESC LIMIT ? OFFSET ?`, pg.size, pg.offset);
+  const running = runs.find((r) => r.status === 'running' && r.kind === 'agent');
+  const leads = count(`SELECT COUNT(*) n FROM outreach WHERE status IN ('needs_you','drafted')`);
+
+  return (
+    <>
+      <PageTitle title="Runs" sub="Start work here and watch it live. Find runs as code; Apply and Reach-out run a background Claude session." />
+      <Flash q={q} />
+      {running && (
+        <Link href={`/runs/${running.id}`} className="mb-4 block rounded-lg border border-primary/50 bg-primary/10 p-3 text-sm text-primary">
+          Run {running.id} ({running.pipeline}) is running: watch it →
+        </Link>
+      )}
+
+      <div className="mb-6 grid gap-4 lg:grid-cols-3">
+        <Card>
+          <CardHeader><CardTitle className="flex items-center gap-2 text-foreground"><Search className="size-4" /> Find jobs</CardTitle></CardHeader>
+          <CardContent>
+            <form action={startRun} className="space-y-3 text-sm">
+              <Back to={back} />
+              <input type="hidden" name="pipeline" value="find" />
+              <p className="text-muted-foreground">Scan company career pages and YC for new roles, screen them for free, triage the survivors on Haiku (~$0.01 each), and fill the Queue.</p>
+              <Select name="connector" aria-label="source" options={[['', 'all sources'], ['ats', 'company career pages'], ['yc', 'YC']]} className="w-full" />
+              <label className="flex items-center gap-2"><input type="checkbox" name="triage" defaultChecked /> Triage new roles with Haiku</label>
+              <label className="flex items-center gap-2"><input type="checkbox" name="offline" /> Offline (re-read saved pages only)</label>
+              <Button type="submit" className="w-full"><Play className="size-4" /> Run find</Button>
+            </form>
+          </CardContent>
+        </Card>
+
+        <Card className="lg:row-span-2">
+          <CardHeader><CardTitle className="flex items-center gap-2 text-foreground"><Play className="size-4" /> Apply</CardTitle></CardHeader>
+          <CardContent>
+            <form action={startRun} className="space-y-3 text-sm">
+              <Back to={back} />
+              <input type="hidden" name="pipeline" value="apply" />
+              <p className="text-muted-foreground">Claude in Chrome sweeps the boards you pick, in your signed-in Chrome, and applies to roles that fit. Every submit passes the gates. When it needs you, it asks on the Needs you page.</p>
+              <fieldset className="grid grid-cols-2 gap-1">
+                <legend className="mb-1 text-xs text-muted-foreground">Boards</legend>
+                {BOARDS.map(([id, label]) => (
+                  <label key={id} className="flex items-center gap-2"><input type="checkbox" name="boards" value={id} defaultChecked={DEFAULT_BOARDS.has(id)} /> {label}</label>
+                ))}
+              </fieldset>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="space-y-1"><span className="text-xs text-muted-foreground">Cap per board</span><Input name="cap" type="number" min={1} max={50} defaultValue={10} className="w-full" /></label>
+                <label className="space-y-1"><span className="text-xs text-muted-foreground">Budget (USD)</span><Input name="budget" type="number" min={1} max={50} step="0.5" defaultValue={5} className="w-full" /></label>
+              </div>
+              <label className="space-y-1"><span className="text-xs text-muted-foreground">Model</span>
+                <Select name="model" aria-label="model" options={[['sonnet', 'Sonnet (recommended)'], ['opus', 'Opus (slower, more careful)'], ['haiku', 'Haiku (cheapest)']]} className="w-full" />
+              </label>
+              <label className="flex items-start gap-2 rounded-md border border-primary/40 bg-primary/5 p-2">
+                <input type="checkbox" name="dryRun" defaultChecked className="mt-0.5" />
+                <span><b>Dry run</b>: fill every form but never click the final Submit. Check the answers on each application, then run for real.</span>
+              </label>
+              <Button type="submit" className="w-full" disabled={Boolean(running)}><Play className="size-4" /> Start apply run</Button>
+              {running && <p className="text-xs text-muted-foreground">Run {running.id} is still going; one Claude run at a time.</p>}
+            </form>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader><CardTitle className="flex items-center gap-2 text-foreground"><Send className="size-4" /> Reach out</CardTitle></CardHeader>
+          <CardContent>
+            <form action={startRun} className="space-y-3 text-sm">
+              <Back to={back} />
+              <input type="hidden" name="pipeline" value="reachout" />
+              <p className="text-muted-foreground">Write and send the {leads} waiting leads and drafts (emails with your resume attached, LinkedIn notes), plus due follow-ups. Each one passes the outreach gates.</p>
+              <Select name="mode" aria-label="mode" options={[['send', 'Send'], ['draft', 'Save as Gmail drafts only']]} className="w-full" />
+              <input type="hidden" name="budget" value="2" />
+              <Button type="submit" className="w-full" disabled={Boolean(running) || leads === 0}><Play className="size-4" /> Start reach-out run</Button>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="mb-6"><DoctorPanel checks={doc.checks} chrome={doc.chrome} back={back} /></div>
+
+      <h2 className="mb-2 text-sm font-medium text-muted-foreground">History</h2>
+      {runs.length === 0 ? <Empty>No runs yet.</Empty> : (
+        <Table>
+          <THead><TR><TH>#</TH><TH>What</TH><TH>Status</TH><TH>Started</TH><TH>Took</TH><TH>Cost</TH></TR></THead>
+          <TBody>
+            {runs.map((r) => {
+              const p = r.params_json ? JSON.parse(r.params_json) : {};
+              const took = r.finished_at ? Math.round((Date.parse(r.finished_at) - Date.parse(r.started_at)) / 1000) : null;
+              return (
+                <TR key={r.id}>
+                  <TD><Link href={`/runs/${r.id}`} className="text-primary">{r.id}</Link></TD>
+                  <TD>
+                    <Link href={`/runs/${r.id}`} className="hover:text-primary">{r.pipeline}{r.connector ? ` · ${r.connector}` : ''}</Link>
+                    <div className="text-xs text-muted-foreground">{[p.boards?.join(', '), r.dry_run ? 'dry run' : '', r.kind === 'agent' ? 'Claude' : r.kind === 'cli' ? 'code' : ''].filter(Boolean).join(' · ')}</div>
+                  </TD>
+                  <TD><StatusBadge status={r.status} /></TD>
+                  <TD className="text-muted-foreground">{ago(r.started_at)}</TD>
+                  <TD className="text-muted-foreground">{took === null ? '…' : took < 120 ? `${took}s` : `${Math.round(took / 60)}m`}</TD>
+                  <TD className="text-muted-foreground">{r.cost_usd != null ? `$${r.cost_usd.toFixed(2)}` : ''}</TD>
+                </TR>
+              );
+            })}
+          </TBody>
+        </Table>
+      )}
+      <Pager q={q} {...pg} />
+    </>
+  );
+}

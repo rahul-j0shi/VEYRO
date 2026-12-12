@@ -16,7 +16,8 @@ export function dbExists() {
 export function read<T = Record<string, unknown>>(sql: string, ...args: (string | number | null)[]): T[] {
   const db: DB = new DatabaseSync(DB_PATH, { readOnly: true });
   try {
-    return db.prepare(sql).all(...args) as T[];
+    // node:sqlite rows have a null prototype; React can't hand those to client components
+    return db.prepare(sql).all(...args).map((row) => ({ ...row })) as T[];
   } finally {
     db.close();
   }

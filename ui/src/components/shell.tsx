@@ -1,37 +1,64 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { Briefcase, Building2, FileText, Gauge, ListChecks, Mail, Search } from 'lucide-react';
+import { BellRing, Briefcase, Building2, FileText, Gauge, ListChecks, Mail, Play, Search, Settings, UserRound } from 'lucide-react';
+import { count } from '@/lib/db';
 
 const NAV = [
   { href: '/', label: 'Dashboard', icon: Gauge },
+  { href: '/runs', label: 'Runs', icon: Play },
+  { href: '/needs-you', label: 'Needs you', icon: BellRing, badge: true },
   { href: '/queue', label: 'Queue', icon: ListChecks },
   { href: '/applications', label: 'Applications', icon: Briefcase },
+  { href: '/outreach', label: 'Outreach', icon: Mail },
   { href: '/listings', label: 'Listings', icon: Search },
   { href: '/companies', label: 'Companies', icon: Building2 },
-  { href: '/outreach', label: 'Outreach', icon: Mail },
   { href: '/resumes', label: 'Resumes', icon: FileText },
+  { href: '/profile', label: 'Profile', icon: UserRound },
+  { href: '/settings', label: 'Settings', icon: Settings },
 ];
 
+export function needsYouCount() {
+  try {
+    return count(`SELECT COUNT(*) n FROM prompts WHERE status = 'waiting'`)
+      + count(`SELECT COUNT(*) n FROM open_questions WHERE answer IS NULL`);
+  } catch {
+    return 0;
+  }
+}
+
 export function Shell({ children }: { children: ReactNode }) {
+  const waiting = needsYouCount();
+  let live = 0;
+  try {
+    live = count(`SELECT COUNT(*) n FROM prompts WHERE status = 'waiting'`);
+  } catch {
+    live = 0;
+  }
   return (
     <div className="flex min-h-screen">
       <aside className="sticky top-0 hidden h-screen w-52 shrink-0 border-r p-4 md:block">
         <Link href="/" className="mb-6 block text-lg font-bold tracking-[0.2em] text-primary">VEYRO</Link>
         <nav className="flex flex-col gap-1">
-          {NAV.map(({ href, label, icon: Icon }) => (
+          {NAV.map(({ href, label, icon: Icon, badge }) => (
             <Link key={href} href={href} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground">
               <Icon className="size-4" /> {label}
+              {badge && waiting > 0 && <span className="ml-auto rounded-full bg-primary px-1.5 text-xs font-medium text-primary-foreground">{waiting}</span>}
             </Link>
           ))}
         </nav>
       </aside>
-      <div className="flex-1 min-w-0">
+      <div className="min-w-0 flex-1">
         <header className="flex items-center gap-3 overflow-x-auto border-b px-4 py-2 md:hidden">
           <span className="font-bold tracking-[0.2em] text-primary">VEYRO</span>
           {NAV.slice(1).map(({ href, label }) => (
-            <Link key={href} href={href} className="text-sm text-muted-foreground whitespace-nowrap">{label}</Link>
+            <Link key={href} href={href} className="whitespace-nowrap text-sm text-muted-foreground">{label}</Link>
           ))}
         </header>
+        {live > 0 && (
+          <Link href="/needs-you" className="flex items-center gap-2 border-b border-primary/40 bg-primary/10 px-4 py-2 text-sm text-primary hover:bg-primary/15 md:px-6">
+            <BellRing className="size-4" /> A run is waiting for you ({live}). Answer on the Needs you page.
+          </Link>
+        )}
         <main className="mx-auto max-w-7xl p-4 md:p-6">{children}</main>
       </div>
     </div>

@@ -16,6 +16,8 @@ location:
   address_line_1: ASK
 compensation:
   current_ctc_lpa: 7.5
+work_authorization:
+  needs_sponsorship_outside_india: true
 skills:
   years_per_skill: ASK
 `;
@@ -40,6 +42,15 @@ test('setMeValue fills an ASK value and keeps comments and layout', () => {
   assert.match(text, /postal_code: 201301\s+# asked once/);
   assert.match(text, /date_of_birth: "2000-01-31"/);
   assert.deepEqual(unknowns(loadMe()), ['location.address_line_1', 'skills.years_per_skill']);
+});
+
+test('booleans and numbers keep their YAML type', () => {
+  reset();
+  setMeValue('work_authorization.needs_sponsorship_outside_india', 'false');
+  setMeValue('compensation.current_ctc_lpa', '8');
+  const me = loadMe();
+  assert.equal(me.work_authorization.needs_sponsorship_outside_india, false);
+  assert.equal(me.compensation.current_ctc_lpa, 8);
 });
 
 test('setMeValue refuses unknown paths and leaves the file alone', () => {
