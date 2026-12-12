@@ -5,6 +5,8 @@ import { config as loadEnv } from 'dotenv';
 import { REPO_ROOT } from '../core/paths.mjs';
 import { listOutreach, draftOutreach, claimOutreach, confirmOutreach, pendingOutreach, markReplied, createDueFollowups } from '../core/outreach.mjs';
 import { getConnector } from '../core/registry.mjs';
+import { ask, answerPrompt, getPrompt, expirePrompt, logEvent, events, waitingPrompts, answerQuestion } from '../core/prompts.mjs';
+import { setMeValue } from '../core/profile-write.mjs';
 import { openDb, startRun, finishRun, putDocument } from '../core/db.mjs';
 import { loadConnectors } from '../core/registry.mjs';
 import { isAgentStep } from '../core/connector.mjs';
@@ -324,6 +326,70 @@ const commands = {
         else throw new Error('binary document: pass --out <file>');
       } else throw new Error('usage: veyro doc put|list|get');
     });
+  },
+
+  // Inside a UI-started run (VEYRO_RUN set): pause until Rahul answers in the UI.
+  // veyro ask '{"kind": "question"|"action", "text", "connector", "url", "save_to": "bank"|"me:<path>"}' [--wait 600]
+  // exit 0 = answered/done (answer printed), 3 = skipped or no answer in time
+  async ask() {
+    const f = flags(argv.slice(1));
+    const wait = Number(f.wait ?? 600);
+    const run = process.env.VEYRO_RUN ? Number(process.env.VEYRO_RUN) : null;
+    const id = withDb((db) => ask(db, { ...payload(argv[0]), run }));
+    const deadline = Date.now() + wait * 1000;
+    for (;;) {
+      const p = withDb((db) => getPrompt(db, id));
+      if (p.status !== 'waiting') {
+        print({ prompt: id, status: p.status, answer: p.answer });
+        if (!['answered', 'done'].includes(p.status)) process.exitCode = 3;
+        return;
+      }
+      if (Date.now() > deadline) {
+        withDb((db) => expirePrompt(db, id));
+        print({ prompt: id, status: 'expired', answer: null });
+        process.exitCode = 3;
+        return;
+      }
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+  },
+
+  // veyro answer <prompt id> '{"answer": "..."}' | '{"status": "done"|"skipped"}'
+  answer() {
+    print(withDb((db) => answerPrompt(db, argv[0], payload(argv[1]))));
+  },
+
+  // progress line for the UI's live log: veyro log "Naukri: applied 3/10" [--level progress|info|warn|error]
+  log() {
+    const f = flags(argv);
+    const text = f._.join(' ');
+    if (!text) throw new Error('usage: veyro log "<text>" [--level progress]');
+    withDb((db) => logEvent(db, process.env.VEYRO_RUN ?? f.run, f.level ?? 'progress', text));
+  },
+
+  // veyro events <run id> [--after <event id>]   the live log
+  events() {
+    const f = flags(argv.slice(1));
+    print(withDb((db) => events(db, argv[0], f.after ?? 0)));
+  },
+
+  // veyro prompts   prompts waiting on Rahul
+  prompts() {
+    print(withDb((db) => waitingPrompts(db)));
+  },
+
+  // veyro questions answer <id> "<answer>"   answer an open question; it joins the answer bank
+  questions() {
+    const [action, id, ...rest] = argv;
+    if (action !== 'answer') throw new Error('usage: veyro questions answer <id> "<answer>"');
+    print(withDb((db) => answerQuestion(db, id, rest.join(' '))));
+  },
+
+  // veyro profile set <dotted.path> "<value>"   fill an ASK value in profile/me.yml
+  profile() {
+    const [action, path, ...rest] = argv;
+    if (action !== 'set' || !path) throw new Error('usage: veyro profile set <dotted.path> "<value>"');
+    print(setMeValue(path, rest.join(' ')));
   },
 
   backup() {
