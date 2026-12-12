@@ -74,8 +74,8 @@ node bin/veyro.mjs status                  # counts, your computed experience, w
 npm run ui             # builds and starts the UI
 ```
 
-Open **http://localhost:4317**. The port defaults to **4317**; set
-`VEYRO_PORT` in `.env` (or the environment) to change it. For development with
+Open **http://localhost:4317**. The port defaults to **4317**; to use another
+one, set it when starting: `VEYRO_PORT=5000 npm run ui`. For development with
 hot reload: `npm run ui:dev`.
 
 The UI reads `data/veyro.db` live, so leave it running while the flows work.
