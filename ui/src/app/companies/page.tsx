@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Empty, PageTitle } from '@/components/shell';
 import { Filters, type Search } from '@/components/filters';
+import { Pager, paging } from '@/components/pager';
 import { Badge } from '@/components/ui/badge';
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
 import { count, read } from '@/lib/db';
@@ -17,15 +18,16 @@ export default async function Companies({ searchParams }: { searchParams: Search
   if (q.fit === 'yes') where.push(`EXISTS (SELECT 1 FROM listings l WHERE l.company_id = c.id AND l.status = 'fit')`);
   const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
   const total = count(`SELECT COUNT(*) n FROM companies c ${w}`, ...args);
+  const pg = paging(q, total);
   const rows = read<Row>(`SELECT c.id, c.name, c.source, c.yc_batch AS batch, c.yc_status AS status, c.hiring, c.team_size AS team,
       c.location, c.one_liner,
       (SELECT COUNT(*) FROM listings l WHERE l.company_id = c.id AND l.status = 'fit') AS fit,
       (SELECT COUNT(*) FROM people p WHERE p.company_id = c.id) AS people
-    FROM companies c ${w} ORDER BY fit DESC, c.hiring DESC, c.name LIMIT 300`, ...args);
+    FROM companies c ${w} ORDER BY fit DESC, c.hiring DESC, c.name, c.id LIMIT ? OFFSET ?`, ...args, pg.size, pg.offset);
 
   return (
     <>
-      <PageTitle title="Companies" sub={`${total.toLocaleString()} match (300 shown). The master sheet: YC directory, ATS boards and every employer seen.`} />
+      <PageTitle title="Companies" sub="The master sheet: YC directory, ATS boards and every employer seen." />
       <Filters values={q} fields={[
         { name: 'q', type: 'search', placeholder: 'name, one-liner or tag' },
         { name: 'source', type: 'select', options: ['', 'yc', 'board', 'ats', 'manual'] },
@@ -50,6 +52,7 @@ export default async function Companies({ searchParams }: { searchParams: Search
           </TBody>
         </Table>
       )}
+      <Pager q={q} {...pg} />
     </>
   );
 }

@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { defineConnector, agent } from '../../core/connector.mjs';
+import { tx } from '../../core/db.mjs';
 import { ENGINE_DIR, PROFILE_DIR } from '../../core/paths.mjs';
 import { importPipeline, importScanHistory } from './ingest.mjs';
 
@@ -20,8 +21,11 @@ export default defineConnector({
       if (r.status === 1) throw new Error('scan.mjs: configuration or fatal error');
     }
     const stats = { pipeline: 0, scanHistory: 0, newListings: 0 };
-    importPipeline(ctx.db, PROFILE_DIR, ctx.runId, stats);
-    importScanHistory(ctx.db, PROFILE_DIR, ctx.runId, stats);
+    // One transaction: ~37k upserts commit once instead of once each (74 s -> seconds).
+    tx(ctx.db, () => {
+      importPipeline(ctx.db, PROFILE_DIR, ctx.runId, stats);
+      importScanHistory(ctx.db, PROFILE_DIR, ctx.runId, stats);
+    });
     return stats;
   },
 

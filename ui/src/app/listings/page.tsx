@@ -1,6 +1,7 @@
 import { ExternalLink } from 'lucide-react';
 import { Empty, PageTitle } from '@/components/shell';
 import { Filters, type Search } from '@/components/filters';
+import { Pager, paging } from '@/components/pager';
 import { Badge, StatusBadge } from '@/components/ui/badge';
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
 import { count, read } from '@/lib/db';
@@ -18,13 +19,14 @@ export default async function Listings({ searchParams }: { searchParams: Search 
   if (q.connector) { where.push('connector = ?'); args.push(q.connector); }
   const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
   const total = count(`SELECT COUNT(*) n FROM listings ${w}`, ...args);
+  const pg = paging(q, total);
   const rows = read<Row>(`SELECT id, connector, company_name AS company, title, location, region, status, fit_score AS score, url,
-      COALESCE(fit_reason, skip_reason) AS why, first_seen_at AS seen FROM listings ${w} ORDER BY first_seen_at DESC LIMIT 200`, ...args);
+      COALESCE(fit_reason, skip_reason) AS why, first_seen_at AS seen FROM listings ${w} ORDER BY first_seen_at DESC, id DESC LIMIT ? OFFSET ?`, ...args, pg.size, pg.offset);
   const connectors = read<{ c: string }>(`SELECT DISTINCT connector c FROM listings ORDER BY 1`).map((r) => r.c);
 
   return (
     <>
-      <PageTitle title="Listings" sub={`${total.toLocaleString()} match (newest 200 shown). Every posting VEYRO has seen, deduped by URL.`} />
+      <PageTitle title="Listings" sub="Every posting VEYRO has seen, deduped by URL, newest first." />
       <Filters values={q} fields={[
         { name: 'q', type: 'search', placeholder: 'title or company' },
         { name: 'status', type: 'select', options: ['', 'new', 'seen', 'fit', 'maybe', 'skip', 'applied', 'stale', 'closed'] },
@@ -48,6 +50,7 @@ export default async function Listings({ searchParams }: { searchParams: Search 
           </TBody>
         </Table>
       )}
+      <Pager q={q} {...pg} />
     </>
   );
 }

@@ -130,5 +130,8 @@ node bin/veyro.mjs                      # every command
 ## Tests
 
 ```bash
-npm test
+npm test             # unit: gates, cooldowns, outreach, screening, resume parsing and picking, connectors
+npm run test:e2e     # end to end on your real data, read-only:
+                     #   CLI flows on a throwaway copy of data/veyro.db (dry-run apply, caps, kill switch, outreach, resumes)
+                     #   the UI in Chromium: every count, filter and page checked against the DB (starts the UI if needed)
 ```

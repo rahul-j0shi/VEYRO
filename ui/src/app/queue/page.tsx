@@ -1,9 +1,10 @@
 import { ExternalLink } from 'lucide-react';
 import { Empty, PageTitle } from '@/components/shell';
 import { Filters, type Search } from '@/components/filters';
+import { Pager, paging } from '@/components/pager';
 import { Badge } from '@/components/ui/badge';
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
-import { read } from '@/lib/db';
+import { count, read } from '@/lib/db';
 
 type Row = { id: number; connector: string; company: string; title: string; location: string; region: string; priority: string; score: number; url: string; reason: string };
 
@@ -14,14 +15,16 @@ export default async function Queue({ searchParams }: { searchParams: Search }) 
   if (q.region) { where.push('l.region = ?'); args.push(q.region); }
   if (q.connector) { where.push('l.connector = ?'); args.push(q.connector); }
   if (q.priority) { where.push('l.priority = ?'); args.push(q.priority); }
+  const total = count(`SELECT COUNT(*) n FROM listings l WHERE ${where.join(' AND ')}`, ...args);
+  const pg = paging(q, total);
   const rows = read<Row>(`SELECT l.id, l.connector, l.company_name AS company, l.title, l.location, l.region, l.priority,
       l.fit_score AS score, l.url, l.fit_reason AS reason FROM listings l WHERE ${where.join(' AND ')}
-      ORDER BY (l.priority = 'must_apply') DESC, l.fit_score DESC, l.first_seen_at DESC LIMIT 300`, ...args);
+      ORDER BY (l.priority = 'must_apply') DESC, l.fit_score DESC, l.first_seen_at DESC, l.id LIMIT ? OFFSET ?`, ...args, pg.size, pg.offset);
   const connectors = read<{ c: string }>(`SELECT DISTINCT connector c FROM listings WHERE status = 'fit' ORDER BY 1`).map((r) => r.c);
 
   return (
     <>
-      <PageTitle title="Queue" sub={`${rows.length} fit roles not applied to yet (best first). /veyro-apply works through these.`} />
+      <PageTitle title="Queue" sub="Fit roles not applied to yet, best first. /veyro-apply works through these." />
       <Filters values={q} fields={[
         { name: 'region', type: 'select', options: ['', 'india', 'remote', 'abroad'] },
         { name: 'connector', type: 'select', options: ['', ...connectors] },
@@ -44,6 +47,7 @@ export default async function Queue({ searchParams }: { searchParams: Search }) 
           </TBody>
         </Table>
       )}
+      <Pager q={q} {...pg} />
     </>
   );
 }
