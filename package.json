@@ -1,0 +1,29 @@
+{
+  "name": "veyro",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Rahul Joshi's personal job-search engine: connectors and pipelines for company research, job finding, applying and outreach, on one local SQLite file.",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "veyro": "./bin/veyro.mjs"
+  },
+  "scripts": {
+    "veyro": "node bin/veyro.mjs",
+    "init": "node bin/veyro.mjs init",
+    "import": "node bin/veyro.mjs import career-ops",
+    "status": "node bin/veyro.mjs status",
+    "test": "node --test tests/"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "dependencies": {
+    "@google/generative-ai": "^0.24.1",
+    "dotenv": "^18.0.4",
+    "js-yaml": "^5.3.0",
+    "pdfjs-dist": "6.5.438",
+    "playwright": "1.65.1",
+    "undici": "^8.13.1"
+  }
+}
