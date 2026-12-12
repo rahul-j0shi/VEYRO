@@ -83,7 +83,7 @@ The UI only listens on this machine (127.0.0.1), and it's where you run VEYRO:
 | Page | What you do there |
 |---|---|
 | **Dashboard** | Counts, latest applications, and the kill switch (**Stop everything** / **Resume**) |
-| **Runs** | Start **Find**, **Apply** (pick boards, cap per board, budget, model, dry run) and **Reach out**; pre-flight checks with fixes; history |
+| **Runs** | Start **Find**, **Apply** (pick boards, cap per board, model, dry run) and **Reach out**; pre-flight checks with fixes; history |
 | **Run page** | The live log, a **Stop run** button, and anything the run is waiting on |
 | **Needs you** | Answer what a running run asks (questions, "solve the CAPTCHA then press Done"), fill profile gaps, answer form questions the bank didn't cover |
 | **Queue / Applications / Listings / Companies** | Filter, page through, open details; update an application's status |

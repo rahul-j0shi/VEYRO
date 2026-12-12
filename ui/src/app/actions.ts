@@ -69,11 +69,10 @@ export async function startRun(form: FormData) {
       boards: form.getAll('boards').map(String).filter((b) => BOARDS.includes(b)),
       cap: Number(str(form, 'cap') || 10),
       dryRun: form.get('dryRun') === 'on',
-      budgetUsd: Number(str(form, 'budget') || 5),
       model: str(form, 'model') || 'sonnet',
     };
   } else if (pipeline === 'reachout') {
-    params = { mode: str(form, 'mode') === 'draft' ? 'draft' : 'send', budgetUsd: Number(str(form, 'budget') || 2), model: str(form, 'model') || 'sonnet' };
+    params = { mode: str(form, 'mode') === 'draft' ? 'draft' : 'send', model: str(form, 'model') || 'sonnet' };
   }
   await act(form, async () => {
     const r = await veyroJson<{ run: number }>(['agent', 'start', pipeline, JSON.stringify(params)]);

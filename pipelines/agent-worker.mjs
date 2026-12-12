@@ -115,7 +115,6 @@ async function agentRun() {
   const args = ['-p', agentPrompt(runId),
     '--output-format', 'stream-json', '--verbose',
     '--model', params.model ?? 'sonnet',
-    '--max-budget-usd', String(params.budgetUsd ?? 5),
     '--append-system-prompt', HEADLESS_RULES(runId),
     '--allowedTools', ...ALLOWED];
   if (needsChrome) args.splice(1, 0, '--chrome');

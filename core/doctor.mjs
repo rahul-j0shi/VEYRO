@@ -38,7 +38,7 @@ export function chromeExtension(db, { force = false } = {}) {
     if (Date.now() - Date.parse(c.at) < CHROME_TTL_MS) return { ...c, cached: true };
   }
   const prompt = 'Use a Claude in Chrome tool to list the browser tabs you can access (one call only). Then reply with exactly one line: CHROME_OK <number of tabs> if it worked, or CHROME_FAIL <short error> if no Chrome tool exists or the call failed.';
-  const r = sh('claude', ['-p', '--chrome', '--model', 'haiku', '--max-budget-usd', '0.10', '--setting-sources', '',
+  const r = sh('claude', ['-p', '--chrome', '--model', 'haiku', '--setting-sources', '',
     '--allowedTools', 'mcp__claude-in-chrome', '--output-format', 'json', prompt], { cwd: tmpdir(), timeout: 150_000 });
   let result;
   try {
