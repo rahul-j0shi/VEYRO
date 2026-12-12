@@ -331,10 +331,33 @@ test('boards: every board is shown and the queue respects the experience band', 
   assert.match(await page.getByTestId('board-ats').textContent(), new RegExp(fmt(ats)));
 });
 
+test('board page: tabs count the DB, filters keep the tab, Scan and Apply are there', async () => {
+  const NA = `NOT EXISTS (SELECT 1 FROM applications a WHERE a.listing_id = l.id AND a.status NOT IN ('Evaluated','NeedsInput','NeedsConsent'))`;
+  const fit = live().prepare(`SELECT COUNT(*) n FROM listings l WHERE connector = 'wellfound' AND status = 'fit' AND ${NA}`).get().n;
+  const skip = live().prepare(`SELECT COUNT(*) n FROM listings l WHERE connector = 'wellfound' AND status IN ('skip','stale','closed')`).get().n;
+  await go('/boards/wellfound');
+  const tabs = page.getByTestId('board-views');
+  assert.match(await tabs.getByRole('link', { name: /^To apply/ }).textContent(), new RegExp(fmt(fit)));
+  assert.match(await tabs.getByRole('link', { name: /^Skipped/ }).textContent(), new RegExp(fmt(skip)));
+  if (fit) assert.equal(await rows().count(), Math.min(PAGE, fit));
+  await page.getByRole('button', { name: 'Scan' }).waitFor();
+  await page.getByRole('button', { name: 'Apply' }).waitFor();
+  await tabs.getByRole('link', { name: /^Skipped/ }).click();
+  await page.waitForURL(/view=skip/);
+  await page.getByLabel('region').selectOption('india');
+  await page.getByRole('button', { name: 'Filter' }).click();
+  await page.waitForURL(/region=india/);
+  const url = new URL(page.url());
+  assert.equal(url.searchParams.get('view'), 'skip', 'the tab survives a filter');
+  const n = live().prepare(`SELECT COUNT(*) n FROM listings WHERE connector = 'wellfound' AND status IN ('skip','stale','closed') AND region = 'india'`).get().n;
+  if (n) assert.match(await range(), new RegExp(` of ${fmt(n)}$`));
+  assert.equal((await page.goto(`${BASE}/boards/not-a-board`)).status(), 404);
+});
+
 test('no page logs a console error', async () => {
   const errors = [];
   page.on('console', (m) => m.type() === 'error' && errors.push(`${page.url()}: ${m.text()}`));
-  for (const p of ['/', '/runs', '/boards', `/runs/${uiRun ?? 1}`, '/needs-you', '/queue', '/applications', '/listings', '/companies', '/outreach',
+  for (const p of ['/', '/runs', '/boards', '/boards/yc', '/boards/naukri?view=all', '/boards/ats?view=skip', `/runs/${uiRun ?? 1}`, '/needs-you', '/queue', '/applications', '/listings', '/companies', '/outreach',
     '/resumes', '/profile', '/profile?tab=answers', '/profile?tab=templates', '/profile?tab=resumes', '/settings', '/applications/1']) await go(p);
   assert.deepEqual(errors, []);
 });

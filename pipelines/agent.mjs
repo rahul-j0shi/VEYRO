@@ -18,6 +18,15 @@ const KINDS = {
   reachout: 'agent',
 };
 
+// Sources whose find step is code; every other board is scanned by Claude in Chrome.
+const CODE_FIND = new Set(['ats', 'yc']);
+
+/** cli for code work; agent for a Claude session (apply, reach-out, and scans of Chrome boards). */
+export function kindFor(pipeline, params = {}) {
+  if (pipeline === 'find' && params.connector && !CODE_FIND.has(params.connector)) return 'agent';
+  return KINDS[pipeline];
+}
+
 /**
  * params:
  *   find:     { connector?, triage?: boolean, triageLimit? }
@@ -26,8 +35,9 @@ const KINDS = {
  *   reachout: { leads?: number[], mode: 'send' | 'draft', model? }
  */
 export function startUiRun(db, pipeline, params = {}) {
-  const kind = KINDS[pipeline];
+  const kind = kindFor(pipeline, params);
   if (!kind) throw new Error(`can't start "${pipeline}" from the UI`);
+  if (pipeline === 'find' && params.connector && !BOARDS.includes(params.connector)) throw new Error(`unknown board "${params.connector}"`);
   if (pipeline === 'apply') {
     const boards = (params.boards ?? []).filter((b) => BOARDS.includes(b));
     if (!boards.length) throw new Error('pick at least one board');
@@ -40,7 +50,10 @@ export function startUiRun(db, pipeline, params = {}) {
     ? startApplyRun(db, { caps: { default: params.cap }, dryRun: params.dryRun })
     : startRun(db, pipeline);
   db.prepare('UPDATE runs SET kind = ?, params_json = ? WHERE id = ?').run(kind, JSON.stringify(params), id);
-  logEvent(db, id, 'info', `Started ${pipeline}${pipeline === 'apply' ? ` on ${params.boards.join(', ')} (cap ${params.cap} per board${params.dryRun ? ', dry run' : ''})` : ''}`);
+  const what = pipeline === 'apply' ? ` on ${params.boards.join(', ')} (cap ${params.cap} per board${params.dryRun ? ', dry run' : ''})`
+    : pipeline === 'find' && params.connector ? ` (scan of ${params.connector})` : '';
+  logEvent(db, id, 'info', `Started ${pipeline}${what}`);
+  if (pipeline === 'find' && params.connector) db.prepare('UPDATE runs SET connector = ? WHERE id = ?').run(params.connector, id);
 
   const worker = spawn(process.execPath, [join(REPO_ROOT, 'pipelines', 'agent-worker.mjs'), String(id)], {
     cwd: REPO_ROOT, detached: true, stdio: 'ignore', env: { ...process.env, VEYRO_RUN: String(id) },

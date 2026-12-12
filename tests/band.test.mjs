@@ -41,13 +41,22 @@ test('screenBand parks out-of-band listings and brings them back when the band w
   const three = add('https://x.test/3', 'fit', 3, null);
   const unknown = add('https://x.test/u', 'fit', null, null);
   db.prepare(`INSERT INTO screenings (listing_id, stage, verdict, created_at) VALUES (?, 'triage', 'PASS', '2026-01-01')`).run(four);
-  assert.deepEqual(screenBand(db, { min: 2, max: 3 }), { out: 1, back: 0 });
+  const pinned = add('https://x.test/p', 'fit', 2, null);
+  db.prepare(`UPDATE listings SET location = 'Remote (United States, Eastern Europe, Vietnam)' WHERE id = ?`).run(pinned);
+  const asia = add('https://x.test/a', 'fit', 2, null);
+  db.prepare(`UPDATE listings SET location = 'San Francisco / Singapore / Remote (Asia) / Remote (North America)' WHERE id = ?`).run(asia);
+  const indiaRemote = add('https://x.test/i', 'fit', 2, null);
+  db.prepare(`UPDATE listings SET location = 'IN / Remote (IN)' WHERE id = ?`).run(indiaRemote);
+  assert.deepEqual(screenBand(db, { min: 2, max: 3 }), { out: 1, back: 0, pinned_remote: 1 });
+  assert.match(db.prepare('SELECT skip_reason FROM listings WHERE id = ?').get(pinned).skip_reason, /remote only outside India/);
+  assert.equal(db.prepare('SELECT status FROM listings WHERE id = ?').get(indiaRemote).status, 'fit');
+  assert.equal(db.prepare('SELECT status FROM listings WHERE id = ?').get(asia).status, 'fit', 'one remote option open to Asia keeps it');
   const st = (id) => db.prepare('SELECT status, skip_reason FROM listings WHERE id = ?').get(id);
   assert.equal(st(four).status, 'skip');
   assert.match(st(four).skip_reason, /^band: asks 4\+ yrs/);
   assert.equal(st(three).status, 'fit');
   assert.equal(st(unknown).status, 'fit');
-  assert.deepEqual(screenBand(db, { min: 2, max: 4 }), { out: 0, back: 1 });
+  assert.deepEqual(screenBand(db, { min: 2, max: 4 }), { out: 0, back: 1, pinned_remote: 0 });
   assert.equal(st(four).status, 'fit', 'triage had passed it, so it returns to fit');
 });
 

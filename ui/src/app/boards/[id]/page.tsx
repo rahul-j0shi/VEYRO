@@ -1,0 +1,100 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { ArrowLeft, ExternalLink } from 'lucide-react';
+import { BoardActions } from '@/components/board-actions';
+import { backTo, Flash } from '@/components/flash';
+import { Filters, type Search } from '@/components/filters';
+import { Pager, paging } from '@/components/pager';
+import { Empty, PageTitle } from '@/components/shell';
+import { Badge, StatusBadge } from '@/components/ui/badge';
+import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
+import { veyroJson } from '@/lib/cli';
+import { count, one, read } from '@/lib/db';
+import { ago, cn, day } from '@/lib/utils';
+
+type Connector = { id: string; label: string; resumeMode: string; requiresLogin: boolean; loginUrl: string | null; steps: Record<string, string> };
+type Row = { id: number; company: string; title: string; location: string; region: string; status: string; score: number; url: string; why: string; seen: string; min_years: number; max_years: number; apply_method: string };
+
+const NOT_APPLIED = `NOT EXISTS (SELECT 1 FROM applications a WHERE a.listing_id = l.id AND a.status NOT IN ('Evaluated','NeedsInput','NeedsConsent'))`;
+const VIEWS: [string, string, string][] = [
+  ['fit', 'To apply', `l.status = 'fit' AND ${NOT_APPLIED}`],
+  ['maybe', 'Maybe', `l.status = 'maybe'`],
+  ['seen', 'Awaiting triage', `l.status IN ('new','seen')`],
+  ['applied', 'Applied', `(l.status = 'applied' OR NOT ${NOT_APPLIED})`],
+  ['skip', 'Skipped', `l.status IN ('skip','stale','closed')`],
+  ['all', 'All', '1 = 1'],
+];
+
+const years = (lo: number | null, hi: number | null) => (lo == null && hi == null ? '' : hi == null ? `${lo}+ yrs` : `${lo ?? 0}-${hi} yrs`);
+
+export default async function Board({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Search }) {
+  const { id } = await params;
+  const q = await searchParams;
+  const connectors = await veyroJson<Connector[]>(['connectors', '--json']);
+  const c = connectors.find((x) => x.id === id);
+  if (!c) notFound();
+  const view = VIEWS.find(([v]) => v === q.view) ?? VIEWS[0];
+  const back = backTo(`/boards/${id}`, q);
+  const busy = Boolean(one(`SELECT id FROM runs WHERE kind = 'agent' AND status = 'running'`));
+  const counts = Object.fromEntries(VIEWS.map(([v, , w]) => [v, count(`SELECT COUNT(*) n FROM listings l WHERE l.connector = ? AND ${w}`, id)]));
+
+  const where = [`l.connector = ?`, view[2]];
+  const args: string[] = [id];
+  if (q.q) { where.push('(l.title LIKE ? OR l.company_name LIKE ?)'); args.push(`%${q.q}%`, `%${q.q}%`); }
+  if (q.region) { where.push('l.region = ?'); args.push(q.region); }
+  const w = where.join(' AND ');
+  const pg = paging(q, count(`SELECT COUNT(*) n FROM listings l WHERE ${w}`, ...args));
+  const rows = read<Row>(`SELECT l.id, l.company_name AS company, l.title, l.location, l.region, l.status, l.fit_score AS score, l.url,
+      COALESCE(l.fit_reason, l.skip_reason) AS why, l.last_seen_at AS seen, l.min_years, l.max_years, l.apply_method
+    FROM listings l WHERE ${w} ORDER BY (l.priority = 'must_apply') DESC, l.fit_score DESC, l.last_seen_at DESC, l.id DESC LIMIT ? OFFSET ?`, ...args, pg.size, pg.offset);
+  const lastScan = one<{ id: number; status: string; started_at: string }>(`SELECT id, status, started_at FROM runs WHERE pipeline = 'find' AND connector = ? ORDER BY id DESC LIMIT 1`, id);
+
+  return (
+    <>
+      <Link href="/boards" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary"><ArrowLeft className="size-4" /> All boards</Link>
+      <PageTitle title={c.label} sub={`${lastScan ? `Last scan ${ago(lastScan.started_at)} (${lastScan.status})` : 'Not scanned yet'} · Scan keeps only roles worth applying to; Apply works from that list.`}>
+        <div className="flex flex-wrap items-center gap-3">
+          {c.loginUrl && <a href={c.loginUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-primary">open board <ExternalLink className="size-3" /></a>}
+          <BoardActions id={id} back={back} canApply={Boolean(c.steps.apply)} busy={busy} />
+        </div>
+      </PageTitle>
+      <Flash q={q} />
+      {lastScan?.status === 'running' && <Link href={`/runs/${lastScan.id}`} className="mb-4 block rounded-lg border border-primary/50 bg-primary/10 p-3 text-sm text-primary">A scan of this board is running: watch it →</Link>}
+
+      <nav className="mb-4 flex flex-wrap gap-1 border-b" data-testid="board-views">
+        {VIEWS.map(([v, label]) => (
+          <Link key={v} href={`/boards/${id}?view=${v}`} className={cn('-mb-px border-b-2 px-3 py-2 text-sm', v === view[0] ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground')}>
+            {label} <span className="text-xs text-muted-foreground">{counts[v].toLocaleString()}</span>
+          </Link>
+        ))}
+      </nav>
+
+      <Filters values={q} keep={['view']} fields={[
+        { name: 'q', type: 'search', placeholder: 'title or company' },
+        { name: 'region', type: 'select', options: ['', 'india', 'remote', 'abroad'] },
+      ]} />
+
+      {rows.length === 0 ? (
+        <Empty>{view[0] === 'fit' ? 'Nothing to apply to on this board yet. Press Scan.' : 'Nothing here.'}</Empty>
+      ) : (
+        <Table>
+          <THead><TR><TH>Company</TH><TH>Role</TH><TH>Where</TH><TH>Years</TH><TH>Status</TH><TH>Why</TH><TH>Seen</TH></TR></THead>
+          <TBody>
+            {rows.map((r) => (
+              <TR key={r.id}>
+                <TD className="font-medium">{r.company}</TD>
+                <TD><a href={r.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:text-primary">{r.title} <ExternalLink className="size-3" /></a>{r.apply_method === 'external' && <div><Badge variant="muted">applies on company site</Badge></div>}</TD>
+                <TD className="text-muted-foreground">{r.location} {r.region && <Badge variant="muted">{r.region}</Badge>}</TD>
+                <TD className="whitespace-nowrap text-muted-foreground">{years(r.min_years, r.max_years)}</TD>
+                <TD><StatusBadge status={r.status} /> {r.score != null && <span className="text-xs text-primary">{r.score}</span>}</TD>
+                <TD className="max-w-sm text-xs text-muted-foreground">{r.why}</TD>
+                <TD className="whitespace-nowrap text-muted-foreground">{day(r.seen)}</TD>
+              </TR>
+            ))}
+          </TBody>
+        </Table>
+      )}
+      <Pager q={q} {...pg} />
+    </>
+  );
+}

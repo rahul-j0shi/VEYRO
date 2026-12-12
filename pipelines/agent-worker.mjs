@@ -79,6 +79,11 @@ const HEADLESS_RULES = (id) => `You are running unattended, started from the VEY
 - When done: node bin/veyro.mjs run finish ${id} ok '<json summary>' and end with a short report.`;
 
 function agentPrompt(id) {
+  if (run.pipeline === 'find') {
+    return `Use the veyro-find skill (.claude/skills/veyro-find/SKILL.md), section "Board scan", for the board "${params.connector}".
+Run id ${id}. Read .claude/skills/veyro-apply/boards/${params.connector === 'linkedin' ? 'linkedin-jobs' : params.connector}.md for how to search it.
+This is a scan: search, read, judge and record. Never apply, claim, message or connect.`;
+  }
   if (run.pipeline === 'apply') {
     return `Use the veyro-apply skill (.claude/skills/veyro-apply/SKILL.md).
 This apply run already exists: run id ${id}, cap ${params.cap} per board, dry run: ${params.dryRun ? 'YES (fill forms, never click the final Submit)' : 'no'}.
@@ -104,7 +109,7 @@ const ALLOWED = [
 ];
 
 async function agentRun() {
-  const needsChrome = run.pipeline === 'apply' || run.pipeline === 'reachout';
+  const needsChrome = ['apply', 'reachout', 'find'].includes(run.pipeline);
   log('info', 'Pre-flight checks');
   const pre = doctor(db, { chrome: needsChrome });
   for (const c of pre.checks.filter((x) => x.level !== 'ok')) log(c.level === 'error' ? 'error' : 'warn', `${c.label}: ${c.detail}${c.fix ? ` → ${c.fix}` : ''}`);

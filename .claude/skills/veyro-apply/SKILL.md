@@ -117,7 +117,9 @@ experience the posting asks for **overlaps 2–3 years**. Read the JD body, not 
 
 ## Step 2: search the boards
 
-Read `boards/<id>.md` for the board you're on. To reach the cap, widen in this order:
+**Start from the board's scanned short list.** A board scan leaves only roles worth applying to as `fit`:
+`node bin/veyro.mjs queue --connector <board> --limit 50`. Apply to those first (re-open each, it may have
+closed), then search for more. Read `boards/<id>.md` for the board you're on. To reach the cap, widen in this order:
 1. **Keywords**: "data engineer" → "AI engineer" → "backend engineer" → "GenAI engineer" / "LLM engineer" → "python backend developer" → "software engineer backend" → "founding engineer" → "applied AI engineer" → "data platform engineer" → "AWS data engineer"
 2. **Places**: Noida / Delhi NCR / Gurugram → Bengaluru → Hyderabad → Pune → Chennai → Mumbai → Remote (India) → (LinkedIn only) abroad with sponsorship
 3. **Date**: past 3 days → past week → past 2 weeks
