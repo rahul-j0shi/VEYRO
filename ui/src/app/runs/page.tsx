@@ -62,12 +62,12 @@ export default async function Runs({ searchParams }: { searchParams: SearchQ }) 
         </Card>
 
         <Card className="lg:row-span-2">
-          <CardHeader><CardTitle className="flex items-center gap-2 text-foreground"><Play className="size-4" /> Apply</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="flex items-center gap-2 text-foreground"><Play className="size-4" /> Scan &amp; Apply</CardTitle></CardHeader>
           <CardContent>
             <form action={startRun} className="space-y-3 text-sm">
               <Back to={back} />
               <input type="hidden" name="pipeline" value="apply" />
-              <p className="text-muted-foreground">Claude in Chrome sweeps the boards you pick, in your signed-in Chrome, and applies to roles that fit. Every submit passes the gates. When it needs you, it asks on the Needs you page.</p>
+              <p className="text-muted-foreground">One pass per board, in your signed-in Chrome: search with the board&apos;s filters, keep only roles that fit your rules and 2–3 year band, apply to them. Each job is read once. Every submit passes the gates; when it needs you, it asks on Needs you.</p>
               <fieldset className="grid grid-cols-2 gap-1">
                 <legend className="mb-1 text-xs text-muted-foreground">Boards</legend>
                 {BOARDS.map(([id, label]) => (
@@ -82,7 +82,7 @@ export default async function Runs({ searchParams }: { searchParams: SearchQ }) 
                 <input type="checkbox" name="dryRun" defaultChecked className="mt-0.5" />
                 <span><b>Dry run</b>: fill every form but never click the final Submit. Check the answers on each application, then run for real.</span>
               </label>
-              <Button type="submit" className="w-full" disabled={Boolean(running)}><Play className="size-4" /> Start apply run</Button>
+              <Button type="submit" className="w-full" disabled={Boolean(running)}><Play className="size-4" /> Start scan &amp; apply</Button>
               {running && <p className="text-xs text-muted-foreground">Run {running.id} is still going; one Claude run at a time.</p>}
             </form>
           </CardContent>

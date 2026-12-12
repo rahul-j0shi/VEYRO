@@ -89,7 +89,9 @@ This is a scan: search, read, judge and record. Never apply, claim, message or c
 This apply run already exists: run id ${id}, cap ${params.cap} per board, dry run: ${params.dryRun ? 'YES (fill forms, never click the final Submit)' : 'no'}.
 Do NOT call "veyro run start"; use run ${id} in every claim.
 Boards, in this order: ${params.boards.join(', ')}.
-First, for each board, open it and check you are signed in; if not, ask Rahul to sign in (kind "action") before searching it.`;
+For each board: check you are signed in (if not, ask Rahul to sign in, kind "action"), then do Step 2's one pass:
+queued fits first, filtered search, cards read by script, cheap screening, full JD only for likely fits,
+record every card, apply to fits until the cap.`;
   }
   const leads = params.leads?.length ? `these outreach ids: ${params.leads.join(', ')}` : 'every lead with status needs_you, plus due follow-ups';
   return `Use the veyro-reachout skill (.claude/skills/veyro-reachout/SKILL.md). Run id ${id}.

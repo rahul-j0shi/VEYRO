@@ -19,20 +19,23 @@ node bin/veyro.mjs queue --limit 20           # what's ready to apply, best firs
 
 - The ATS scan reads `profile/portals.yml` (companies, title filter, age limit) and reuses the HTTP cache, so only new postings cost anything. The YC refresh reuses cached company pages and fetches new ones.
 - Screening is free (titles, the 2–3 year band, pay under the floor, pinned remote, sponsorship). Triage costs about $0.009 per job on Haiku: keep `--triage-limit` in proportion to what Rahul will actually apply to.
-- Job boards (LinkedIn, Naukri, Cutshort, ...) are scanned one at a time by Claude in Chrome: see **Board scan** below.
+- Job boards (LinkedIn, Naukri, Cutshort, ...) are searched and applied to in one pass by `/veyro-apply` ("Scan & Apply"), so each job is read once. Only list-only sources (NextRaise, Google Jobs) are scanned here: see **Board scan** below.
 
-## Board scan (one board, Claude in Chrome)
+## Board scan (list-only sources, Claude in Chrome)
 
-Started from the Boards page ("Scan") or `veyro agent start find '{"connector": "<board>"}'`. The point is
-noise reduction: after a scan, the board's **To apply** list holds only roles Rahul should apply to, and
-Apply works from it. A scan never applies, claims, messages or connects.
+For sources where nothing can be applied to in place (NextRaise, Google Jobs), started from the Boards page
+("Scan") or `veyro agent start find '{"connector": "<board>"}'`. Job boards with in-platform apply don't use
+this: their scan happens inside Apply's one pass. A scan never applies, claims, messages or connects.
+Spend tokens the way `/veyro-apply` Step 2 does: filtered search URLs, cards read by a small script as
+compact rows, keyword counts on the job page, the full JD only for likely fits.
 
 1. Sign-in: open the board (its playbook: `.claude/skills/veyro-apply/boards/<board>.md`). Signed out →
    `veyro ask` (kind "action", "Sign in to <board>, then press Done").
 2. Search the way the playbook says, with its 2–3 year filters, the keywords and places from `/veyro-apply`
    Step 2, newest first. Stop at ~60 candidate cards or when results run out.
 3. For each card: if the card alone rules it out (title, years outside 2–3, location, comp), record it as
-   `skip` with the reason. Otherwise **open the JD and read it**, and judge it with `/veyro-apply` Step 1
+   `skip` with the reason. Otherwise screen the job page with a script (counts and flags, as in `/veyro-apply`
+   Step 2.5), read the full JD only for likely fits, and judge it with `/veyro-apply` Step 1
    (archetypes, the 2–3 band, location and sponsorship, stack, skip lists, contract roles). Also run
    `veyro check --company ... --title ... --url ...`: a role already applied to, or in a company cooldown, is `skip`.
 4. Record every card, one call per page of results, with the JD for the ones you opened:

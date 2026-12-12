@@ -115,25 +115,39 @@ experience the posting asks for **overlaps 2–3 years**. Read the JD body, not 
 
 **Then `veyro check`** (a cheap pre-screen before filling a form; `claim` re-checks at the end). Exit 3 → skip; record nothing new.
 
-## Step 2: search the boards
+## Step 2: one pass per board (scan & apply)
 
-**Start from the board's scanned short list.** A board scan leaves only roles worth applying to as `fit`:
-`node bin/veyro.mjs queue --connector <board> --limit 50`. Apply to those first (re-open each, it may have
-closed), then search for more. Read `boards/<id>.md` for the board you're on. To reach the cap, widen in this order:
-1. **Keywords**: "data engineer" → "AI engineer" → "backend engineer" → "GenAI engineer" / "LLM engineer" → "python backend developer" → "software engineer backend" → "founding engineer" → "applied AI engineer" → "data platform engineer" → "AWS data engineer"
-2. **Places**: Noida / Delhi NCR / Gurugram → Bengaluru → Hyderabad → Pune → Chennai → Mumbai → Remote (India) → (LinkedIn only) abroad with sponsorship
-3. **Date**: past 3 days → past week → past 2 weeks
+Each board is searched, screened and applied to **in one pass**: never scan first and come back later (that reads
+every job twice). Spend tokens on the few jobs worth applying to, not on reading every page:
 
-Keep a `sessionStorage` set of seen job ids per board while searching, and pool candidates from several searches before opening job pages.
+1. **Queued fits first.** `node bin/veyro.mjs queue --connector <board> --limit 50` lists roles already judged fit
+   (imported, triaged, or left over from an earlier pass). Re-open each (it may have closed) and apply.
+2. **Search with the board's own filters** (`boards/<id>.md`: the 2–3 year filter, date, Easy Apply / in-platform
+   only), newest first. Widen only while the board's cap isn't reached, in this order:
+   1. **Keywords**: "data engineer" → "AI engineer" → "backend engineer" → "GenAI engineer" / "LLM engineer" → "python backend developer" → "software engineer backend" → "founding engineer" → "applied AI engineer" → "data platform engineer" → "AWS data engineer"
+   2. **Places**: Noida / Delhi NCR / Gurugram → Bengaluru → Hyderabad → Pune → Chennai → Mumbai → Remote (India) → (LinkedIn only) abroad with sponsorship
+   3. **Date**: past 3 days → past week → past 2 weeks
+   Respect the board's time budget (Indeed, Hirist: at most 3 searches; Cutshort, Shine, Wellfound: a few).
+3. **Read cards with a small script, not the page.** One JS call per results page returns compact rows
+   (`title`, `company`, `years`, `location`, `age`, `url`/`id`, apply-type text) using the selectors in the board
+   file; keep the returned JSON under ~1000 characters per call. Pool rows from several searches in
+   `sessionStorage` and drop duplicates and ids already seen.
+4. **Screen on the rows** (Step 1): title, the 2–3 band on `years`, location, comp, age. Card-level rejects are done.
+5. **Screen the survivors on the job page with a script too**: apply button text ("Apply" vs "Apply on company
+   site"), "Applied" / closed markers, the years stated in the JD body, counts of Rahul's stack words versus
+   off-stack ones (e.g. Python/AWS/Kafka/LLM vs .NET/PHP/Salesforce), contract / C2H / "immediate joiner" /
+   bond phrases. Return just those numbers and flags. **Read the full JD only when the role is about to be
+   applied to, or the counts are borderline.**
+6. **Record the whole page of cards in one call** (rejects with their reason, fits with their JD), so the board
+   page shows everything without a second pass:
 
-**Record everything you look at**, one call per page of results, so the UI shows the whole board, not only what was applied to:
+   ```bash
+   node bin/veyro.mjs record listings '[{"connector": "naukri", "url": "<job url>", "company": "...", "title": "...", "location": "...", "years": "2-5 Yrs", "salary": "...", "status": "fit" | "maybe" | "skip", "reason": "<one line: why>", "apply_method": "in_platform" | "external", "jd_text": "<only for fits you read>"}]'
+   ```
 
-```bash
-node bin/veyro.mjs record listings '[{"connector": "naukri", "url": "<job url>", "company": "...", "title": "...", "location": "...", "years": "2-5 Yrs", "salary": "...", "status": "fit" | "maybe" | "skip", "reason": "<one line: why>"}]'
-```
-
-`years` is the card's own text; the code applies the 2–3 band to it and stores out-of-band cards as skips. Then
-apply to the `fit` ones (claim → click → confirm).
+   `years` is the card's own text; the code applies the 2–3 band and stores out-of-band cards as skips.
+7. **Apply to each fit right away** (Step 3: claim → click → confirm), until the board's cap. External-apply fits
+   are recorded `fit` with `apply_method: "external"`; the company-page pass applies to those.
 
 ## Step 3: submit
 

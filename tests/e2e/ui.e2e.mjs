@@ -340,8 +340,9 @@ test('board page: tabs count the DB, filters keep the tab, Scan and Apply are th
   assert.match(await tabs.getByRole('link', { name: /^To apply/ }).textContent(), new RegExp(fmt(fit)));
   assert.match(await tabs.getByRole('link', { name: /^Skipped/ }).textContent(), new RegExp(fmt(skip)));
   if (fit) assert.equal(await rows().count(), Math.min(PAGE, fit));
-  await page.getByRole('button', { name: 'Scan' }).waitFor();
-  await page.getByRole('button', { name: 'Apply' }).waitFor();
+  // job boards: a single one-pass button, no separate scan
+  await page.getByRole('button', { name: 'Scan & Apply' }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Scan', exact: true }).count(), 0);
   await tabs.getByRole('link', { name: /^Skipped/ }).click();
   await page.waitForURL(/view=skip/);
   await page.getByLabel('region').selectOption('india');
@@ -352,6 +353,12 @@ test('board page: tabs count the DB, filters keep the tab, Scan and Apply are th
   const n = live().prepare(`SELECT COUNT(*) n FROM listings WHERE connector = 'wellfound' AND status IN ('skip','stale','closed') AND region = 'india'`).get().n;
   if (n) assert.match(await range(), new RegExp(` of ${fmt(n)}$`));
   assert.equal((await page.goto(`${BASE}/boards/not-a-board`)).status(), 404);
+  await go('/boards/yc');
+  await page.getByRole('button', { name: 'Refresh' }).waitFor();
+  await page.getByRole('button', { name: 'Apply', exact: true }).waitFor();
+  await go('/boards/nextraise');
+  await page.getByRole('button', { name: 'Scan', exact: true }).waitFor();
+  assert.equal(await page.getByRole('button', { name: /Apply/ }).count(), 0);
 });
 
 test('no page logs a console error', async () => {
