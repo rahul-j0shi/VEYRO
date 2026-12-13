@@ -19,6 +19,7 @@ import { buildVariant, variantFiles, exportVariant, markSynced, staleBoards } fr
 import { pickVariant } from '../resume/pick.mjs';
 import * as screening from '../core/screen.mjs';
 import { bandOf } from '../core/band.mjs';
+import { boardPrefs, setBoardPref, floorFor } from '../core/prefs.mjs';
 import { claim, confirm, pending, stop, go, backup, dailyBackup, startApplyRun, setSetting } from '../core/gates.mjs';
 
 loadEnv({ path: join(REPO_ROOT, '.env'), quiet: true });
@@ -98,12 +99,24 @@ const commands = {
     if (!r.ok) process.exitCode = 3;
   },
 
+  // veyro board get <board> | board set <board> min_lpa <n|''> | board set <board> apply_all <1|0>
+  board() {
+    const [action, board, key, value] = argv;
+    if (action === 'get' && board) return print(withDb((db) => boardPrefs(db, loadMe(), board)));
+    if (action === 'set' && board && key) {
+      withDb((db) => setBoardPref(db, board, key, value ?? ''));
+      return print(withDb((db) => boardPrefs(db, loadMe(), board)));
+    }
+    throw new Error("usage: veyro board get <board> | board set <board> min_lpa <n> | board set <board> apply_all <1|0>");
+  },
+
   // veyro record application|outreach|question '<json>' | record listings '<json array>' (or - for stdin)
   record() {
     const [kind, json] = argv;
     if (kind === 'listings') {
       const band = bandOf(loadMe());
-      return print(withDb((db) => recordListings(db, payload(json), band, process.env.VEYRO_RUN ? Number(process.env.VEYRO_RUN) : null)));
+      const me = loadMe();
+      return print(withDb((db) => recordListings(db, payload(json), band, process.env.VEYRO_RUN ? Number(process.env.VEYRO_RUN) : null, { floorFor: floorFor(db, me) })));
     }
     const fns = { application: recordApplication, outreach: recordOutreach, question: recordQuestion };
     if (!fns[kind]) throw new Error('usage: veyro record application|outreach|question|listings <json|->');
@@ -289,7 +302,7 @@ const commands = {
     const band = bandOf(me);
     print(withDb((db) => ({
       band: `${band.min}-${band.max} yrs`,
-      screened: screening.screenNew(db, { minimumInr: Number(me.compensation?.minimum_lpa ?? 0) * 100_000, band }),
+      screened: screening.screenNew(db, { minimumInr: Number(me.compensation?.minimum_lpa ?? 0) * 100_000, band, floorFor: floorFor(db, me) }),
       ...screening.screenBand(db, band),
     })));
   },

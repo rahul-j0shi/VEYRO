@@ -35,7 +35,7 @@ export async function find(db, opts = {}) {
   const out = await runStep(db, 'find', opts);
   const me = loadMe();
   const band = bandOf(me);
-  out.screened = screenNew(db, { minimumInr: Number(me.compensation?.minimum_lpa ?? 0) * 100_000, band });
+  out.screened = screenNew(db, { minimumInr: Number(me.compensation?.minimum_lpa ?? 0) * 100_000, band, floorFor: floorFor(db, me) });
   out.band = { [`${band.min}-${band.max} yrs`]: 1, ...screenBand(db, band) };
   if (opts.triage !== false) {
     const { triage } = await import('./triage.mjs');
