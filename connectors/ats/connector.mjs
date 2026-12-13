@@ -6,8 +6,8 @@ import { importPipeline, importScanHistory } from './ingest.mjs';
 
 // Company career pages on public ATSs (Greenhouse, Lever, Ashby, Workable,
 // Workday, SmartRecruiters, Recruitee, BambooHR, ...). Finding is career-ops's
-// zero-token API scanner over profile/portals.yml; applying is a Playwright form
-// fill, because these forms take a resume upload and need no login.
+// zero-token API scanner over profile/portals.yml; applying is a Claude in Chrome
+// form fill (file_upload attaches the resume), with Playwright as the fallback.
 export default defineConnector({
   id: 'ats',
   label: 'Company career pages (public ATS boards)',
@@ -29,5 +29,5 @@ export default defineConnector({
     return stats;
   },
 
-  apply: agent({ playbook: '.claude/skills/veyro-apply/boards/ats.md', actor: 'playwright' }),
+  apply: agent({ playbook: '.claude/skills/veyro-apply/boards/ats.md', actor: 'claude-in-chrome' }),
 });
