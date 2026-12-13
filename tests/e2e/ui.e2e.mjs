@@ -148,7 +148,23 @@ test('companies: filters, search and the detail page', async () => {
   assert.equal(await page.locator('h1').textContent(), top.name);
 });
 
+// A throwaway application for tests that need one (the real table may be empty); removed afterwards.
+function tempApplication() {
+  const { id } = JSON.parse(cli('record', 'application', JSON.stringify({ company: 'E2E Test Co', role: 'Backend Engineer', status: 'Discarded', url: 'https://e2e.test/job' })));
+  return {
+    id,
+    remove() {
+      const w = new DatabaseSync(DEFAULT_DB_PATH);
+      w.prepare('DELETE FROM application_events WHERE application_id = ?').run(id);
+      w.prepare('DELETE FROM applications WHERE id = ?').run(id);
+      w.close();
+    },
+  };
+}
+
 test('applications: status filter, search, detail and 404', async () => {
+  const temp = tempApplication();
+  try {
   await go('/applications');
   assert.match(await range(), new RegExp(` of ${n('SELECT COUNT(*) n FROM applications')}$`));
 
@@ -167,6 +183,9 @@ test('applications: status filter, search, detail and 404', async () => {
 
   const missing = await page.goto(`${BASE}/applications/99999999`);
   assert.equal(missing.status(), 404);
+  } finally {
+    temp.remove();
+  }
 });
 
 test('outreach page renders its state', async () => {
@@ -389,9 +408,11 @@ test('sign-in checklist: a signed-out board blocks Scan & Apply until marked sig
 });
 
 test('no page logs a console error', async () => {
+  const temp = tempApplication();
   const errors = [];
   page.on('console', (m) => m.type() === 'error' && errors.push(`${page.url()}: ${m.text()}`));
   for (const p of ['/', '/runs', '/boards', '/boards/yc', '/boards/naukri?view=all', '/boards/ats?view=skip', `/runs/${uiRun ?? 1}`, '/needs-you', '/queue', '/applications', '/listings', '/companies', '/outreach',
-    '/resumes', '/profile', '/profile?tab=answers', '/profile?tab=templates', '/profile?tab=resumes', '/settings', '/applications/1']) await go(p);
+    '/resumes', '/profile', '/profile?tab=answers', '/profile?tab=templates', '/profile?tab=resumes', '/settings', `/applications/${temp.id}`]) await go(p);
+  temp.remove();
   assert.deepEqual(errors, []);
 });
