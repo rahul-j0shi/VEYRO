@@ -24,11 +24,23 @@ export function buildMessage({ from, fromName, to, subject, text, attachment, in
   };
 }
 
-export async function send(message, creds = credentials()) {
+// A failure while connecting (flaky network, DNS) happened before any data went out, so retrying can't
+// send a duplicate. Anything later (auth, a Gmail limit, a rejected recipient) is returned as is.
+const PRE_SEND = /EHOSTUNREACH|ENETUNREACH|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENOTFOUND|EAI_AGAIN/;
+
+export async function send(message, creds = credentials(), { tries = 3, wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const transport = nodemailer.createTransport({ host: 'smtp.gmail.com', port: 465, secure: true, auth: creds });
-  const info = await transport.sendMail(message);
-  if (info.rejected?.length) throw new Error(`rejected: ${info.rejected.join(', ')}`);
-  return info.messageId;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const info = await transport.sendMail(message);
+      if (info.rejected?.length) throw new Error(`rejected: ${info.rejected.join(', ')}`);
+      return info.messageId;
+    } catch (err) {
+      const preSend = err.command === 'CONN' || PRE_SEND.test(`${err.code} ${err.message}`) && !err.responseCode;
+      if (!preSend || attempt >= tries) throw err;
+      await wait(5000 * attempt);
+    }
+  }
 }
 
 function imap(creds) {
