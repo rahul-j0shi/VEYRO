@@ -164,7 +164,7 @@ older role while a fresher fit is waiting.
    page shows everything without a second pass:
 
    ```bash
-   node bin/veyro.mjs record listings '[{"connector": "naukri", "url": "<job url>", "company": "...", "title": "...", "location": "...", "years": "2-5 Yrs", "salary": "...", "status": "fit" | "maybe" | "skip", "reason": "<one line: why>", "apply_method": "in_platform" | "external", "jd_text": "<only for fits you read>"}]'
+   node bin/veyro.mjs record listings '[{"connector": "naukri", "url": "<job url>", "company": "...", "title": "...", "location": "...", "years": "2-5 Yrs", "salary": "...", "status": "fit" | "maybe" | "skip", "reason": "<one line: why>", "apply_method": "in_platform" | "external", "posted": "<the card's date or age, e.g. 2026-12-10 or 3 days ago>", "jd_text": "<only for fits you read>"}]'
    ```
 
    `years` is the card's own text; the code applies the 2–3 band and stores out-of-band cards as skips.

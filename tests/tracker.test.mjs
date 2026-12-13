@@ -93,3 +93,14 @@ test('a failed submit stays in the queue for a retry', () => {
   db.prepare(`INSERT INTO applications (listing_id, company_name, role, status, created_at, updated_at) VALUES (?, 'F', 'Backend', 'Failed', '2026-01-02', '2026-01-02')`).run(lid);
   assert.equal(queue(db).length, 1);
 });
+
+test('a Work at a Startup link resolves to the YC job already on file', async () => {
+  const { canonicalUrl, recordListings } = await import('../core/tracker.mjs');
+  const db = freshDb();
+  db.prepare(`INSERT INTO listings (connector, url, external_id, title, status, first_seen_at, last_seen_at)
+    VALUES ('yc', 'https://www.ycombinator.com/companies/acme/jobs/abc-backend', '555', 'Backend', 'fit', '2026-12-01', '2026-12-01')`).run();
+  assert.equal(canonicalUrl(db, 'https://www.workatastartup.com/jobs/555'), 'https://www.ycombinator.com/companies/acme/jobs/abc-backend');
+  assert.equal(canonicalUrl(db, 'https://www.workatastartup.com/jobs/999'), 'https://www.workatastartup.com/jobs/999');
+  recordListings(db, [{ connector: 'yc', url: 'https://www.workatastartup.com/jobs/555', title: 'Backend', status: 'fit' }]);
+  assert.equal(db.prepare(`SELECT COUNT(*) n FROM listings`).get().n, 1);
+});
