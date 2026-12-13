@@ -14,7 +14,7 @@ import { now, tx } from '../core/db.mjs';
 const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36';
 const EMAIL = /[a-z0-9][a-z0-9._%+-]*@[a-z0-9][a-z0-9.-]*\.[a-z]{2,24}/gi;
 const GENERIC = /^(contact|hello|hi|hey|info|team|support|help|jobs|careers|career|hiring|talent|recruit|recruiting|people|hr|founders|press|media|sales|security|privacy|dpo|legal|partners|partnerships|admin|office|investors|ops|billing|feedback|community|tech|dev|engineering|eng|care|mail|enquiries|inquiries|mediainquiries|questions|apply|recruitment|notices|gdpr|compliance|abuse|webmaster|marketing|hr)([._+-].*)?$/i;
-const JUNK = /\.(png|jpe?g|gif|svg|webp|avif|css|js)$|@(2x|3x)|sentry|wixpress|example\.(com|org)|domain\.com|yourcompany|email\.com|test\.com|noreply|no-reply|donotreply|users\.noreply\.github\.com/i;
+const JUNK = /\.(png|jpe?g|gif|svg|webp|avif|css|js)$|@(2x|3x)|sentry|wixpress|example\.(com|org)|domain\.com|yourcompany|email\.com|test\.com|noreply|no-reply|donotreply|users\.noreply\.github\.com|bot@|\[bot\]/i;
 const LIKELY = /about|team|contact|career|jobs|join|hiring|company|legal|imprint|impressum|mentions|privacy|terms|security|press|people|founder/i;
 const PATHS = ['/', '/contact', '/contact-us', '/about', '/about-us', '/team', '/company', '/careers', '/jobs',
   '/privacy', '/privacy-policy', '/terms', '/terms-of-service', '/legal', '/imprint', '/impressum',
@@ -67,12 +67,15 @@ async function get(url, ms = 15000) {
 
 async function sitemapUrls(origin) {
   const out = new Set();
+  let nested = 0;
   for (const p of ['/sitemap.xml', '/sitemap_index.xml', '/sitemap-0.xml']) {
     const r = await get(origin + p, 10000);
     if (!r) continue;
     for (const m of r.body.matchAll(/<loc>([^<]+)<\/loc>/g)) {
       const u = m[1].trim();
-      if (/\.xml$/.test(u) && out.size < 400) {
+      if (/\.xml$/.test(u)) {
+        // big sites nest hundreds of sitemaps; the pages that publish addresses sit in the first few
+        if (++nested > 5) continue;
         const sub = await get(u, 10000);
         if (sub) for (const n of sub.body.matchAll(/<loc>([^<]+)<\/loc>/g)) out.add(n[1].trim());
       } else out.add(u);
@@ -92,12 +95,16 @@ export async function crawlWebsite(website, { maxPages = 40, log = () => {} } = 
   for (const u of sm.filter((u) => LIKELY.test(u) && !/\/(fr|de|es|it|pt|nl|ja|zh)\//.test(new URL(u).pathname)).slice(0, maxPages)) urls.add(u);
   const emails = new Map();
   let pages = 0;
-  for (const u of [...urls].slice(0, maxPages + PATHS.length)) {
-    const r = await get(u);
-    if (!r || baseDomain(r.url) && !baseDomain(r.url).endsWith(domain.split('.').slice(-2).join('.'))) continue;
-    pages++;
-    for (const [e, ev] of extractEmails(r.body)) if (!emails.has(e)) emails.set(e, { email: e, source_kind: u.endsWith('security.txt') ? 'security.txt' : 'website', source_url: r.url, evidence: ev });
-  }
+  const queue = [...urls].slice(0, maxPages + PATHS.length);
+  const worker = async () => {
+    for (let u = queue.shift(); u; u = queue.shift()) {
+      const r = await get(u, 10000);
+      if (!r || baseDomain(r.url) && !baseDomain(r.url).endsWith(domain.split('.').slice(-2).join('.'))) continue;
+      pages++;
+      for (const [e, ev] of extractEmails(r.body)) if (!emails.has(e)) emails.set(e, { email: e, source_kind: u.endsWith('security.txt') ? 'security.txt' : 'website', source_url: r.url, evidence: ev });
+    }
+  };
+  await Promise.all(Array.from({ length: 8 }, worker));
   log(`website ${domain}: ${pages} pages, ${emails.size} addresses`);
   return { domain, pages, emails: [...emails.values()] };
 }

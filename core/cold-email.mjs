@@ -3,7 +3,7 @@
 // and an inbox that isn't for hiring (legal@, privacy@, ...) is told so up front and asked to forward.
 // Every fact in the core comes from the company's own pages, the JD, and Rahul's cv.md / article digest.
 
-const OFF_ROUTE = /^(legal|privacy|dpo|gdpr|billing|security|press|media|mediainquiries|abuse|compliance|notices|webmaster|support|care|help|partners|partnerships|investors|sales|marketing|feedback|community|accounts|finance)([._+-].*)?$/i;
+const OFF_ROUTE = /^(report|legal|privacy|dpo|gdpr|billing|security|press|media|mediainquiries|abuse|compliance|notices|webmaster|support|care|help|partners|partnerships|investors|sales|marketing|feedback|community|accounts|finance)([._+-].*)?$/i;
 const HIRING = /^(careers|career|jobs|hiring|talent|recruit|recruiting|recruitment|people|hr|apply)([._+-].*)?$/i;
 const NOT_A_NAME = /^(contact|hello|hi|hey|info|team|founders|admin|office|ops|tech|dev|engineering|eng|mail|enquiries|inquiries|questions|general)$/i;
 
@@ -44,7 +44,8 @@ const SIGN = 'Rahul\nrjoshi.fyi · github.com/rahul-j0shi';
 export function renderCold(core, company, contact, founders = []) {
   const kind = recipientKind(contact.email, contact.kind);
   const name = kind === 'person' ? firstName(contact, founders) : null;
-  const isFounder = name && founders.some((f) => f.name?.split(/\s+/)[0].toLowerCase() === name.toLowerCase());
+  // sid@ for founder Siddhant counts as the founder
+  const isFounder = name && founders.some((f) => f.name?.split(/\s+/)[0].toLowerCase().startsWith(name.toLowerCase()));
   const local = contact.email.split('@')[0];
 
   const greet = kind === 'person' ? (name ? `Hey ${name},` : 'Hi there,')
