@@ -39,7 +39,7 @@ reason is a cap). `record application` cannot write `Applied`.
 `confirm` statuses: `Applied` (needs the board's success text in `confirmation`),
 `Failed` (clicked, but the board showed an error or no confirmation), `NeedsInput`,
 `NeedsConsent`, `SKIP` (decided not to click after all), `DryRun`. Put every
-answer the form was sent in `answers` (`{"<question as shown>": "<answer>"}`),
+answer the form was sent in `answers` (`{"<question as shown>": "<answer>"}`), copied exactly as typed, apostrophes included (pass the JSON on stdin: `node bin/veyro.mjs confirm <id> - <<'JSON' ... JSON`, so quotes need no escaping; never strip punctuation from what you type into a form either),
 and save a screenshot of the confirmation (`browser_take_screenshot` / the
 extension's screenshot) to `exports/` and pass its path as `screenshot`.
 Pass `jd_text` (the JD as read) whenever you have it: the DB archives it.
