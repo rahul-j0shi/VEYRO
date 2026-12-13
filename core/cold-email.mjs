@@ -29,7 +29,8 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
 
 const WINS = [
   ['first customer', 'a subscription platform taken to its first customer'],
-  ['12M events', 'data pipelines for 24+ projects at ~12M events/day'],
+  // (a win already told in the email's top isn't repeated in the context line)
+  ['24+ projects', 'data pipelines for 24+ projects at ~12M events/day'],
   ['20+ tenants', 'a Bedrock agent live for 20+ tenants'],
   ['100+ GB', '100+ GB of dead data cut'],
 ];
