@@ -168,7 +168,8 @@ def prefilter(j):
     y = years(j.get("minExperience"))
     if y is not None and y > STRETCH_YEARS:
         return "DROP", f"needs {j.get('minExperience')}"
-    india = bool(re.search(r"\bIN\b|India", loc))
+    # YC often gives just the city ("Bengaluru"), so match Indian cities too, not only "India"/"IN".
+    india = bool(re.search(r"\bIN\b|India|Bengaluru|Bangalore|Hyderabad|Noida|Gurugram|Gurgaon|Delhi|Mumbai|Pune|Chennai|Kolkata|Ahmedabad", loc, re.I))
     remote = "remote" in loc.lower()
     if not india and "only" in visa and not ("remote" in loc.lower() and "us" not in loc.lower()):
         return "DROP", f"visa: {j.get('visa')}"
