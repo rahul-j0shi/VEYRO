@@ -1,6 +1,6 @@
 import { now, normalizeCompany, upsertListing, tx } from './db.mjs';
 import { parseYearsRange, regionOf, ageToDate } from './listing-utils.mjs';
-import { inBand, DEFAULT_BAND } from './band.mjs';
+import { inBand, DEFAULT_BAND, payMaxInr } from './band.mjs';
 
 const DAY = 86_400_000;
 const STOP = new Set(['senior', 'sr', 'junior', 'jr', 'i', 'ii', 'iii', 'the', 'and', 'of', 'a', 'an', 'for', 'in', 'at', 'remote', 'india', 'hybrid', 'onsite']);
@@ -151,7 +151,7 @@ export function canonicalUrl(db, url) {
   return db.prepare(`SELECT url FROM listings WHERE connector = 'yc' AND external_id = ? ORDER BY id LIMIT 1`).get(id)?.url ?? url;
 }
 
-export function recordListings(db, items, band = DEFAULT_BAND, runId = null) {
+export function recordListings(db, items, band = DEFAULT_BAND, runId = null, { floorFor = null } = {}) {
   if (!Array.isArray(items)) throw new Error('record listings needs a JSON array');
   const counts = { new: 0, updated: 0, fit: 0, skip: 0, band: 0 };
   tx(db, () => {
@@ -166,6 +166,13 @@ export function recordListings(db, items, band = DEFAULT_BAND, runId = null) {
         status = 'skip';
         reason = `band: ${b.reason}`;
         counts.band++;
+      }
+      // the board's own pay floor (min_lpa:<board>, else the global one)
+      const pay = payMaxInr(it.salary ?? null);
+      if (floorFor && status !== 'skip' && pay !== null && pay < floorFor(it.connector)) {
+        status = 'skip';
+        reason = `pay: ${it.salary} below the ${it.connector} floor`;
+        counts.pay = (counts.pay ?? 0) + 1;
       }
       const { id, isNew } = upsertListing(db, {
         connector: it.connector, url: it.url, company_name: it.company ?? null, title: it.title ?? null,

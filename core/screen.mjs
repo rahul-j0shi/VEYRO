@@ -38,14 +38,15 @@ export function judge({ title = '', location = '', salary_text = '', min_years =
 
 // Screen every listing still at status 'new'. Returns counts.
 export function screenNew(db, opts = {}) {
-  const rows = db.prepare(`SELECT id, title, location, salary_text, min_years, max_years FROM listings WHERE status = 'new'`).all();
+  const rows = db.prepare(`SELECT id, connector, title, location, salary_text, min_years, max_years FROM listings WHERE status = 'new'`).all();
   const t = now();
   const ins = db.prepare(`INSERT INTO screenings (listing_id, stage, verdict, reason, created_at) VALUES (?, 'prefilter', ?, ?, ?)`);
   const drop = db.prepare(`UPDATE listings SET status = 'skip', skip_reason = ? WHERE id = ?`);
   const keep = db.prepare(`UPDATE listings SET status = 'seen' WHERE id = ?`);
   const counts = { KEEP: 0, STRETCH: 0, DROP: 0 };
   for (const r of rows) {
-    const j = judge(r, opts);
+    // a board can set its own pay floor (core/prefs.mjs); otherwise the global one applies
+    const j = judge(r, opts.floorFor ? { ...opts, minimumInr: opts.floorFor(r.connector) } : opts);
     ins.run(r.id, j.verdict, j.reason, t);
     if (j.verdict === 'DROP') drop.run(`prefilter: ${j.reason}`, r.id);
     else keep.run(r.id);
