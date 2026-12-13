@@ -102,3 +102,20 @@ test('company cooldown counts pending claims too', () => {
   assert.equal(r.ok, false);
   assert.match(r.reasons.join(), /within 30 days/);
 });
+
+test('a board with a weekly limit refuses past it (YC: 5 a week)', () => {
+  const db = openDb(join(mkdtempSync(join(tmpdir(), 'veyro-')), 'w.db'));
+  setSetting(db, 'min_gap_seconds', '0');
+  const run = startApplyRun(db, { caps: { default: 20 } });
+  const t0 = Date.parse('2026-12-13T09:00:00Z');
+  for (let i = 0; i < 5; i++) {
+    const c = claim(db, { run, company: `Co${i}`, role: `Role ${i}`, connector: 'yc', url: `https://x.test/${i}` }, t0 + i * 60_000);
+    assert.equal(c.ok, true, JSON.stringify(c));
+    confirm(db, c.application, { status: 'Applied', confirmation: 'Applied' });
+  }
+  const sixth = claim(db, { run, company: 'Co6', role: 'Role 6', connector: 'yc', url: 'https://x.test/6' }, t0 + 10 * 60_000);
+  assert.equal(sixth.ok, false);
+  assert.match(sixth.reasons.join(), /allows 5 a week/);
+  const otherBoard = claim(db, { run, company: 'Co7', role: 'Role 7', connector: 'wellfound', url: 'https://x.test/7' }, t0 + 11 * 60_000);
+  assert.equal(otherBoard.ok, true);
+});
