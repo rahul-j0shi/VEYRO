@@ -211,6 +211,7 @@ punctuation exactly; record the text as typed (Step 3).
 - Fill **required fields only**, each identified by its own `aria-label` / `<label for>`. Never infer a field from a parent's text (that once put a city into street, zip, employer and skill fields).
 - Boards pre-fill "previous responses" that are often wrong. Check every pre-filled field against the answer bank before Next.
 - **Resume**: boards use the resume on Rahul's profile (`resumeMode: profile`). Don't upload a file on a board. Record which variant the board holds in `resume` (`data-ai` or `backend`) if known.
+- **Claim before you send, never alongside it.** Run `veyro claim` on its own and read the result first; only then open/send in the browser. Never issue the claim and the browser send as parallel tool calls: on 2026-12-13 a refused claim (pacing gap) ran in parallel with a send that went through anyway. On `retry_after_seconds`, wait that long and claim again.
 - **Claim, click, confirm.** When the form is complete and only the final Submit remains: `claim`. Refused → don't click. Granted → click once, wait for the board's own success text (each board file lists it), then `confirm` with that text, the answers sent and a screenshot. No success text → re-check the page state; still nothing → `confirm` as `Failed` with what the page shows. Never click Submit without a granted claim, and never claim twice for one form.
 - Abandon a half-filled form cleanly (each board file says how). Never leave saved drafts on a board.
 
