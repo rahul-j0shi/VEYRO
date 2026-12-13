@@ -42,7 +42,8 @@ export function extractEmails(html) {
   const found = new Map();
   const text = html.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ');
   const add = (email, at) => {
-    const e = email.toLowerCase().replace(/[.,;:)\]]+$/, '');
+    // a mailto link may carry ?subject=... (sometimes percent-encoded): the address ends before it
+    const e = email.toLowerCase().split('?')[0].replace(/[.,;:)\]]+$/, '');
     if (JUNK.test(e) || found.has(e)) return;
     const plain = text.slice(Math.max(0, at - 160), at + 160).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
     found.set(e, plain.slice(0, 200));
