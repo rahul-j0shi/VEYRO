@@ -9,6 +9,10 @@ import { readFileSync } from 'node:fs';
 
 export const DEFAULTS = Object.freeze({ capPerRun: 10, capPerDay: 30, minGapSeconds: 15 });
 
+// Limits a board enforces on the account itself (Work at a Startup: "limit of 5 applications per week").
+// Override with the setting cap_per_week:<board>.
+export const WEEKLY_CAPS = Object.freeze({ yc: 5 });
+
 // Statuses that hold a slot against caps (a claimed-but-unconfirmed submit counts).
 const COUNTS = `('Submitting','Applied','DryRun')`;
 
@@ -65,6 +69,14 @@ export function claim(db, a, at = Date.now()) {
     .get(a.connector, since).n;
   const dayCap = Number(getSetting(db, `cap_per_day:${a.connector}`) ?? getSetting(db, 'cap_per_day') ?? DEFAULTS.capPerDay);
   if (today >= dayCap) reasons.push(`${a.connector}: ${today} submits in the last 24h (daily cap ${dayCap})`);
+
+  const weekCap = getSetting(db, `cap_per_week:${a.connector}`) ?? WEEKLY_CAPS[a.connector];
+  if (weekCap != null) {
+    const weekSince = new Date(at - 7 * 86_400_000).toISOString();
+    const week = db.prepare(`SELECT COUNT(*) AS n FROM applications WHERE connector = ? AND status IN ('Submitting','Applied') AND created_at >= ?`)
+      .get(a.connector, weekSince).n;
+    if (week >= Number(weekCap)) reasons.push(`${a.connector}: ${week} submits in the last 7 days (the board allows ${weekCap} a week)`);
+  }
 
   if (reasons.length) return { ok: false, reasons };
 
