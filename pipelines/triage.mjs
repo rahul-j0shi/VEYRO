@@ -52,7 +52,7 @@ export function eligible(db, limit) {
     WHERE l.status = 'seen'
       AND EXISTS (SELECT 1 FROM screenings s WHERE s.listing_id = l.id AND s.stage = 'prefilter' AND s.verdict IN ('KEEP','STRETCH'))
       AND NOT EXISTS (SELECT 1 FROM screenings s WHERE s.listing_id = l.id AND s.stage = 'triage' AND s.verdict != 'NOFETCH')
-    ORDER BY l.region = 'india' DESC, l.region = 'remote' DESC, l.first_seen_at DESC LIMIT ?`).all(limit);
+    ORDER BY COALESCE(substr(l.posted_at, 1, 10), substr(l.first_seen_at, 1, 10)) DESC, l.region = 'india' DESC, l.region = 'remote' DESC LIMIT ?`).all(limit);
 }
 
 // Plain fetch first; pages that only render in a browser (Wellfound, startup.jobs, ...)

@@ -1,8 +1,9 @@
 # Company career pages (Greenhouse, Lever, Ashby, Workable, ...): connector `ats`
 
-Applications on the employer's own ATS. These forms need no login, and they take
-a resume **upload** per application, so this pass uses the **Playwright MCP**
-browser (file upload works there), not Claude in Chrome.
+Applications on the employer's own ATS. These forms need no login and take a resume
+**upload** per application. This pass uses **Claude in Chrome** like every other board:
+its `file_upload` tool attaches the exported PDF. Playwright MCP is the fallback only if
+Chrome's upload fails on a form.
 
 ## Queue
 
@@ -25,7 +26,8 @@ Workable / Recruitee / SmartRecruiters URL belong here too.
 
 ## Fill
 
-- Playwright MCP: `browser_navigate` → `browser_snapshot` → fill by the field's own label → `browser_file_upload` for the resume field with the exported path.
+- Claude in Chrome: open the job page, find the form (`find` / `read_page`), fill each field by its own label (`form_input`), and attach the resume with `file_upload` on the resume / CV file input, using the absolute path `resume export` printed. Check the upload took (the file name shows next to the field) before going on. "Autofill from resume" buttons: don't use them; fill from `veyro me` and the answer bank.
+- If `file_upload` fails on a form twice, fill that form with the Playwright MCP instead (`browser_file_upload`), and note it in the report.
 - Workday, iCIMS, Taleo, Oracle and other account-gated ATSs need a login: record `External` with note `account required` and leave it for Rahul.
 - "Why us?", cover-letter and "anything else?" boxes: write them by **Writing to a person** in `SKILL.md` (company detail, their need, Rahul's evidence, the three links). Link fields: Portfolio / Website `https://rjoshi.fyi`, GitHub `https://github.com/rahul-j0shi`, LinkedIn from `veyro me`; put Tailspin `https://tailspin.rjoshi.fyi` in any "other links" / "project" field.
 - Same stop-and-skip rules (EEO, IDs, consent ticks, CAPTCHAs, uncovered questions).
