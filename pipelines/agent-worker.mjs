@@ -133,6 +133,8 @@ async function sitesFor() {
   else if (run.pipeline === 'reachout') ids = ['linkedin'];
   else if (run.pipeline === 'logins') ids = params.boards?.length ? params.boards : [...all.values()].filter((c) => c.requiresLogin).map((c) => c.id);
   const sites = ids.filter((id) => id !== 'ats').map(url).filter(Boolean);
+  // YC queue entries link to ycombinator.com job pages; Apply then continues on workatastartup.com.
+  if (ids.includes('yc')) sites.push('https://www.ycombinator.com/jobs');
   if (ids.includes('ats')) sites.push(...ATS_SITES);
   return [...new Set(sites)];
 }
