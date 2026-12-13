@@ -6,10 +6,11 @@ import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { now, startRun, finishRun } from '../core/db.mjs';
 import { startApplyRun } from '../core/gates.mjs';
+import { signedOut } from '../core/logins.mjs';
 import { logEvent } from '../core/prompts.mjs';
 import { REPO_ROOT } from '../core/paths.mjs';
 
-export const BOARDS = ['naukri', 'linkedin', 'instahyre', 'wellfound', 'yc', 'foundit', 'indeed', 'glassdoor', 'hirist', 'hackajob', 'cutshort', 'shine', 'uplers', 'arc', 'ats', 'nextraise', 'google-jobs'];
+export const BOARDS = ['naukri', 'linkedin', 'instahyre', 'wellfound', 'yc', 'foundit', 'indeed', 'glassdoor', 'hirist', 'hackajob', 'cutshort', 'shine', 'uplers', 'arc', 'ats', 'google-jobs'];
 
 const KINDS = {
   find: 'cli',
@@ -39,9 +40,12 @@ export function startUiRun(db, pipeline, params = {}) {
   if (!kind) throw new Error(`can't start "${pipeline}" from the UI`);
   if (pipeline === 'find' && params.connector && !BOARDS.includes(params.connector)) throw new Error(`unknown board "${params.connector}"`);
   if (pipeline === 'apply') {
-    const boards = (params.boards ?? []).filter((b) => BOARDS.includes(b));
-    if (!boards.length) throw new Error('pick at least one board');
-    params = { ...params, boards, cap: Math.max(1, Math.min(50, Number(params.cap ?? 10))), dryRun: params.dryRun !== false };
+    const picked = (params.boards ?? []).filter((b) => BOARDS.includes(b));
+    if (!picked.length) throw new Error('pick at least one board');
+    const out = signedOut(db, picked);
+    const boards = picked.filter((b) => !out.includes(b));
+    if (!boards.length) throw new Error(`not signed in to ${out.join(', ')}, so it can't scan & apply. Sign in to it in Chrome, then press "I've signed in" (or Check) on Boards.`);
+    params = { ...params, boards, signedOut: out, cap: Math.max(1, Math.min(50, Number(params.cap ?? 10))), dryRun: params.dryRun !== false };
   }
   const running = db.prepare(`SELECT id FROM runs WHERE kind = 'agent' AND status = 'running'`).get();
   if (kind === 'agent' && running) throw new Error(`run ${running.id} is still going: stop it or wait for it to finish`);
@@ -53,6 +57,7 @@ export function startUiRun(db, pipeline, params = {}) {
   const what = pipeline === 'apply' ? ` on ${params.boards.join(', ')} (cap ${params.cap} per board${params.dryRun ? ', dry run' : ''})`
     : pipeline === 'find' && params.connector ? ` (scan of ${params.connector})` : '';
   logEvent(db, id, 'info', `Started ${pipeline}${what}`);
+  if (params.signedOut?.length) logEvent(db, id, 'warn', `Left out, not signed in: ${params.signedOut.join(', ')}. Sign in to them in Chrome, then press "I've signed in" on Boards.`);
   if (pipeline === 'find' && params.connector) db.prepare('UPDATE runs SET connector = ? WHERE id = ?').run(params.connector, id);
 
   const worker = spawn(process.execPath, [join(REPO_ROOT, 'pipelines', 'agent-worker.mjs'), String(id)], {

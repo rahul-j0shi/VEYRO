@@ -4,14 +4,14 @@ import { REPO_ROOT } from './db';
 
 // Every write the UI makes goes through the same CLI the skills use.
 // Rejects with the CLI's one-line error message on a non-zero exit (3 = refused by a gate).
-export function veyro(args: string[], input?: string): Promise<string> {
+export function veyro(args: string[], input?: string, timeoutMs = 120_000): Promise<string> {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [join(REPO_ROOT, 'bin', 'veyro.mjs'), ...args], { cwd: REPO_ROOT });
     let out = '';
     let err = '';
     child.stdout.on('data', (d) => { out += d; });
     child.stderr.on('data', (d) => { err += d; });
-    const timer = setTimeout(() => child.kill(), 120_000);
+    const timer = setTimeout(() => child.kill(), timeoutMs);
     child.on('close', (code) => {
       clearTimeout(timer);
       if (code === 0) return resolve(out);
@@ -28,6 +28,6 @@ export function veyro(args: string[], input?: string): Promise<string> {
   });
 }
 
-export async function veyroJson<T = unknown>(args: string[], input?: string): Promise<T> {
-  return JSON.parse(await veyro(args, input)) as T;
+export async function veyroJson<T = unknown>(args: string[], input?: string, timeoutMs?: number): Promise<T> {
+  return JSON.parse(await veyro(args, input, timeoutMs)) as T;
 }

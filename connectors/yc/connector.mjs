@@ -17,6 +17,7 @@ export default defineConnector({
   label: 'Y Combinator (companies, founders, Work at a Startup jobs)',
   requiresLogin: true,
   loginUrl: 'https://www.workatastartup.com',
+  loginCheckUrl: 'https://www.workatastartup.com/companies', // opens only when signed in
   resumeMode: 'profile',
   notes: 'Research and find are code (public YC pages, cached under profile/data/yc). Apply needs a signed-in YC account.',
 

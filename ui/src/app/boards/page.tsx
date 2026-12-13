@@ -9,12 +9,14 @@ import { veyroJson } from '@/lib/cli';
 import { read } from '@/lib/db';
 import { ago } from '@/lib/utils';
 import { BoardActions } from '@/components/board-actions';
+import { SignInBadge, SignInChecklist } from '@/components/sign-in-checklist';
+import { getLogins } from '@/lib/logins';
 
 type Connector = { id: string; label: string; resumeMode: string; requiresLogin: boolean; loginUrl: string | null; steps: Record<string, string> };
 type Stats = { connector: string; total: number; fit: number; queued: number; skipped: number; applied: number; last_seen: string };
 
 const WHO: Record<string, string> = { 'claude-in-chrome': 'Claude in Chrome', playwright: 'Playwright', code: 'code' };
-const APPLY_BOARDS = new Set(['naukri', 'linkedin', 'instahyre', 'wellfound', 'yc', 'foundit', 'indeed', 'glassdoor', 'hirist', 'hackajob', 'cutshort', 'shine', 'uplers', 'arc', 'ats', 'nextraise', 'google-jobs']);
+const APPLY_BOARDS = new Set(['naukri', 'linkedin', 'instahyre', 'wellfound', 'yc', 'foundit', 'indeed', 'glassdoor', 'hirist', 'hackajob', 'cutshort', 'shine', 'uplers', 'arc', 'ats', 'google-jobs']);
 
 export default async function Boards({ searchParams }: { searchParams: Search }) {
   const q = await searchParams;
@@ -29,6 +31,7 @@ export default async function Boards({ searchParams }: { searchParams: Search })
     FROM listings l GROUP BY connector`).map((s) => [s.connector, s]));
   const appsBy = Object.fromEntries(read<{ connector: string; n: number }>(`SELECT connector, COUNT(*) n FROM applications WHERE status IN ('Applied','Responded','Assessment','Interview','Offer','Hired','Rejected') GROUP BY connector`).map((r) => [r.connector, r.n]));
   const sync = Object.fromEntries(read<{ connector: string; slug: string; current: number }>(`SELECT s.connector, v.slug, s.synced_sha256 = v.pdf_sha256 AS current FROM board_resume_sync s JOIN resume_variants v ON v.id = s.resume_variant_id`).map((r) => [r.connector, r]));
+  const logins = await getLogins();
   const busy = read(`SELECT id FROM runs WHERE kind = 'agent' AND status = 'running'`).length > 0;
   const lastRun = Object.fromEntries(read<{ connector: string; at: string; status: string }>(`SELECT a.connector, MAX(a.created_at) at, a.status FROM applications a WHERE a.run_id IS NOT NULL GROUP BY a.connector`).map((r) => [r.connector, r]));
 
@@ -36,6 +39,7 @@ export default async function Boards({ searchParams }: { searchParams: Search })
     <>
       <PageTitle title="Boards" sub={`Every source VEYRO searches and applies on. Roles are kept only when the experience they ask for overlaps your ${band.min}–${band.max} year band (change it in Profile → targets).`} />
       <Flash q={q} />
+      <div className="mb-6"><SignInChecklist logins={Object.values(logins)} back={back} /></div>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {connectors.map((c) => {
           const s = stats[c.id];
@@ -48,6 +52,7 @@ export default async function Boards({ searchParams }: { searchParams: Search })
                   {c.loginUrl && <a href={c.loginUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-normal text-primary">open <ExternalLink className="size-3" /></a>}
                 </CardTitle>
                 <div className="flex flex-wrap gap-1">
+                  {c.requiresLogin && <SignInBadge login={logins[c.id]} />}
                   {Object.entries(c.steps).map(([step, who]) => <Badge key={step} variant="muted">{step}: {WHO[who] ?? who}</Badge>)}
                 </div>
               </CardHeader>
@@ -64,11 +69,11 @@ export default async function Boards({ searchParams }: { searchParams: Search })
                     <div>Resume on this board&apos;s profile: {rs ? <>{rs.slug} <StatusBadge status={rs.current ? 'ok' : 'stale'} /></> : <span className="text-primary">not recorded: upload one (Resumes page) and mark it synced</span>}</div>
                   )}
                   {c.resumeMode === 'per-application' && <div>Uploads the best-fitting resume variant with each application.</div>}
-                  {c.requiresLogin && <div>Needs you signed in to it in Chrome.</div>}
+                  {logins[c.id]?.state === 'out' && <div className="text-destructive">Not signed in, so it can&apos;t scan &amp; apply. Sign in to it in Chrome, then press &quot;I&apos;ve signed in&quot; above.</div>}
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
                   <Link href={`/boards/${c.id}`} className="text-xs text-primary">Open board →</Link>
-                  {APPLY_BOARDS.has(c.id) && <BoardActions id={c.id} back={back} canApply={Boolean(c.steps.apply)} busy={busy} />}
+                  {APPLY_BOARDS.has(c.id) && <BoardActions id={c.id} back={back} canApply={Boolean(c.steps.apply)} busy={busy} signedOut={logins[c.id]?.state === 'out'} />}
                 </div>
                 {c.steps.find && !c.steps.apply && <p className="text-xs text-muted-foreground">List only: matches go to the queue for the board or company-page pass.</p>}
               </CardContent>

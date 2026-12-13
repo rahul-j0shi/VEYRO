@@ -14,7 +14,7 @@ function Hidden({ name, value }: { name: string; value: string }) {
  * Company pages and YC: "Refresh" (code scan + Haiku triage) and "Apply" from the queue.
  * List-only sources: "Scan".
  */
-export function BoardActions({ id, back, canApply, busy }: { id: string; back: string; canApply: boolean; busy: boolean }) {
+export function BoardActions({ id, back, canApply, busy, signedOut = false }: { id: string; back: string; canApply: boolean; busy: boolean; signedOut?: boolean }) {
   const code = CODE_FIND.has(id);
   const apply = (label: string, title: string) => (
     <form action={startRun} className="flex items-center gap-2">
@@ -23,7 +23,7 @@ export function BoardActions({ id, back, canApply, busy }: { id: string; back: s
       <Hidden name="boards" value={id} />
       <Hidden name="cap" value="10" />
       <label className="flex items-center gap-1 text-xs"><input type="checkbox" name="dryRun" defaultChecked /> dry run</label>
-      <Button type="submit" size="sm" disabled={busy} title={title}><Play className="size-3.5" /> {label}</Button>
+      <Button type="submit" size="sm" disabled={busy || signedOut} title={signedOut ? 'Not signed in: sign in to it in Chrome, then press "I\'ve signed in"' : title}><Play className="size-3.5" /> {label}</Button>
     </form>
   );
   return (
@@ -48,6 +48,7 @@ export function BoardActions({ id, back, canApply, busy }: { id: string; back: s
       {canApply && apply(code ? 'Apply' : 'Scan & Apply', code
         ? 'Apply to the roles queued for this source'
         : 'One pass: search the board, keep what fits your rules, apply to it. Each job is read once.')}
+      {canApply && signedOut && <span className="basis-full text-right text-xs text-destructive" data-testid="signed-out-note">Not signed in, so it can&apos;t {code ? 'apply' : 'scan & apply'}.</span>}
     </div>
   );
 }

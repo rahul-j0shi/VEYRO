@@ -7,6 +7,7 @@ export default defineConnector({
   label: 'Wellfound',
   requiresLogin: true,
   loginUrl: 'https://wellfound.com',
+  loginCheckUrl: 'https://wellfound.com/jobs', // opens only when signed in
   resumeMode: 'profile',
   find: agent({ playbook, actor: 'claude-in-chrome' }),
   apply: agent({ playbook, actor: 'claude-in-chrome' }),

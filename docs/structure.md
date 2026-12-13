@@ -18,7 +18,7 @@ core/                      shared foundation, no source-specific code
 connectors/<id>/           one folder per source; connector.mjs is the adapter
   yc/                      YC directory, founders, Work at a Startup (py/ = harvest scripts)
   ats/                     company career pages: Greenhouse, Lever, Ashby, Workable, Workday, ...
-  linkedin/ naukri/ indeed/ hirist/ hackajob/ instahyre/ cutshort/ wellfound/ shine/ nextraise/
+  linkedin/ naukri/ indeed/ hirist/ hackajob/ instahyre/ cutshort/ wellfound/ shine/
   foundit/ glassdoor/ uplers/ arc/ google-jobs/   (newer, untested playbooks)
                            signed-in job boards, driven by Claude in Chrome
   gmail/                   reach-out channel: drafts and sends with the resume attached

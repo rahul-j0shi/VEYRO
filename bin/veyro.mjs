@@ -8,6 +8,7 @@ import { getConnector } from '../core/registry.mjs';
 import { ask, answerPrompt, getPrompt, expirePrompt, logEvent, events, waitingPrompts, answerQuestion } from '../core/prompts.mjs';
 import { setMeValue } from '../core/profile-write.mjs';
 import { doctor as doctorChecks } from '../core/doctor.mjs';
+import { logins, setLogin, checkLogins } from '../core/logins.mjs';
 import { startUiRun, stopUiRun, reapDeadRuns } from '../pipelines/agent.mjs';
 import { openDb, startRun, finishRun, putDocument } from '../core/db.mjs';
 import { loadConnectors } from '../core/registry.mjs';
@@ -79,7 +80,7 @@ const commands = {
   async connectors() {
     if (flags(argv).json) {
       return print([...(await loadConnectors()).values()].map((c) => ({
-        id: c.id, label: c.label, resumeMode: c.resumeMode, requiresLogin: c.requiresLogin, loginUrl: c.loginUrl,
+        id: c.id, label: c.label, resumeMode: c.resumeMode, requiresLogin: c.requiresLogin, loginUrl: c.loginUrl, loginCheckUrl: c.loginCheckUrl,
         steps: Object.fromEntries(c.steps.map((s) => [s, isAgentStep(c[s]) ? c[s].actor : 'code'])),
       })));
     }
@@ -438,6 +439,30 @@ const commands = {
     const r = withDb((db) => doctorChecks(db, { chrome: Boolean(f.chrome), forceChrome: Boolean(f.force) }));
     print(r);
     if (!r.ok && f.strict) process.exitCode = 3;
+  },
+
+  // veyro login status                      sign-in checklist for every board that needs one
+  // veyro login set <board> in|out ["why"]   record it (Scan & Apply calls this when it lands on a login page)
+  // veyro login check [board ...]            one short Haiku + Claude in Chrome session opens each board's signed-in page
+  async login() {
+    const [action, ...rest] = argv;
+    const boards = [...(await loadConnectors()).values()].filter((c) => c.requiresLogin);
+    if (action === 'set') {
+      const [board, state, ...why] = rest;
+      if (!boards.some((c) => c.id === board)) throw new Error(`unknown board "${board}" (one of ${boards.map((c) => c.id).join(', ')})`);
+      return print(withDb((db) => setLogin(db, board, state, { detail: why.join(' '), by: process.env.VEYRO_RUN ? `run ${process.env.VEYRO_RUN}` : 'rahul' })));
+    }
+    if (action === 'check') {
+      const pick = rest.length ? boards.filter((c) => rest.includes(c.id)) : boards;
+      const targets = pick.map((c) => ({ id: c.id, url: c.loginCheckUrl ?? c.loginUrl }));
+      const r = withDb((db) => checkLogins(db, targets));
+      print(r);
+      if (r.error) process.exitCode = 1;
+      return;
+    }
+    if (action && action !== 'status') throw new Error('usage: veyro login status | set <board> in|out ["why"] | check [board ...]');
+    const states = withDb((db) => logins(db, boards.map((c) => c.id)));
+    print(boards.map((c) => ({ id: c.id, label: c.label, loginUrl: c.loginUrl, ...states[c.id] })));
   },
 
   // veyro agent start <find|research|apply|reachout> '<json params>' | stop <run id> | reap

@@ -50,6 +50,7 @@ export function defineConnector(spec) {
   return Object.freeze({
     requiresLogin: false,
     loginUrl: null,
+    loginCheckUrl: null,
     caps: {},
     notes: '',
     ...spec,

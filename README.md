@@ -14,7 +14,7 @@ affiliated with or endorsed by upstream.
 
 | Piece | What it is |
 |---|---|
-| **Connectors** (`connectors/<id>/`) | One adapter per source. Each implements some of `research`, `find`, `apply`, `reachout`, as code (YC directory, company ATS APIs, Gmail) or as a playbook Claude runs in Chrome on my signed-in boards (LinkedIn, Naukri, Instahyre, Wellfound, Indeed, Hirist, hackajob, Cutshort, Shine, NextRaise, YC) or in Playwright (company ATS forms, where file upload works). |
+| **Connectors** (`connectors/<id>/`) | One adapter per source. Each implements some of `research`, `find`, `apply`, `reachout`, as code (YC directory, company ATS APIs, Gmail) or as a playbook Claude runs in Chrome on my signed-in boards (LinkedIn, Naukri, Instahyre, Wellfound, Indeed, Hirist, hackajob, Cutshort, Shine, Foundit, Glassdoor, Uplers, Arc.dev, YC) or in Playwright (company ATS forms, where file upload works). |
 | **Skills** (`.claude/skills/`) | The flows: `/veyro-apply`, `/veyro-find`, `/veyro-research`, `/veyro-reachout`, `/veyro-resume`, `/veyro-evaluate`, `/veyro-interview`, `/veyro-track`. |
 | **CLI** (`bin/veyro.mjs`) | Everything deterministic: scanning, screening, the queue, cooldowns, submit gates, resumes, email, the tracker. The skills call it instead of spending tokens. |
 | **Gates** | A submit or send needs a `claim` first: kill switch, per-run and daily caps per board, company cooldowns, no repeat contact in 30 days, pacing, dry runs. |
@@ -110,7 +110,7 @@ Set `GMAIL_USER` and `GMAIL_APP_PASSWORD` (Google Account → Security →
 ### 6. Job boards (once)
 
 1. In Chrome, sign in to the boards you'll use: LinkedIn, Naukri, Instahyre,
-   Wellfound, Indeed, Hirist, hackajob, Cutshort, Shine, NextRaise, YC (Work at a Startup).
+   Wellfound, Indeed, Hirist, hackajob, Cutshort, Shine, Foundit, Glassdoor, Uplers, Arc.dev, YC (Work at a Startup).
 2. Upload a resume to each board's profile: `node bin/veyro.mjs resume export data-ai`
    (or `backend`) prints the PDF path. Then record it:
    `node bin/veyro.mjs resume synced naukri backend`.

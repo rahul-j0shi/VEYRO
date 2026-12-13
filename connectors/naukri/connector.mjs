@@ -7,6 +7,7 @@ export default defineConnector({
   label: 'Naukri',
   requiresLogin: true,
   loginUrl: 'https://www.naukri.com',
+  loginCheckUrl: 'https://www.naukri.com/mnjuser/homepage', // opens only when signed in
   resumeMode: 'profile',
   find: agent({ playbook, actor: 'claude-in-chrome' }),
   apply: agent({ playbook, actor: 'claude-in-chrome' }),

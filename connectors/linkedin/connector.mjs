@@ -7,6 +7,7 @@ export default defineConnector({
   label: 'LinkedIn (Easy Apply, connection notes, DMs)',
   requiresLogin: true,
   loginUrl: 'https://www.linkedin.com/jobs',
+  loginCheckUrl: 'https://www.linkedin.com/feed/', // opens only when signed in
   resumeMode: 'profile',
   find: agent({ playbook, actor: 'claude-in-chrome' }),
   apply: agent({ playbook, actor: 'claude-in-chrome' }),

@@ -7,6 +7,7 @@ export default defineConnector({
   label: 'hackajob',
   requiresLogin: true,
   loginUrl: 'https://user.hackajob.com',
+  loginCheckUrl: 'https://app.hackajob.com/', // opens only when signed in
   resumeMode: 'profile',
   find: agent({ playbook, actor: 'claude-in-chrome' }),
   apply: agent({ playbook, actor: 'claude-in-chrome' }),

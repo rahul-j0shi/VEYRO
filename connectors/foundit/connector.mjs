@@ -7,6 +7,7 @@ export default defineConnector({
   label: 'Foundit (ex-Monster India)',
   requiresLogin: true,
   loginUrl: 'https://www.foundit.in',
+  loginCheckUrl: 'https://www.foundit.in/seeker/dashboard', // opens only when signed in
   resumeMode: 'profile',
   find: agent({ playbook, actor: 'claude-in-chrome' }),
   apply: agent({ playbook, actor: 'claude-in-chrome' }),

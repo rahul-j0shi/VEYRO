@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, ExternalLink } from 'lucide-react';
 import { BoardActions } from '@/components/board-actions';
+import { SignInRow } from '@/components/sign-in-checklist';
+import { getLogins } from '@/lib/logins';
 import { backTo, Flash } from '@/components/flash';
 import { Filters, type Search } from '@/components/filters';
 import { Pager, paging } from '@/components/pager';
@@ -35,6 +37,7 @@ export default async function Board({ params, searchParams }: { params: Promise<
   if (!c) notFound();
   const view = VIEWS.find(([v]) => v === q.view) ?? VIEWS[0];
   const back = backTo(`/boards/${id}`, q);
+  const login = c.requiresLogin ? (await getLogins())[id] : undefined;
   const busy = Boolean(one(`SELECT id FROM runs WHERE kind = 'agent' AND status = 'running'`));
   const counts = Object.fromEntries(VIEWS.map(([v, , w]) => [v, count(`SELECT COUNT(*) n FROM listings l WHERE l.connector = ? AND ${w}`, id)]));
 
@@ -56,10 +59,11 @@ export default async function Board({ params, searchParams }: { params: Promise<
       <PageTitle title={c.label} sub={`${lastScan ? `Last scan ${ago(lastScan.started_at)} (${lastScan.status})` : lastApply ? `Last scan & apply ${ago(lastApply.started_at)} (${lastApply.status})` : 'Not run yet'} · To apply holds only roles that pass your rules.`}>
         <div className="flex flex-wrap items-center gap-3">
           {c.loginUrl && <a href={c.loginUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-primary">open board <ExternalLink className="size-3" /></a>}
-          <BoardActions id={id} back={back} canApply={Boolean(c.steps.apply)} busy={busy} />
+          <BoardActions id={id} back={back} canApply={Boolean(c.steps.apply)} busy={busy} signedOut={login?.state === 'out'} />
         </div>
       </PageTitle>
       <Flash q={q} />
+      {login && <ul className={cn('mb-4 rounded-lg border px-3 text-sm', login.state === 'out' ? 'border-destructive/50 bg-destructive/5' : '')}><SignInRow login={login} back={back} /></ul>}
       {lastScan?.status === 'running' && <Link href={`/runs/${lastScan.id}`} className="mb-4 block rounded-lg border border-primary/50 bg-primary/10 p-3 text-sm text-primary">A scan of this board is running: watch it →</Link>}
 
       <nav className="mb-4 flex flex-wrap gap-1 border-b" data-testid="board-views">
