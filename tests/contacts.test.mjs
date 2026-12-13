@@ -13,8 +13,8 @@ test('finds mailto, plain and Cloudflare-protected addresses, drops junk', () =>
 });
 
 test('generic vs person, and off-domain addresses are excluded', () => {
-  assert.equal(baseDomain('https://www.beparallel.com/?utm=x'), 'beparallel.com');
-  assert.deepEqual(classify('contact@beparallel.com', 'beparallel.com'), { kind: 'generic', status: 'found', note: null });
-  assert.equal(classify('chris@beparallel.com', 'beparallel.com').kind, 'person');
-  assert.equal(classify('chris.rydahl@gmail.com', 'beparallel.com').status, 'excluded');
+  assert.equal(baseDomain('https://www.acme.io/?utm=x'), 'acme.io');
+  assert.deepEqual(classify('contact@acme.io', 'acme.io'), { kind: 'generic', status: 'found', note: null });
+  assert.equal(classify('jane@acme.io', 'acme.io').kind, 'person');
+  assert.equal(classify('someone@gmail.com', 'acme.io').status, 'excluded');
 });
