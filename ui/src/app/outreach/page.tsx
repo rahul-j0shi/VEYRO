@@ -12,10 +12,13 @@ import { day } from '@/lib/utils';
 import { draftOutreach, sendOutreach } from '../actions';
 
 type Row = { id: number; kind: string; status: string; name: string; target: string; subject: string; company: string; body: string;
-  at: string; error: string; attachment: string; resume: string; url: string };
+  at: string; error: string; attachment: string; resume: string; url: string; sent: string | null; reader: string };
 
 const EMAIL = new Set(['email_application', 'email_referral', 'email_cold', 'follow_up']);
 const EDITABLE = new Set(['needs_you', 'drafted', 'failed']);
+// who reads a cold email, as the renderer wrote it (core/cold-email.mjs)
+const READER = `CASE WHEN o.subject LIKE 'Please forward:%' THEN 'off-route' WHEN o.body_md LIKE 'Hey % team,%' THEN 'team' ELSE 'person' END`;
+const sentAt = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 export default async function Outreach({ searchParams }: { searchParams: Search }) {
   const q = await searchParams;
@@ -24,10 +27,13 @@ export default async function Outreach({ searchParams }: { searchParams: Search 
   const args: string[] = [];
   if (q.status) { where.push('o.status = ?'); args.push(q.status); }
   if (q.kind) { where.push('o.kind = ?'); args.push(q.kind); }
+  if (q.q) { where.push('(c.name LIKE ? OR o.target_address LIKE ? OR o.target_name LIKE ?)'); args.push(`%${q.q}%`, `%${q.q}%`, `%${q.q}%`); }
+  if (q.to) { where.push(`${READER} = ?`); args.push(q.to); }
+  if (q.resume) { where.push(q.resume === 'none' ? 'o.resume_variant_id IS NULL' : 'v.slug = ?'); if (q.resume !== 'none') args.push(q.resume); }
   const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
-  const pg = paging(q, count(`SELECT COUNT(*) n FROM outreach o ${w}`, ...args));
+  const pg = paging(q, count(`SELECT COUNT(*) n FROM outreach o LEFT JOIN companies c ON c.id = o.company_id LEFT JOIN resume_variants v ON v.id = o.resume_variant_id ${w}`, ...args));
   const rows = read<Row>(`SELECT o.id, o.kind, o.status, o.target_name AS name, o.target_address AS target, o.subject, c.name AS company,
-      o.body_md AS body, COALESCE(o.sent_at, o.created_at) AS at, o.error, o.attachment_name AS attachment, v.slug AS resume, l.url
+      o.body_md AS body, COALESCE(o.sent_at, o.created_at) AS at, o.error, o.attachment_name AS attachment, v.slug AS resume, l.url, o.sent_at AS sent, ${READER} AS reader
     FROM outreach o LEFT JOIN companies c ON c.id = o.company_id LEFT JOIN resume_variants v ON v.id = o.resume_variant_id
     LEFT JOIN listings l ON l.id = o.listing_id ${w}
     ORDER BY (o.status IN ('needs_you','drafted','failed')) DESC, COALESCE(o.sent_at, o.created_at) DESC, o.id DESC LIMIT ? OFFSET ?`, ...args, pg.size, pg.offset);
@@ -41,6 +47,9 @@ export default async function Outreach({ searchParams }: { searchParams: Search 
       <Filters values={q} fields={[
         { name: 'status', type: 'select', options: ['', 'needs_you', 'drafted', 'sending', 'sent', 'invite_sent', 'dm_drafted', 'replied', 'failed', 'skipped'] },
         { name: 'kind', type: 'select', options: ['', 'email_application', 'email_referral', 'email_cold', 'follow_up', 'connect_note', 'dm_draft'] },
+        { name: 'to', type: 'select', options: ['', ['person', 'to: a person'], ['team', 'to: team inbox'], ['off-route', 'to: please-forward inbox']] },
+        { name: 'resume', type: 'select', options: ['', ...variants.map((v) => [v.slug, `resume: ${v.label}`] as [string, string]), ['none', 'resume: none (portfolio)']] },
+        { name: 'q', type: 'search', placeholder: 'Company or address' },
       ]} />
       {rows.length === 0 ? <Empty>No outreach yet. Apply runs collect leads from LinkedIn hiring posts; a Reach-out run (Runs page) writes and sends them.</Empty> : (
         <div className="space-y-3">
@@ -51,7 +60,11 @@ export default async function Outreach({ searchParams }: { searchParams: Search 
                   <div className="font-medium">{r.name ?? r.target} <span className="text-sm font-normal text-muted-foreground">{r.company ?? ''}</span></div>
                   <div className="text-xs text-muted-foreground">{r.name ? r.target : ''} · {day(r.at)} {r.url && <a className="text-primary" href={r.url} target="_blank" rel="noreferrer">source</a>}</div>
                 </div>
-                <div className="flex items-center gap-2"><Badge variant="muted">{r.kind}</Badge><StatusBadge status={r.status} /></div>
+                <div className="flex items-center gap-2">
+                  {r.kind === 'email_cold' && <Badge variant="muted">{r.reader}</Badge>}
+                  <Badge variant="muted">{r.kind}</Badge><StatusBadge status={r.status} />
+                  {r.sent && ['sent', 'replied'].includes(r.status) && <span className="text-xs text-muted-foreground">{sentAt(r.sent)}</span>}
+                </div>
               </div>
               {r.error && <div className="mt-2 text-xs text-destructive">{r.error}</div>}
 

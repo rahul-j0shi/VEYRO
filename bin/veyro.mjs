@@ -405,7 +405,8 @@ const commands = {
           }
           console.log(JSON.stringify({ id: oid, ok: r.ok, to: r.target_address ?? undefined, reasons: r.reasons }));
           if (r.ok) sent++;
-          else if (/daily cap|kill switch/.test(String(r.reasons ?? ''))) break; // an already-contacted address or a failed send is skipped
+          // a cap, the kill switch or a failed send (Gmail limit, login) stops the run; an already-contacted address is skipped
+          else if (/daily cap|kill switch|send failed/.test(String(r.reasons ?? ''))) break;
         }
         console.log(JSON.stringify({ sent, of: ids.length }));
       } finally {
