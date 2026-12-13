@@ -17,3 +17,6 @@ __pycache__/
 .DS_Store
 *.tsbuildinfo
 next-env.d.ts
+
+# per-machine Claude Code settings (permissions): never published
+.claude/settings.local.json
