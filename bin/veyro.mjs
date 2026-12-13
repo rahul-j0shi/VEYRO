@@ -430,6 +430,8 @@ const commands = {
           for (const r of list) {
             const v = res.get(r.target_address.toLowerCase());
             tally[v.verdict] = (tally[v.verdict] ?? 0) + 1;
+            const risk = v.verdict === 'ok' ? 'verified' : v.verdict === 'catch_all' ? 'risky' : null;
+            db.prepare('UPDATE outreach SET risk = ? WHERE id = ?').run(risk, r.id);
             if (v.verdict !== 'bad') continue;
             db.prepare(`UPDATE outreach SET status = 'skipped', error = ? WHERE id = ?`).run(`mailbox check: ${v.text}`.slice(0, 200), r.id);
             db.prepare(`UPDATE company_contacts SET status = 'excluded', note = ? WHERE lower(email) = lower(?)`).run(`mailbox check ${new Date().toISOString().slice(0, 10)}: ${v.text}`.slice(0, 200), r.target_address);

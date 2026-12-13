@@ -12,7 +12,7 @@ import { day } from '@/lib/utils';
 import { draftOutreach, sendOutreach } from '../actions';
 
 type Row = { id: number; kind: string; status: string; name: string; target: string; subject: string; company: string; body: string;
-  at: string; error: string; attachment: string; resume: string; url: string; sent: string | null; reader: string };
+  at: string; error: string; attachment: string; resume: string; url: string; sent: string | null; reader: string; risk: string | null };
 
 const EMAIL = new Set(['email_application', 'email_referral', 'email_cold', 'follow_up']);
 const EDITABLE = new Set(['needs_you', 'drafted', 'failed']);
@@ -29,11 +29,12 @@ export default async function Outreach({ searchParams }: { searchParams: Search 
   if (q.kind) { where.push('o.kind = ?'); args.push(q.kind); }
   if (q.q) { where.push('(c.name LIKE ? OR o.target_address LIKE ? OR o.target_name LIKE ?)'); args.push(`%${q.q}%`, `%${q.q}%`, `%${q.q}%`); }
   if (q.to) { where.push(`${READER} = ?`); args.push(q.to); }
+  if (q.risk) { where.push(q.risk === 'unchecked' ? 'o.risk IS NULL' : 'o.risk = ?'); if (q.risk !== 'unchecked') args.push(q.risk); }
   if (q.resume) { where.push(q.resume === 'none' ? 'o.resume_variant_id IS NULL' : 'v.slug = ?'); if (q.resume !== 'none') args.push(q.resume); }
   const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
   const pg = paging(q, count(`SELECT COUNT(*) n FROM outreach o LEFT JOIN companies c ON c.id = o.company_id LEFT JOIN resume_variants v ON v.id = o.resume_variant_id ${w}`, ...args));
   const rows = read<Row>(`SELECT o.id, o.kind, o.status, o.target_name AS name, o.target_address AS target, o.subject, c.name AS company,
-      o.body_md AS body, COALESCE(o.sent_at, o.created_at) AS at, o.error, o.attachment_name AS attachment, v.slug AS resume, l.url, o.sent_at AS sent, ${READER} AS reader
+      o.body_md AS body, COALESCE(o.sent_at, o.created_at) AS at, o.error, o.attachment_name AS attachment, v.slug AS resume, l.url, o.sent_at AS sent, o.risk, ${READER} AS reader
     FROM outreach o LEFT JOIN companies c ON c.id = o.company_id LEFT JOIN resume_variants v ON v.id = o.resume_variant_id
     LEFT JOIN listings l ON l.id = o.listing_id ${w}
     ORDER BY (o.status IN ('needs_you','drafted','failed')) DESC, COALESCE(o.sent_at, o.created_at) DESC, o.id DESC LIMIT ? OFFSET ?`, ...args, pg.size, pg.offset);
@@ -49,6 +50,7 @@ export default async function Outreach({ searchParams }: { searchParams: Search 
         { name: 'kind', type: 'select', options: ['', 'email_application', 'email_referral', 'email_cold', 'follow_up', 'connect_note', 'dm_draft'] },
         { name: 'to', type: 'select', options: ['', ['person', 'to: a person'], ['team', 'to: team inbox'], ['off-route', 'to: please-forward inbox']] },
         { name: 'resume', type: 'select', options: ['', ...variants.map((v) => [v.slug, `resume: ${v.label}`] as [string, string]), ['none', 'resume: none (portfolio)']] },
+        { name: 'risk', type: 'select', options: ['', ['risky', 'address: risky'], ['verified', 'address: verified'], ['unchecked', 'address: unchecked']] },
         { name: 'q', type: 'search', placeholder: 'Company or address' },
       ]} />
       {rows.length === 0 ? <Empty>No outreach yet. Apply runs collect leads from LinkedIn hiring posts; a Reach-out run (Runs page) writes and sends them.</Empty> : (
@@ -61,6 +63,8 @@ export default async function Outreach({ searchParams }: { searchParams: Search 
                   <div className="text-xs text-muted-foreground">{r.name ? r.target : ''} · {day(r.at)} {r.url && <a className="text-primary" href={r.url} target="_blank" rel="noreferrer">source</a>}</div>
                 </div>
                 <div className="flex items-center gap-2">
+                  {r.risk === 'risky' && <Badge variant="danger" title="The domain accepts any address; about half of these bounced">risky</Badge>}
+                  {r.risk === 'verified' && <Badge variant="success" title="The mail server confirmed this mailbox exists">verified</Badge>}
                   {r.kind === 'email_cold' && <Badge variant="muted">{r.reader}</Badge>}
                   <Badge variant="muted">{r.kind}</Badge><StatusBadge status={r.status} />
                   {r.sent && ['sent', 'replied'].includes(r.status) && <span className="text-xs text-muted-foreground">{sentAt(r.sent)}</span>}

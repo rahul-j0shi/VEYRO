@@ -27,9 +27,12 @@ export function buildMessage({ from, fromName, to, subject, text, attachment, in
 // A failure while connecting (flaky network, DNS) happened before any data went out, so retrying can't
 // send a duplicate. Anything later (auth, a Gmail limit, a rejected recipient) is returned as is.
 const PRE_SEND = /EHOSTUNREACH|ENETUNREACH|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENOTFOUND|EAI_AGAIN/;
+// (a timeout mid-DATA is not retried: Gmail may have the message; that send is reported as failed for a manual check)
 
 export async function send(message, creds = credentials(), { tries = 3, wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
-  const transport = nodemailer.createTransport({ host: 'smtp.gmail.com', port: 465, secure: true, auth: creds });
+  // a stalled connection (a dropping hotspot) fails within a minute instead of nodemailer's 10-minute default
+  const transport = nodemailer.createTransport({ host: 'smtp.gmail.com', port: 465, secure: true, auth: creds,
+    connectionTimeout: 20_000, greetingTimeout: 20_000, socketTimeout: 60_000 });
   for (let attempt = 1; ; attempt++) {
     try {
       const info = await transport.sendMail(message);
