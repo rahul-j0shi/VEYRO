@@ -17,6 +17,7 @@ const KINDS = {
   research: 'cli',
   apply: 'agent',
   reachout: 'agent',
+  logins: 'agent',
 };
 
 // Sources whose find step is code; every other board is scanned by Claude in Chrome.
@@ -34,6 +35,7 @@ export function kindFor(pipeline, params = {}) {
  *   research: { connector? }
  *   apply:    { boards: string[], cap: number, dryRun: boolean, model? }
  *   reachout: { leads?: number[], mode: 'send' | 'draft', model? }
+ *   logins:   { boards?: string[] }   (all boards that need a sign-in when empty)
  */
 export function startUiRun(db, pipeline, params = {}) {
   const kind = kindFor(pipeline, params);
@@ -47,6 +49,7 @@ export function startUiRun(db, pipeline, params = {}) {
     if (!boards.length) throw new Error(`not signed in to ${out.join(', ')}, so it can't scan & apply. Sign in to it in Chrome, then press "I've signed in" (or Check) on Boards.`);
     params = { ...params, boards, signedOut: out, cap: Math.max(1, Math.min(50, Number(params.cap ?? 10))), dryRun: params.dryRun !== false };
   }
+  if (pipeline === 'logins') params = { boards: (params.boards ?? []).filter((b) => BOARDS.includes(b)), model: 'haiku' };
   const running = db.prepare(`SELECT id FROM runs WHERE kind = 'agent' AND status = 'running'`).get();
   if (kind === 'agent' && running) throw new Error(`run ${running.id} is still going: stop it or wait for it to finish`);
 
@@ -55,7 +58,8 @@ export function startUiRun(db, pipeline, params = {}) {
     : startRun(db, pipeline);
   db.prepare('UPDATE runs SET kind = ?, params_json = ? WHERE id = ?').run(kind, JSON.stringify(params), id);
   const what = pipeline === 'apply' ? ` on ${params.boards.join(', ')} (cap ${params.cap} per board${params.dryRun ? ', dry run' : ''})`
-    : pipeline === 'find' && params.connector ? ` (scan of ${params.connector})` : '';
+    : pipeline === 'find' && params.connector ? ` (scan of ${params.connector})`
+      : pipeline === 'logins' ? ` (sign-in check${params.boards.length ? ` of ${params.boards.join(', ')}` : ', every board'})` : '';
   logEvent(db, id, 'info', `Started ${pipeline}${what}`);
   if (params.signedOut?.length) logEvent(db, id, 'warn', `Left out, not signed in: ${params.signedOut.join(', ')}. Sign in to them in Chrome, then press "I've signed in" on Boards.`);
   if (pipeline === 'find' && params.connector) db.prepare('UPDATE runs SET connector = ? WHERE id = ?').run(params.connector, id);

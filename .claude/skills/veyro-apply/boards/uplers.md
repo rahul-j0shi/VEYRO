@@ -1,4 +1,6 @@
-# Uplers (`talent.uplers.com`): connector `uplers`
+# Uplers (`platform.uplers.com/talent`): connector `uplers`
+
+> 2026-12-13: `talent.uplers.com` redirects to the employer site; the talent side (sign-up, sign-in, jobs) is `platform.uplers.com/talent`.
 
 Remote roles at global companies for India-based engineers. **Untested playbook**: add quirks after the first run.
 

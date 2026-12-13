@@ -56,7 +56,7 @@ export function SignInRow({ login, back, compact = false }: { login: Login; back
         <form action={checkSignIns}>
           <Back to={back} />
           <input type="hidden" name="board" value={login.id} />
-          <Button size="sm" variant="ghost" title="Open its signed-in page in Chrome and check"><RefreshCw className="size-3.5" /></Button>
+          <Button size="sm" variant="ghost" title="Check this board in a Claude Code window"><RefreshCw className="size-3.5" /></Button>
         </form>
       </div>
     </li>
@@ -72,7 +72,7 @@ export function SignInChecklist({ logins, back, only }: { logins: Login[]; back:
         <CardTitle className="text-foreground">Sign-in checklist <span className="text-xs font-normal text-muted-foreground">{done}/{logins.length} signed in</span></CardTitle>
         <form action={checkSignIns}>
           <Back to={back} />
-          <Button size="sm" variant="outline" title="One short Haiku session opens each board's signed-in page in your Chrome (a minute or two)"><RefreshCw className="size-3.5" /> Check all in Chrome</Button>
+          <Button size="sm" variant="outline" title="Opens a Claude Code window (Haiku) that checks each board's signed-in page in your Chrome. Approve Chrome there when it asks."><RefreshCw className="size-3.5" /> Check all in Chrome</Button>
         </form>
       </CardHeader>
       <CardContent>

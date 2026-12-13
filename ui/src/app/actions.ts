@@ -184,16 +184,12 @@ export async function markSignedOut(form: FormData) {
   });
 }
 
-// One short Haiku session opens each board's signed-in page in Chrome (a minute or two for all of them).
+// Opens a short Claude Code window (Haiku) that checks each board's signed-in page in Chrome; watch it on Runs.
 export async function checkSignIns(form: FormData) {
   await act(form, async () => {
-    const boards = form.getAll('board').map(String).filter(Boolean);
-    const r = await veyroJson<{ error?: string; results: Record<string, { state: string }> }>(['login', 'check', ...boards], undefined, 900_000);
-    if (r.error) throw new Error(`Sign-in check failed: ${r.error}`);
-    const by = (st: string) => Object.entries(r.results).filter(([, v]) => v.state === st).map(([k]) => k);
-    const parts = [['signed in', by('in')], ['signed out', by('out')], ['unclear', by('unknown')]] as const;
-    return parts.filter(([, l]) => l.length).map(([k, l]) => `${k}: ${l.join(', ')}`).join(' · ') || 'No boards checked';
-  });
+    const r = await veyroJson<{ run: number }>(['login', 'check', ...form.getAll('board').map(String).filter(Boolean)]);
+    return String(r.run);
+  }, (id) => (/^\d+$/.test(id) ? `/runs/${id}` : withParam(String(form.get('back') || '/boards'), 'error', id)));
 }
 
 // ---- outreach ----

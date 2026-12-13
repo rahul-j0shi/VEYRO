@@ -43,7 +43,7 @@ export function DoctorPanel({ checks, chrome, back }: { checks: Check[]; chrome:
               {chrome && !chrome.ok && (
                 <div className="text-xs text-primary">Fix: open Chrome, click the Claude extension, connect it to Claude Code (run <code>claude --chrome</code> once in a terminal), then Check again.</div>
               )}
-              <div className="text-xs text-muted-foreground">Apply and Reach-out runs check this automatically before they start (about $0.03).</div>
+              <div className="text-xs text-muted-foreground">Scan &amp; Apply and Reach-out check this before they start, then open a Claude Code window where you approve Chrome.</div>
             </div>
           </li>
         </ul>

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
-import { getLogin, setLogin, signedOut, parseCheck, checkPrompt } from '../core/logins.mjs';
+import { getLogin, setLogin, signedOut, checkPrompt } from '../core/logins.mjs';
 
 function freshDb() {
   const db = new DatabaseSync(':memory:');
@@ -33,12 +33,11 @@ test('signed-out boards are the ones a run leaves out; unknown ones stay in', ()
   assert.deepEqual(signedOut(db, ['naukri', 'linkedin', 'cutshort']), ['naukri']);
 });
 
-test('the check reply is parsed line by line', () => {
-  const r = parseCheck('LOGIN naukri OUT redirected to login\nnoise\nLOGIN linkedin IN feed shows name\nLOGIN cutshort UNSURE page did not load');
-  assert.deepEqual(r.naukri, { state: 'out', detail: 'redirected to login' });
-  assert.equal(r.linkedin.state, 'in');
-  assert.equal(r.cutshort.state, 'unsure');
-  assert.match(checkPrompt([{ id: 'yc', url: 'https://www.workatastartup.com/companies' }]), /yc https:\/\/www\.workatastartup\.com\/companies/);
+test('the sign-in run records each board through the CLI', () => {
+  const p = checkPrompt([{ id: 'yc', url: 'https://www.workatastartup.com/companies' }]);
+  assert.match(p, /yc https:\/\/www\.workatastartup\.com\/companies/);
+  assert.match(p, /veyro\.mjs login set <board> in/);
+  assert.match(p, /Never type/);
 });
 
 test('every board that needs a sign-in has a page to check it on', async () => {

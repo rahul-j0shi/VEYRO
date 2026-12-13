@@ -92,11 +92,19 @@ The UI only listens on this machine (127.0.0.1), and it's where you run VEYRO:
 | **Profile** | Edit your facts, CV, answer bank, outreach templates and resume variants (saving a variant rebuilds its PDF) |
 | **Settings** | Daily caps and pacing per board and per channel, the kill switch, the Chrome extension check |
 
-Apply and Reach-out runs start a background Claude session with Claude in
-Chrome. Before anything is spent, the run checks Claude Code, Chrome and the
-extension, and stops with the fix if one is missing. The session can only use
-the `veyro` CLI, a few read-only engine scripts, Claude in Chrome and
-Playwright. When it needs you, it pauses and asks on **Needs you**.
+Scan & Apply, Reach-out and the sign-in check open a **Claude Code window**
+(GNOME Terminal) running the same skill. Claude in Chrome needs an approval
+that a background `claude -p` session can't give, so you approve Chrome once in
+that window; everything else is pre-allowed: the `veyro` CLI, a few read-only
+engine scripts, Claude in Chrome and Playwright. Before the window opens, the
+run checks Claude Code, Chrome and the extension, and stops with the fix if one
+is missing. Progress lands on the run's page, and when it needs you it asks on
+**Needs you**. **Stop** closes the window's session. Without a desktop terminal
+the run's log prints the command to start it yourself (`bash data/runs/<id>/run.sh`).
+
+**Sign in first.** The Boards page has a sign-in checklist: VEYRO never signs in
+for you. Sign in to each board in Chrome, then press **I've signed in** (or
+**Check all in Chrome**). Signed-out boards are left out of Scan & Apply.
 
 ### 5. Gmail (for emails)
 
