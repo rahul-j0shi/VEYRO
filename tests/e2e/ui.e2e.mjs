@@ -150,7 +150,7 @@ test('companies: filters, search and the detail page', async () => {
 
 // A throwaway application for tests that need one (the real table may be empty); removed afterwards.
 function tempApplication() {
-  const { id } = JSON.parse(cli('record', 'application', JSON.stringify({ company: 'E2E Test Co', role: 'Backend Engineer', status: 'Discarded', url: 'https://e2e.test/job' })));
+  const { id } = JSON.parse(cli('record', 'application', JSON.stringify({ company: 'E2E Test Co', role: 'Backend Engineer', status: 'SKIP', notes: 'e2e', url: 'https://e2e.test/job' })));
   return {
     id,
     remove() {
@@ -166,7 +166,10 @@ test('applications: status filter, search, detail and 404', async () => {
   const temp = tempApplication();
   try {
   await go('/applications');
-  assert.match(await range(), new RegExp(` of ${n('SELECT COUNT(*) n FROM applications')}$`));
+  // the default view counts only what was sent; skips and failed attempts stay out
+  const sent = n(`SELECT COUNT(*) n FROM applications WHERE status IN ('Applied','Responded','Assessment','Interview','Offer','Hired','Rejected')`);
+  if (sent) assert.match(await range(), new RegExp(` of ${sent}$`));
+  assert.equal(await page.getByText('E2E Test Co').count(), 0, 'a skipped row is not in the default view');
 
   const discarded = n(`SELECT COUNT(*) n FROM applications WHERE status = 'Discarded'`);
   await page.getByLabel('status').selectOption('Discarded');
@@ -175,7 +178,7 @@ test('applications: status filter, search, detail and 404', async () => {
   assert.equal(await rows().count(), discarded);
 
   const app = db.prepare(`SELECT id, company_name AS c FROM applications ORDER BY id DESC LIMIT 1`).get();
-  await go(`/applications?q=${encodeURIComponent(app.c)}`);
+  await go(`/applications?status=all&q=${encodeURIComponent(app.c)}`);
   await page.getByRole('link', { name: app.c }).first().click();
   await page.waitForURL(new RegExp(`/applications/${app.id}$`));
   await page.getByText('History').waitFor();

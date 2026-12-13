@@ -31,6 +31,8 @@ const q = (sql, ...a) => new DatabaseSync(DB, { readOnly: true }).prepare(sql).g
 before(() => {
   new DatabaseSync(DEFAULT_DB_PATH, { readOnly: true }).exec(`VACUUM INTO '${DB.replace(/'/g, "''")}'`);
   veyro('set', 'min_gap_seconds', '0');
+  // the copy carries this week's real YC submits; lift the board's weekly limit so the claim tests run
+  veyro('set', 'cap_per_week:yc', '1000');
 });
 after(() => rmSync(dir, { recursive: true, force: true }));
 

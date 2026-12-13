@@ -60,3 +60,15 @@ export function connectorForUrl(url) {
   for (const [re, id] of table) if (re.test(host)) return id;
   return 'ats';
 }
+
+// "5 months", "about 1 year", "3 days ago", "an hour" -> the date that long before `ref` (YYYY-MM-DD).
+// YC job pages state age, not dates, as of when the page was saved.
+const UNIT_DAYS = { minute: 1 / 1440, hour: 1 / 24, day: 1, week: 7, month: 30.44, year: 365.25 };
+export function ageToDate(text, ref = new Date()) {
+  if (!text) return null;
+  const m = String(text).toLowerCase().match(/(\d+|an?|one)\s*(minute|hour|day|week|month|year)s?/);
+  if (!m) return null;
+  const n = /^\d+$/.test(m[1]) ? Number(m[1]) : 1;
+  const d = new Date(ref.getTime() - n * UNIT_DAYS[m[2]] * 86_400_000);
+  return d.toISOString().slice(0, 10);
+}

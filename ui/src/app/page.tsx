@@ -48,7 +48,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
   const runs = read<{ id: number; pipeline: string; connector: string; status: string; started_at: string; dry_run: number }>(
     `SELECT id, pipeline, connector, status, started_at, dry_run FROM runs ORDER BY id DESC LIMIT 8`);
   const recent = read<{ id: number; company: string; role: string; status: string; connector: string; at: string }>(
-    `SELECT id, company_name AS company, role, status, connector, COALESCE(applied_at, updated_at) AS at FROM applications ORDER BY COALESCE(applied_at, updated_at) DESC LIMIT 8`);
+    `SELECT id, company_name AS company, role, status, connector, COALESCE(applied_at, updated_at) AS at FROM applications WHERE status IN ('Applied','Responded','Assessment','Interview','Offer','Hired','Rejected') ORDER BY COALESCE(applied_at, updated_at) DESC LIMIT 8`);
 
   return (
     <>

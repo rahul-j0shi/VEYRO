@@ -113,6 +113,10 @@ export function recordQuestion(db, q) {
 }
 
 // Fit listings not yet applied to, best first.
+// Hard rule: newest openings first, on every board. A posting's date where the source gives one,
+// else the day VEYRO first saw it; must-apply and fit score only break ties within a day.
+export const FRESHEST_FIRST = `COALESCE(substr(l.posted_at, 1, 10), substr(l.first_seen_at, 1, 10)) DESC, (l.priority = 'must_apply') DESC, l.fit_score DESC, l.id DESC`;
+
 export function queue(db, { connector, region, priority, limit = 25 } = {}) {
   const where = [`l.status = 'fit'`, `NOT EXISTS (SELECT 1 FROM applications a WHERE a.listing_id = l.id AND a.status NOT IN ('Evaluated','NeedsInput','NeedsConsent'))`];
   const args = [];
@@ -120,8 +124,8 @@ export function queue(db, { connector, region, priority, limit = 25 } = {}) {
   if (region) { where.push('l.region = ?'); args.push(region); }
   if (priority) { where.push('l.priority = ?'); args.push(priority); }
   return db.prepare(`SELECT l.id, l.connector, l.company_name AS company, l.title, l.location, l.region, l.priority,
-      l.fit_score AS score, l.url, l.apply_url FROM listings l WHERE ${where.join(' AND ')}
-      ORDER BY (l.priority = 'must_apply') DESC, l.fit_score DESC, l.first_seen_at DESC LIMIT ?`).all(...args, limit);
+      l.fit_score AS score, l.url, l.apply_url, COALESCE(substr(l.posted_at, 1, 10), substr(l.first_seen_at, 1, 10)) AS posted
+      FROM listings l WHERE ${where.join(' AND ')} ORDER BY ${FRESHEST_FIRST} LIMIT ?`).all(...args, limit);
 }
 
 // Lifecycle updates after a submit (a reply, an interview, an offer, a rejection).
