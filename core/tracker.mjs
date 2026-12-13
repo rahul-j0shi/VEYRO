@@ -118,7 +118,7 @@ export function recordQuestion(db, q) {
 export const FRESHEST_FIRST = `COALESCE(substr(l.posted_at, 1, 10), substr(l.first_seen_at, 1, 10)) DESC, (l.priority = 'must_apply') DESC, l.fit_score DESC, l.id DESC`;
 
 export function queue(db, { connector, region, priority, limit = 25 } = {}) {
-  const where = [`l.status = 'fit'`, `NOT EXISTS (SELECT 1 FROM applications a WHERE a.listing_id = l.id AND a.status NOT IN ('Evaluated','NeedsInput','NeedsConsent'))`];
+  const where = [`l.status = 'fit'`, `NOT EXISTS (SELECT 1 FROM applications a WHERE a.listing_id = l.id AND a.status NOT IN ('Evaluated','NeedsInput','NeedsConsent','Failed'))`];
   const args = [];
   if (connector) { where.push('l.connector = ?'); args.push(connector); }
   if (region) { where.push('l.region = ?'); args.push(region); }

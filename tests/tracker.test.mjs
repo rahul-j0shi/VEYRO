@@ -85,3 +85,10 @@ test('region and min years', () => {
   assert.equal(parseMinYears('Any (new grads ok)'), 0);
   assert.equal(parseMinYears(null), null);
 });
+
+test('a failed submit stays in the queue for a retry', () => {
+  const db = freshDb();
+  db.prepare(`INSERT INTO listings (connector, url, title, status, fit_score, first_seen_at, last_seen_at) VALUES ('yc','https://x.test/f','Backend','fit',4.5,'2026-01-01','2026-01-01')`).run();
+  recordApplication(db, { company: 'F', role: 'Backend', status: 'Failed', url: 'https://x.test/f' });
+  assert.equal(queue(db).length, 1);
+});
