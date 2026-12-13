@@ -13,7 +13,7 @@ import { now, tx } from '../core/db.mjs';
 
 const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36';
 const EMAIL = /[a-z0-9][a-z0-9._%+-]*@[a-z0-9][a-z0-9.-]*\.[a-z]{2,24}/gi;
-const GENERIC = /^(contact|hello|hi|hey|info|team|support|help|jobs|careers|career|hiring|talent|recruit|recruiting|people|hr|founders|press|media|sales|security|privacy|dpo|legal|partners|partnerships|admin|office|investors|ops|billing|feedback|community)([._+-].*)?$/i;
+const GENERIC = /^(contact|hello|hi|hey|info|team|support|help|jobs|careers|career|hiring|talent|recruit|recruiting|people|hr|founders|press|media|sales|security|privacy|dpo|legal|partners|partnerships|admin|office|investors|ops|billing|feedback|community|tech|dev|engineering|eng|care|mail|enquiries|inquiries|mediainquiries|questions|apply|recruitment|notices|gdpr|compliance|abuse|webmaster|marketing|hr)([._+-].*)?$/i;
 const JUNK = /\.(png|jpe?g|gif|svg|webp|avif|css|js)$|@(2x|3x)|sentry|wixpress|example\.(com|org)|domain\.com|yourcompany|email\.com|test\.com|noreply|no-reply|donotreply|users\.noreply\.github\.com/i;
 const LIKELY = /about|team|contact|career|jobs|join|hiring|company|legal|imprint|impressum|mentions|privacy|terms|security|press|people|founder/i;
 const PATHS = ['/', '/contact', '/contact-us', '/about', '/about-us', '/team', '/company', '/careers', '/jobs',
@@ -180,7 +180,7 @@ export async function crawlCompany(db, companyId, { log = console.error } = {}) 
   const up = db.prepare(`INSERT INTO company_contacts (company_id, email, kind, person_name, person_title, source_kind, source_url, evidence, status, note, found_at)
     VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT (company_id, email) DO UPDATE SET
       person_name = COALESCE(excluded.person_name, person_name), person_title = COALESCE(excluded.person_title, person_title),
-      status = excluded.status, note = excluded.note`);
+      kind = excluded.kind, status = excluded.status, note = excluded.note`);
   tx(db, () => {
     for (const e of all) {
       const host = e.email.split('@')[1];
