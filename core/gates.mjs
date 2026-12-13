@@ -3,7 +3,7 @@
 import { mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { now, putDocument } from './db.mjs';
-import { check } from './tracker.mjs';
+import { check, canonicalUrl } from './tracker.mjs';
 import { REPO_ROOT } from './paths.mjs';
 import { readFileSync } from 'node:fs';
 
@@ -55,6 +55,7 @@ export function claim(db, a, at = Date.now()) {
 
   const kill = getSetting(db, 'kill');
   if (kill) return { ok: false, reasons: [`kill switch is on: ${kill} (veyro go to clear)`] };
+  a = { ...a, url: canonicalUrl(db, a.url) };
 
   const { reasons } = check(db, { company: a.company, title: a.role, url: a.url }, at);
 

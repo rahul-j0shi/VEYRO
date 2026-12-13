@@ -1,5 +1,5 @@
 import { now, normalizeCompany, upsertListing, tx } from './db.mjs';
-import { parseYearsRange, regionOf } from './listing-utils.mjs';
+import { parseYearsRange, regionOf, ageToDate } from './listing-utils.mjs';
 import { inBand, DEFAULT_BAND } from './band.mjs';
 
 const DAY = 86_400_000;
@@ -143,12 +143,21 @@ export function setStatus(db, id, status, note = null) {
 // Every job a board pass looks at, in one call per page of results:
 // [{ connector, url, company, title, location, years, salary, status: 'fit'|'maybe'|'skip', reason, apply_method, jd_text }]
 // The band is enforced here too: a card whose stated years fall outside it is stored as a skip.
+// One job, one row: a Work at a Startup link (workatastartup.com/jobs/<id>) is the same job as the
+// ycombinator.com page VEYRO already holds under that id. Return the URL already on file.
+export function canonicalUrl(db, url) {
+  const id = String(url ?? '').match(/workatastartup\.com\/jobs\/(\d+)/)?.[1];
+  if (!id) return url;
+  return db.prepare(`SELECT url FROM listings WHERE connector = 'yc' AND external_id = ? ORDER BY id LIMIT 1`).get(id)?.url ?? url;
+}
+
 export function recordListings(db, items, band = DEFAULT_BAND, runId = null) {
   if (!Array.isArray(items)) throw new Error('record listings needs a JSON array');
   const counts = { new: 0, updated: 0, fit: 0, skip: 0, band: 0 };
   tx(db, () => {
     for (const it of items) {
       if (!it.url || !it.connector) throw new Error('each listing needs url and connector');
+      it.url = canonicalUrl(db, it.url);
       const range = parseYearsRange(it.years);
       const b = inBand(it.min_years ?? range.min, it.max_years ?? range.max, band, it.salary ?? null);
       let status = ['fit', 'maybe', 'skip', 'seen'].includes(it.status) ? it.status : 'seen';
@@ -163,6 +172,7 @@ export function recordListings(db, items, band = DEFAULT_BAND, runId = null) {
         location: it.location ?? null, region: regionOf(it.location), salary_text: it.salary ?? null,
         min_years: it.min_years ?? range.min, max_years: it.max_years ?? range.max,
         apply_method: it.apply_method ?? 'unknown', jd_text: it.jd_text ?? null, status,
+        posted_at: /^\d{4}-\d{2}-\d{2}/.test(it.posted ?? '') ? it.posted.slice(0, 10) : ageToDate(it.posted),
         fit_reason: status === 'skip' ? null : reason, skip_reason: status === 'skip' ? reason : null,
       }, runId);
       if (!isNew) {
