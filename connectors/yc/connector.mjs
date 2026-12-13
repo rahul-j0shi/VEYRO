@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { defineConnector, agent } from '../../core/connector.mjs';
 import { profilePath } from '../../core/profile.mjs';
 import { ingestYc } from './ingest.mjs';
+import { fetchFresh } from './fresh.mjs';
 
 const PY = join(dirname(fileURLToPath(import.meta.url)), 'py');
 
@@ -27,10 +28,14 @@ export default defineConnector({
     return ingestYc(ctx.db, profilePath('data', 'yc'), ctx.runId);
   },
 
-  // Job postings per company, then JD pages for the ones that pass the prefilter.
-  find(ctx) {
-    if (!ctx.offline) runPy('yc_jobs.py', ctx.args ?? []);
-    return ingestYc(ctx.db, profilePath('data', 'yc'), ctx.runId);
+  // Newest first: the public /jobs pages give YC's recent postings in a dozen requests (fresh.mjs).
+  // The full per-company harvest (yc_jobs.py, hours; its cache never expires) runs only with --full.
+  async find(ctx) {
+    const args = ctx.args ?? [];
+    if (!ctx.offline && args.includes('--full')) runPy('yc_jobs.py', args.filter((a) => a !== '--full'));
+    const cache = ingestYc(ctx.db, profilePath('data', 'yc'), ctx.runId);
+    const fresh = ctx.offline ? null : await fetchFresh(ctx.db, profilePath('data', 'yc'), ctx.runId);
+    return { ...cache, fresh };
   },
 
   apply: agent({ playbook: '.claude/skills/veyro-apply/boards/yc.md', actor: 'claude-in-chrome' }),
