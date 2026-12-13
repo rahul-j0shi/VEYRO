@@ -4,6 +4,7 @@
 //   website  home page, sitemap pages that look like about/team/contact/careers/legal, the
 //            usual paths (/contact, /privacy, /terms, /imprint, ...), /.well-known/security.txt.
 //            Cloudflare-obfuscated addresses (data-cfemail) are decoded, not guessed.
+//   postings the company's own job descriptions already stored in listings.
 //   github   the company's GitHub org (from YC, or found by its website): the org's public email,
 //            then commit authors on the company's own domain in its non-fork repos.
 //
@@ -172,7 +173,12 @@ export async function crawlCompany(db, companyId, { log = console.error } = {}) 
   if (!c.website) return { company: c.name, error: 'no website on record' };
   const web = await crawlWebsite(c.website, { log });
   const git = crawlGithub(c, web.domain, { log });
-  const all = [...web.emails, ...git.emails];
+  // the company's own job postings sometimes name an address ("send your work to founders@...")
+  const postings = [];
+  for (const l of db.prepare(`SELECT url, jd_text FROM listings WHERE company_id = ? AND jd_text IS NOT NULL`).all(c.id)) {
+    for (const [e, ev] of extractEmails(l.jd_text)) postings.push({ email: e, source_kind: 'job-posting', source_url: l.url, evidence: ev });
+  }
+  const all = [...web.emails, ...git.emails, ...postings];
   // A second domain the company owns (an old or alternate name) redirects to its website.
   // Only that counts: an address on any other domain stays excluded.
   const PERSONAL = /^(gmail|googlemail|yahoo|outlook|hotmail|icloud|proton|protonmail|live|aol|me)\./i;
