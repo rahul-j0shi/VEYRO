@@ -12,7 +12,8 @@ import { ENGINE_DIR, PROFILE_DIR } from '../core/paths.mjs';
 
 const SYSTEM = 'You triage job postings for one candidate using the rules given. Output only the single TRIAGE line asked for.';
 const LINE = /TRIAGE:\s*(PASS|MARGINAL|FAIL|SKIP)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*([\d.]+)\s*\/\s*5\s*\|\s*(.*)/i;
-const STATUS = { PASS: 'fit', MARGINAL: 'maybe', FAIL: 'skip', SKIP: 'skip' };
+// Rahul's rule: apply wherever there is any chance. MARGINAL is still a chance, so it is queued.
+const STATUS = { PASS: 'fit', MARGINAL: 'fit', FAIL: 'skip', SKIP: 'skip' };
 
 function rules() {
   const t = readFileSync(join(ENGINE_DIR, 'modes', 'triage.md'), 'utf8');
@@ -26,6 +27,13 @@ const PROMPT = (r, brief, row, jd) => `You are running triage for one job postin
 ${r}
 
 Thresholds: PASS >= 3.5, MARGINAL 3.0-3.4, FAIL < 3.0. If the posting text is empty, a generic careers page, or says the job is closed, return SKIP with 0/5.
+
+ANY-CHANCE RULE (overrides the scoring above): the candidate applies wherever there is any chance. FAIL only for a zero-chance reason:
+- a stated minimum of 4+ years (1+, 2+, 3+, 2-5 and unstated are fine), or a fresher / intern / graduate-only role;
+- legally closed to him: citizens / green card only, a security clearance, an abroad role that says it won't sponsor, remote restricted to a country other than India;
+- a different discipline: sales, marketing, design, operations, legal, recruiting, support, QA-only, frontend-only, mobile-only, hardware / firmware / embedded, management (EM, Director, Head), Staff / Principal;
+- a stated pay ceiling below the brief's India floor; IT-services body-shop or staffing contracts.
+A missing or unfamiliar stack, an unfamiliar domain, a "Senior" title, a degree preference or 3+ years is NOT a reason to FAIL: score such a role at least 3.5 (PASS) and name the gap in the reason.
 
 === CANDIDATE BRIEF ===
 ${brief}
