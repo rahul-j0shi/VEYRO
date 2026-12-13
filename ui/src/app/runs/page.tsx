@@ -84,7 +84,7 @@ export default async function Runs({ searchParams }: { searchParams: SearchQ }) 
               </fieldset>
               <label className="block space-y-1"><span className="text-xs text-muted-foreground">Cap per board</span><Input name="cap" type="number" min={1} max={50} defaultValue={10} className="w-full" /></label>
               <label className="space-y-1"><span className="text-xs text-muted-foreground">Model</span>
-                <Select name="model" aria-label="model" options={[['sonnet', 'Sonnet (recommended)'], ['opus', 'Opus (slower, more careful)'], ['haiku', 'Haiku (cheapest)']]} className="w-full" />
+                <Select name="model" aria-label="model" options={[['sonnet', 'Sonnet 5, medium effort (recommended)'], ['opus', 'Opus 5.5 (slower, more careful)'], ['haiku', 'Haiku 4.5 (cheapest)']]} className="w-full" />
               </label>
               <label className="flex items-start gap-2 rounded-md border border-primary/40 bg-primary/5 p-2">
                 <input type="checkbox" name="dryRun" defaultChecked className="mt-0.5" />

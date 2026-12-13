@@ -148,6 +148,12 @@ If a site is refused, skip it for this run and say so in the report.
 
 `;
 
+// Pinned models: the UI picks a name, the run gets an exact model and effort.
+// Sonnet 5 at medium effort for applying and outreach (notes need thought; clicking forms doesn't need more).
+const MODELS = { sonnet: 'claude-sonnet-5', opus: 'claude-opus-5-5', haiku: 'claude-haiku-4-5-20251001' };
+const modelFor = () => MODELS[params.model] ?? params.model ?? MODELS.sonnet;
+const effortFor = () => params.effort ?? (run.pipeline === 'logins' ? 'low' : 'medium');
+
 // Claude in Chrome asks for an interactive approval that a background (-p) session can't give,
 // so an agent run opens a visible Claude Code window running the same skill. Progress, questions
 // and gates still go through bin/veyro.mjs, so the UI follows the run as before.
@@ -164,7 +170,7 @@ echo "VEYRO run ${runId}. Approve these now; after that it works on its own:"
 echo "  - this folder (first time only) and Claude in Chrome"
 sed 's/^/  - Chrome on /' ${shq(join(dir, 'sites.txt'))}
 echo
-claude --chrome --model ${shq(params.model ?? 'sonnet')} \\
+claude --chrome --model ${shq(modelFor())} --effort ${shq(effortFor())} \\
   --append-system-prompt "$(cat ${shq(join(dir, 'rules.txt'))})" \\
   --allowedTools ${allowed} \\
   -- "$(cat ${shq(join(dir, 'prompt.txt'))})"
