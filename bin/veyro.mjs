@@ -131,8 +131,9 @@ const commands = {
             updated++;
             continue;
           }
+          const resume = it.resume ?? db.prepare('SELECT slug FROM resume_variants WHERE is_default = 1').get()?.slug;
           const id = recordOutreach(db, { kind: 'email_cold', target: a.email, name: m.target_name, company: c.name,
-            url: r?.target_url ?? undefined, subject: m.subject, body: m.body, resume: it.resume, status: 'drafted' });
+            url: r?.target_url ?? undefined, subject: m.subject, body: m.body, resume, status: 'drafted' });
           db.prepare('UPDATE outreach SET company_id = ? WHERE id = ?').run(c.id, id);
           made++;
         }
@@ -354,7 +355,7 @@ const commands = {
     });
   },
 
-  // veyro email send <outreach id> [--draft] | replies [--days 14] | test
+  // veyro email send <outreach id> [--draft] | send-all [--kind email_cold] [--limit N] | replies [--days 14] | test
   async email() {
     const [action, id] = argv;
     const f = flags(argv.slice(1));
@@ -365,6 +366,29 @@ const commands = {
         const r = await gmail.reachout({ db, outreachId: id, draftOnly: Boolean(f.draft) });
         print(r);
         if (!r.ok) process.exitCode = r.retry_after_seconds ? 4 : 3;
+      } finally {
+        db.close();
+      }
+    } else if (action === 'send-all') {
+      // every drafted email of a kind, oldest first, each through the same claim gates;
+      // a pacing refusal waits out its gap, a cap or kill switch stops the run
+      const kind = f.kind ?? 'email_cold';
+      const limit = Number(f.limit ?? 1e9);
+      const db = openDb();
+      try {
+        const ids = db.prepare(`SELECT id FROM outreach WHERE kind = ? AND status = 'drafted' ORDER BY id`).all(kind).map((r) => r.id).slice(0, limit);
+        let sent = 0;
+        for (const oid of ids) {
+          let r = await gmail.reachout({ db, outreachId: oid });
+          while (!r.ok && r.retry_after_seconds) {
+            await new Promise((res) => setTimeout(res, r.retry_after_seconds * 1000 + 500));
+            r = await gmail.reachout({ db, outreachId: oid });
+          }
+          console.log(JSON.stringify({ id: oid, ok: r.ok, to: r.target_address ?? undefined, reasons: r.reasons }));
+          if (r.ok) sent++;
+          else if (/daily cap|kill switch/.test(String(r.reasons ?? ''))) break; // an already-contacted address or a failed send is skipped
+        }
+        console.log(JSON.stringify({ sent, of: ids.length }));
       } finally {
         db.close();
       }
@@ -387,7 +411,7 @@ const commands = {
       await nodemailer.createTransport({ host: 'smtp.gmail.com', port: 465, secure: true, auth: creds }).verify();
       console.log(`Gmail login works for ${creds.user}`);
     } else {
-      throw new Error('usage: veyro email send <id> [--draft] | replies [--days N] | test');
+      throw new Error('usage: veyro email send <id> [--draft] | send-all [--kind email_cold] [--limit N] | replies [--days N] | test');
     }
   },
 
