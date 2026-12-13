@@ -19,7 +19,7 @@ export default async function Queue({ searchParams }: { searchParams: Search }) 
   const pg = paging(q, total);
   const rows = read<Row>(`SELECT l.id, l.connector, l.company_name AS company, l.title, l.location, l.region, l.priority,
       l.fit_score AS score, l.url, l.fit_reason AS reason FROM listings l WHERE ${where.join(' AND ')}
-      ORDER BY (l.priority = 'must_apply') DESC, l.fit_score DESC, l.first_seen_at DESC, l.id LIMIT ? OFFSET ?`, ...args, pg.size, pg.offset);
+      ORDER BY COALESCE(substr(l.posted_at, 1, 10), substr(l.first_seen_at, 1, 10)) DESC, (l.priority = 'must_apply') DESC, l.fit_score DESC, l.id DESC LIMIT ? OFFSET ?`, ...args, pg.size, pg.offset);
   const connectors = read<{ c: string }>(`SELECT DISTINCT connector c FROM listings WHERE status = 'fit' ORDER BY 1`).map((r) => r.c);
 
   return (

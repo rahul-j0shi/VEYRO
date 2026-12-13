@@ -135,25 +135,32 @@ experience the posting asks for **overlaps 2–3 years**. Read the JD body, not 
 Each board is searched, screened and applied to **in one pass**: never scan first and come back later (that reads
 every job twice). Spend tokens on the few jobs worth applying to, not on reading every page:
 
-1. **Queued fits first.** `node bin/veyro.mjs queue --connector <board> --limit 50` lists roles already judged fit
-   (imported, triaged, or left over from an earlier pass). Re-open each (it may have closed) and apply.
-2. **Search with the board's own filters** (`boards/<id>.md`: the 2–3 year filter, date, Easy Apply / in-platform
-   only), newest first. Widen only while the board's cap isn't reached, in this order:
+**Hard rule: newest openings first, on every board.** Early applicants get read; a posting that is weeks old
+has a pile in front of you. Every pass works in posting-date order, newest first, and never spends a slot on an
+older role while a fresher fit is waiting.
+
+1. **Fresh search first** (search boards): the board's own filters (`boards/<id>.md`: the 2–3 year filter,
+   Easy Apply / in-platform only), **sorted by date**, starting at the narrowest window the board offers
+   (past 24 hours → past 3 days → past week). Apply to what fits there before anything older.
+2. **Then the queue, newest first.** `node bin/veyro.mjs queue --connector <board> --limit 50` lists roles already
+   judged fit, already ordered by posting date (newest first). Re-open each (it may have closed) and apply in that
+   order. Queue-only sources (YC, company career pages) start here, right after a Refresh has added the newest roles.
+3. **Widen** only while the board's cap isn't reached, in this order (a wider search stays sorted by date):
    1. **Keywords**: "data engineer" → "AI engineer" → "backend engineer" → "GenAI engineer" / "LLM engineer" → "python backend developer" → "software engineer backend" → "founding engineer" → "applied AI engineer" → "data platform engineer" → "AWS data engineer"
    2. **Places**: Noida / Delhi NCR / Gurugram → Bengaluru → Hyderabad → Pune → Chennai → Mumbai → Remote (India) → (LinkedIn only) abroad with sponsorship
-   3. **Date**: past 3 days → past week → past 2 weeks
+   3. **Date**: past week → past 2 weeks → past month, last
    Respect the board's time budget (Indeed, Hirist: at most 3 searches; Cutshort, Shine, Wellfound: a few).
-3. **Read cards with a small script, not the page.** One JS call per results page returns compact rows
+4. **Read cards with a small script, not the page.** One JS call per results page returns compact rows
    (`title`, `company`, `years`, `location`, `age`, `url`/`id`, apply-type text) using the selectors in the board
    file; keep the returned JSON under ~1000 characters per call. Pool rows from several searches in
    `sessionStorage` and drop duplicates and ids already seen.
-4. **Screen on the rows** (Step 1): title, the 2–3 band on `years`, location, comp, age. Card-level rejects are done.
-5. **Screen the survivors on the job page with a script too**: apply button text ("Apply" vs "Apply on company
+5. **Screen on the rows** (Step 1): title, the 2–3 band on `years`, location, comp, age. Card-level rejects are done.
+6. **Screen the survivors on the job page with a script too**: apply button text ("Apply" vs "Apply on company
    site"), "Applied" / closed markers, the years stated in the JD body, counts of Rahul's stack words versus
    off-stack ones (e.g. Python/AWS/Kafka/LLM vs .NET/PHP/Salesforce), contract / C2H / "immediate joiner" /
    bond phrases. Return just those numbers and flags. **Read the full JD only when the role is about to be
    applied to, or the counts are borderline.**
-6. **Record the whole page of cards in one call** (rejects with their reason, fits with their JD), so the board
+7. **Record the whole page of cards in one call** (rejects with their reason, fits with their JD), so the board
    page shows everything without a second pass:
 
    ```bash
@@ -161,8 +168,39 @@ every job twice). Spend tokens on the few jobs worth applying to, not on reading
    ```
 
    `years` is the card's own text; the code applies the 2–3 band and stores out-of-band cards as skips.
-7. **Apply to each fit right away** (Step 3: claim → click → confirm), until the board's cap. External-apply fits
+8. **Apply to each fit right away** (Step 3: claim → click → confirm), until the board's cap. External-apply fits
    are recorded `fit` with `apply_method: "external"`; the company-page pass applies to those.
+
+## Writing to a person (notes, cover letters, "why us", free-text answers)
+
+Everything a founder, hiring manager or recruiter reads. Its job is to earn a reply. Before writing, read three
+things, in this order, and write only after all three:
+1. **The company**: its own page (YC page, About, product, recent launch or post). Pick ONE concrete detail:
+   a product fact, a customer, a number, a technical choice. Never "your mission" or "an exciting space".
+2. **The job**: the JD's top one or two needs: what this hire must own in the first months.
+3. **Rahul**: the evidence that answers those needs, from `cv.md` and `article-digest.md` (read them each run;
+   they change). Choose by the job, not by habit, and use as much as fits: work at Enveu and HT Media Labs,
+   Tailspin, Shale, other repos in the digest. Never claim what those files don't say, never present a planned
+   milestone as built, never claim a skill the JD wants that he hasn't used.
+
+How it reads: **authoritative, precise, crisp; not formal.** Write like an engineer who knows exactly why he wants
+this job and why he can do it. Short sentences, concrete nouns, numbers and links over adjectives. No "I am
+writing to express my interest", no "I believe I would be a great fit", no flattery, no exclamation marks.
+Voice: `profile/writing-samples/`.
+
+Shape (3–5 sentences, about 120 words unless the field asks for more):
+- why this company / this role, through the specific detail (one sentence);
+- the evidence, tied to their need, with a number (one or two sentences);
+- the fit in one line (2+ years full-time, backend / data / AI, owns work end to end);
+- a short close ("Happy to walk you through it.");
+- then the links, every time, on their own lines:
+  ```
+  Portfolio: https://rjoshi.fyi
+  GitHub: https://github.com/rahul-j0shi
+  Tailspin (live): https://tailspin.rjoshi.fyi
+  ```
+Leave out notice period, relocation and salary unless the form or JD raises them. Keep apostrophes and
+punctuation exactly; record the text as typed (Step 3).
 
 ## Step 3: submit
 

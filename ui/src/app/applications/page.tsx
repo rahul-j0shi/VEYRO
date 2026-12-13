@@ -7,7 +7,10 @@ import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
 import { count, read } from '@/lib/db';
 import { day } from '@/lib/utils';
 
-const STATUSES = ['', 'Applied', 'Responded', 'Assessment', 'Interview', 'Offer', 'Hired', 'Rejected', 'Discarded', 'Evaluated',
+// Applications are what was actually sent. Skips, dry runs and failed attempts live on the board pages;
+// pick "all" (or a status) to see them here.
+const SENT = `('Applied','Responded','Assessment','Interview','Offer','Hired','Rejected')`;
+const STATUSES = ['', 'all', 'Applied', 'Responded', 'Assessment', 'Interview', 'Offer', 'Hired', 'Rejected', 'Discarded', 'Evaluated',
   'NeedsInput', 'NeedsConsent', 'External', 'DryRun', 'Failed', 'SKIP', 'Submitting'];
 
 type Row = { id: number; company: string; role: string; status: string; connector: string; channel: string; score: number; location: string; at: string };
@@ -16,7 +19,8 @@ export default async function Applications({ searchParams }: { searchParams: Sea
   const q = await searchParams;
   const where: string[] = [];
   const args: string[] = [];
-  if (q.status) { where.push('status = ?'); args.push(q.status); }
+  if (!q.status) where.push(`status IN ${SENT}`);
+  else if (q.status !== 'all') { where.push('status = ?'); args.push(q.status); }
   if (q.q) { where.push('(company_name LIKE ? OR role LIKE ?)'); args.push(`%${q.q}%`, `%${q.q}%`); }
   if (q.connector) { where.push('connector = ?'); args.push(q.connector); }
   const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
@@ -24,7 +28,7 @@ export default async function Applications({ searchParams }: { searchParams: Sea
   const rows = read<Row>(`SELECT id, company_name AS company, role, status, connector, channel, score, location,
       COALESCE(applied_at, created_at) AS at FROM applications ${w}
       ORDER BY COALESCE(applied_at, created_at) DESC, id DESC LIMIT ? OFFSET ?`, ...args, pg.size, pg.offset);
-  const counts = read<{ status: string; n: number }>(`SELECT status, COUNT(*) n FROM applications GROUP BY status ORDER BY n DESC`);
+  const counts = read<{ status: string; n: number }>(`SELECT status, COUNT(*) n FROM applications WHERE status IN ${SENT} GROUP BY status ORDER BY n DESC`);
 
   return (
     <>

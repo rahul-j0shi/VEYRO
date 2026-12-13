@@ -48,8 +48,8 @@ export default async function Board({ params, searchParams }: { params: Promise<
   const w = where.join(' AND ');
   const pg = paging(q, count(`SELECT COUNT(*) n FROM listings l WHERE ${w}`, ...args));
   const rows = read<Row>(`SELECT l.id, l.company_name AS company, l.title, l.location, l.region, l.status, l.fit_score AS score, l.url,
-      COALESCE(l.fit_reason, l.skip_reason) AS why, l.last_seen_at AS seen, l.min_years, l.max_years, l.apply_method
-    FROM listings l WHERE ${w} ORDER BY (l.priority = 'must_apply') DESC, l.fit_score DESC, l.last_seen_at DESC, l.id DESC LIMIT ? OFFSET ?`, ...args, pg.size, pg.offset);
+      COALESCE(l.fit_reason, l.skip_reason) AS why, COALESCE(substr(l.posted_at, 1, 10), substr(l.first_seen_at, 1, 10)) AS seen, l.min_years, l.max_years, l.apply_method
+    FROM listings l WHERE ${w} ORDER BY COALESCE(substr(l.posted_at, 1, 10), substr(l.first_seen_at, 1, 10)) DESC, (l.priority = 'must_apply') DESC, l.fit_score DESC, l.id DESC LIMIT ? OFFSET ?`, ...args, pg.size, pg.offset);
   const lastApply = one<{ id: number; status: string; started_at: string }>(`SELECT r.id, r.status, r.started_at FROM runs r WHERE r.pipeline = 'apply' AND r.params_json LIKE ? ORDER BY r.id DESC LIMIT 1`, `%"${id}"%`);
   const lastScan = one<{ id: number; status: string; started_at: string }>(`SELECT id, status, started_at FROM runs WHERE pipeline = 'find' AND connector = ? ORDER BY id DESC LIMIT 1`, id);
 
@@ -83,7 +83,7 @@ export default async function Board({ params, searchParams }: { params: Promise<
         <Empty>{view[0] === 'fit' ? 'Nothing queued for this board. Scan & Apply finds and applies in one pass; Refresh fetches new roles for company pages and YC.' : 'Nothing here.'}</Empty>
       ) : (
         <Table>
-          <THead><TR><TH>Company</TH><TH>Role</TH><TH>Where</TH><TH>Years</TH><TH>Status</TH><TH>Why</TH><TH>Seen</TH></TR></THead>
+          <THead><TR><TH>Company</TH><TH>Role</TH><TH>Where</TH><TH>Years</TH><TH>Status</TH><TH>Why</TH><TH>Posted</TH></TR></THead>
           <TBody>
             {rows.map((r) => (
               <TR key={r.id}>

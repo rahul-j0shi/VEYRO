@@ -1,9 +1,9 @@
 // Load the YC page cache (profile/data/yc) into veyro.db. Safe to re-run:
 // companies and listings are upserted, so a fresh scrape only adds what's new.
-import { readdirSync, readFileSync, existsSync } from 'node:fs';
+import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { upsertCompany, upsertListing, now, tx } from '../../core/db.mjs';
-import { regionOf, parseYearsRange } from '../../core/listing-utils.mjs';
+import { regionOf, parseYearsRange, ageToDate } from '../../core/listing-utils.mjs';
 
 const YC_BASE = 'https://www.ycombinator.com';
 
@@ -28,6 +28,9 @@ export function ingestYc(db, ycDir, runId = null) {
       VALUES (?, ?, ?, 'founder', ?, ?, ?, 'yc', ?, ?)
       ON CONFLICT (company_id, name) DO UPDATE SET title = excluded.title, linkedin = excluded.linkedin,
         twitter = excluded.twitter, bio = excluded.bio`);
+
+    const setDates = db.prepare(`UPDATE listings SET posted_at = COALESCE(?, posted_at),
+        extra_json = json_set(COALESCE(extra_json, '{}'), '$.company_last_active', ?) WHERE connector = 'yc' AND external_id = ?`);
 
     for (const f of files) {
       const page = readJson(join(companyDir, f));
@@ -64,7 +67,12 @@ export function ingestYc(db, ycDir, runId = null) {
 
       for (const j of postings) {
         if (!j.url) continue;
-        const detail = readJson(join(jobDir, `${j.id}.json`))?.job;
+        const jobFile = join(jobDir, `${j.id}.json`);
+        const detail = readJson(jobFile)?.job;
+        // Ages ("5 months") are relative to when the page was saved.
+        const savedAt = existsSync(jobFile) ? statSync(jobFile).mtime : new Date();
+        const postedAt = ageToDate(detail?.createdAt ?? j.createdAt, savedAt);
+        const activeAt = ageToDate(detail?.lastActive ?? j.lastActive, savedAt);
         const { isNew } = upsertListing(db, {
           connector: 'yc',
           external_id: String(j.id),
@@ -81,9 +89,12 @@ export function ingestYc(db, ycDir, runId = null) {
           max_years: parseYearsRange(j.minExperience).max,
           visa_text: j.visa || null,
           apply_method: 'in_platform',
+          posted_at: postedAt,
           jd_text: detail?.description || null,
           extra: { role: j.role, roleSpecificType: j.roleSpecificType, equity: j.equityRange, skills: detail?.skills },
         }, runId);
+        // Refresh the dates on every load: a newer page means a newer reading of its age.
+        setDates.run(postedAt, activeAt, String(j.id));
         stats.listings++;
         if (isNew) stats.newListings++;
         if (detail?.description) stats.withJd++;
