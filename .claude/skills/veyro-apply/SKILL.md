@@ -88,6 +88,12 @@ When the run was started from the UI (the prompt names an existing run id and
 
 ## Step 1: fit filter (before opening any form)
 
+**Lean towards applying.** A board's own match warning ("may not match", "low match", "you may not meet the
+requirements") is never a reason to skip by itself: judge with the rules below. A role in the band whose core
+stack mostly matches gets an application, even when a few listed skills are missing. Skip only for a hard miss:
+a mandatory core skill Rahul has never used (e.g. CUDA training, ASR/TTS, firmware, ERP internals), 4+ years,
+fresher-only, frontend-only, or the location/visa rules below.
+
 Read the JD, not just the card: cards and JDs often disagree.
 
 **Apply to** (all three equally; no ranking):
