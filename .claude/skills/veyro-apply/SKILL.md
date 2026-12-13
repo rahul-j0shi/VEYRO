@@ -1,6 +1,6 @@
 ---
 name: veyro-apply
-description: "Sweep the job boards Rahul is signed in to (LinkedIn, Naukri, Indeed, Hirist, hackajob, Instahyre, Cutshort, Wellfound, Shine, YC Work at a Startup, NextRaise) plus queued company-ATS roles, and submit applications that fit his Data / AI / Backend profile, autonomously within per-board caps and cooldowns. LinkedIn hiring posts that ask for an email or a DM become leads for /veyro-reachout. Use when Rahul asks to apply, run the sweep, or apply on a named board."
+description: "Sweep the job boards Rahul is signed in to (LinkedIn, Naukri, Indeed, Hirist, hackajob, Instahyre, Cutshort, Wellfound, Shine, YC Work at a Startup, Foundit, Glassdoor, Uplers, Arc.dev) plus queued company-ATS roles, and submit applications that fit his Data / AI / Backend profile, autonomously within per-board caps and cooldowns. LinkedIn hiring posts that ask for an email or a DM become leads for /veyro-reachout. Use when Rahul asks to apply, run the sweep, or apply on a named board."
 ---
 
 # VEYRO apply sweep
@@ -76,9 +76,15 @@ When the run was started from the UI (the prompt names an existing run id and
 3. **Pending claims first.** If `run start` lists `pending` claims (a previous run stopped between claim and confirm), open each job page and check whether it was submitted: "Applied" on the board → `confirm <id> '{"status": "Applied", "confirmation": "<what the page shows>"}'`; not submitted → `confirm <id> '{"status": "Failed", "notes": "not submitted; previous run interrupted"}'`. Never re-submit before this.
 4. **Dry run**: fill every form as usual, but **stop before the final Submit / Send / Apply click**, then `confirm <id> '{"status": "DryRun", "answers": {...}}'` and abandon the form cleanly. The report shows what would have been sent.
 5. Keep searching a board until `claim` reports its cap or the board runs out of fits; report any shortfall and why.
-6. **Board order** (by yield): Naukri → LinkedIn jobs → Instahyre → hackajob → Wellfound → YC → Foundit → Indeed → Glassdoor → Hirist → Cutshort → Shine → Uplers → Arc.dev → company ATS queue → NextRaise and Google Jobs (list only). Cutshort, Shine, Indeed and Hirist usually give 0–3 fits: at most 3 searches each, then move on. Foundit, Glassdoor, Uplers, Arc.dev and Google Jobs have untested playbooks: work carefully and write what you learn into their board files. If Rahul names boards, run only those.
+6. **Board order** (by yield): Naukri → LinkedIn jobs → Instahyre → hackajob → Wellfound → YC → Foundit → Indeed → Glassdoor → Hirist → Cutshort → Shine → Uplers → Arc.dev → company ATS queue → Google Jobs (list only). Cutshort, Shine, Indeed and Hirist usually give 0–3 fits: at most 3 searches each, then move on. Foundit, Glassdoor, Uplers, Arc.dev and Google Jobs have untested playbooks: work carefully and write what you learn into their board files. If Rahul names boards, run only those.
 7. **LinkedIn hiring posts** (`boards/linkedin-posts.md`) are a lead-collection pass for `/veyro-reachout`, not applications. Run it when Rahul asks for "posts" or "leads", or as part of a full sweep after LinkedIn jobs.
-8. Before every application, also check the job's state on the board: it may already say Applied (Rahul sometimes applies by hand) or be closed. Record already-applied ones as `SKIP` with note `already applied on board`.
+8. **Signed in?** Before searching a board, open its page and check you are signed in (a redirect to a login / sign-up page, or a header with "Log in" and no profile menu, means signed out).
+   - Signed in → `node bin/veyro.mjs login set <board> in "<what showed it>"`.
+   - Signed out → `node bin/veyro.mjs login set <board> out "<what showed it>"`, then `ask '{"kind":"action","text":"Sign in to <Board> in Chrome, then press Done","connector":"<board>","url":"<login page>"}' --wait 600`.
+     Exit 0 → reload, check again, `login set <board> in`, continue. Exit 3 → skip the board and say so in the report.
+   - Never type credentials, pick an account, or solve a CAPTCHA: signing in is Rahul's.
+   - Boards whose last check said signed out are left out of a UI run before it starts (the Boards page shows them).
+9. Before every application, also check the job's state on the board: it may already say Applied (Rahul sometimes applies by hand) or be closed. Record already-applied ones as `SKIP` with note `already applied on board`.
 
 ## Step 1: fit filter (before opening any form)
 

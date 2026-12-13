@@ -14,12 +14,13 @@ import { count, read } from '@/lib/db';
 import { doctorChecks } from '@/lib/doctor';
 import { ago } from '@/lib/utils';
 import { startRun } from '../actions';
+import { getLogins } from '@/lib/logins';
 
 const BOARDS: [string, string][] = [
   ['naukri', 'Naukri'], ['linkedin', 'LinkedIn'], ['instahyre', 'Instahyre'], ['wellfound', 'Wellfound'], ['yc', 'YC (Work at a Startup)'],
   ['foundit', 'Foundit'], ['indeed', 'Indeed'], ['glassdoor', 'Glassdoor'], ['hirist', 'Hirist'], ['hackajob', 'hackajob'],
   ['cutshort', 'Cutshort'], ['shine', 'Shine'], ['uplers', 'Uplers (remote)'], ['arc', 'Arc.dev (remote)'],
-  ['ats', 'Company career pages (queue)'], ['nextraise', 'NextRaise (list only)'], ['google-jobs', 'Google Jobs (list only)'],
+  ['ats', 'Company career pages (queue)'], ['google-jobs', 'Google Jobs (list only)'],
 ];
 const DEFAULT_BOARDS = new Set(['naukri', 'linkedin', 'instahyre', 'wellfound', 'yc']);
 
@@ -29,6 +30,7 @@ export default async function Runs({ searchParams }: { searchParams: SearchQ }) 
   const q = await searchParams;
   const back = backTo('/runs', q);
   const doc = await doctorChecks();
+  const logins = await getLogins();
   const total = count('SELECT COUNT(*) n FROM runs');
   const pg = paging(q, total);
   const runs = read<Run>(`SELECT id, pipeline, connector, kind, status, started_at, finished_at, dry_run, cost_usd, params_json FROM runs ORDER BY id DESC LIMIT ? OFFSET ?`, pg.size, pg.offset);
@@ -70,9 +72,15 @@ export default async function Runs({ searchParams }: { searchParams: SearchQ }) 
               <p className="text-muted-foreground">One pass per board, in your signed-in Chrome: search with the board&apos;s filters, keep only roles that fit your rules and 2–3 year band, apply to them. Each job is read once. Every submit passes the gates; when it needs you, it asks on Needs you.</p>
               <fieldset className="grid grid-cols-2 gap-1">
                 <legend className="mb-1 text-xs text-muted-foreground">Boards</legend>
-                {BOARDS.map(([id, label]) => (
-                  <label key={id} className="flex items-center gap-2"><input type="checkbox" name="boards" value={id} defaultChecked={DEFAULT_BOARDS.has(id)} /> {label}</label>
-                ))}
+                {BOARDS.map(([id, label]) => {
+                  const out = logins[id]?.state === 'out';
+                  return (
+                    <label key={id} className={`flex items-center gap-2 ${out ? 'text-muted-foreground' : ''}`} title={out ? 'Not signed in: sign in on Boards first' : undefined}>
+                      <input type="checkbox" name="boards" value={id} defaultChecked={DEFAULT_BOARDS.has(id) && !out} disabled={out} /> {label}
+                      {out && <span className="text-xs text-destructive">not signed in</span>}
+                    </label>
+                  );
+                })}
               </fieldset>
               <label className="block space-y-1"><span className="text-xs text-muted-foreground">Cap per board</span><Input name="cap" type="number" min={1} max={50} defaultValue={10} className="w-full" /></label>
               <label className="space-y-1"><span className="text-xs text-muted-foreground">Model</span>

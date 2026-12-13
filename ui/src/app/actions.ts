@@ -58,7 +58,7 @@ export async function setStatus(form: FormData) {
 }
 
 // ---- runs ----
-const BOARDS = ['naukri', 'linkedin', 'instahyre', 'wellfound', 'yc', 'foundit', 'indeed', 'glassdoor', 'hirist', 'hackajob', 'cutshort', 'shine', 'uplers', 'arc', 'ats', 'nextraise', 'google-jobs'];
+const BOARDS = ['naukri', 'linkedin', 'instahyre', 'wellfound', 'yc', 'foundit', 'indeed', 'glassdoor', 'hirist', 'hackajob', 'cutshort', 'shine', 'uplers', 'arc', 'ats', 'google-jobs'];
 export async function startRun(form: FormData) {
   const pipeline = str(form, 'pipeline');
   let params: Record<string, unknown> = {};
@@ -166,6 +166,33 @@ export async function checkChrome(form: FormData) {
     if (!ext) throw new Error('Claude Code is not installed, so the extension could not be checked');
     if (!ext.ok) throw new Error(`Claude in Chrome extension: ${ext.detail}. ${ext.fix ?? ''}`);
     return `Claude in Chrome extension: ${ext.detail}`;
+  });
+}
+
+// ---- sign-in checklist ----
+export async function markSignedIn(form: FormData) {
+  await act(form, async () => {
+    await veyro(['login', 'set', str(form, 'board'), 'in', 'marked by Rahul in the UI']);
+    return `${str(form, 'label') || str(form, 'board')}: marked signed in. The run checks again when it opens the board.`;
+  });
+}
+
+export async function markSignedOut(form: FormData) {
+  await act(form, async () => {
+    await veyro(['login', 'set', str(form, 'board'), 'out', 'marked by Rahul in the UI']);
+    return `${str(form, 'label') || str(form, 'board')}: marked signed out; Scan & Apply leaves it out`;
+  });
+}
+
+// One short Haiku session opens each board's signed-in page in Chrome (a minute or two for all of them).
+export async function checkSignIns(form: FormData) {
+  await act(form, async () => {
+    const boards = form.getAll('board').map(String).filter(Boolean);
+    const r = await veyroJson<{ error?: string; results: Record<string, { state: string }> }>(['login', 'check', ...boards], undefined, 900_000);
+    if (r.error) throw new Error(`Sign-in check failed: ${r.error}`);
+    const by = (st: string) => Object.entries(r.results).filter(([, v]) => v.state === st).map(([k]) => k);
+    const parts = [['signed in', by('in')], ['signed out', by('out')], ['unclear', by('unknown')]] as const;
+    return parts.filter(([, l]) => l.length).map(([k, l]) => `${k}: ${l.join(', ')}`).join(' · ') || 'No boards checked';
   });
 }
 

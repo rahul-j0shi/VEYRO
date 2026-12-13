@@ -21,7 +21,8 @@ const NAV = [
 export function needsYouCount() {
   try {
     return count(`SELECT COUNT(*) n FROM prompts WHERE status = 'waiting'`)
-      + count(`SELECT COUNT(*) n FROM open_questions WHERE answer IS NULL`);
+      + count(`SELECT COUNT(*) n FROM open_questions WHERE answer IS NULL`)
+      + count(`SELECT COUNT(*) n FROM settings WHERE key LIKE 'login:%' AND value LIKE '%"state":"out"%'`);
   } catch {
     return 0;
   }

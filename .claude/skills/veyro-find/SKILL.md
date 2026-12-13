@@ -19,11 +19,11 @@ node bin/veyro.mjs queue --limit 20           # what's ready to apply, best firs
 
 - The ATS scan reads `profile/portals.yml` (companies, title filter, age limit) and reuses the HTTP cache, so only new postings cost anything. The YC refresh reuses cached company pages and fetches new ones.
 - Screening is free (titles, the 2–3 year band, pay under the floor, pinned remote, sponsorship). Triage costs about $0.009 per job on Haiku: keep `--triage-limit` in proportion to what Rahul will actually apply to.
-- Job boards (LinkedIn, Naukri, Cutshort, ...) are searched and applied to in one pass by `/veyro-apply` ("Scan & Apply"), so each job is read once. Only list-only sources (NextRaise, Google Jobs) are scanned here: see **Board scan** below.
+- Job boards (LinkedIn, Naukri, Cutshort, ...) are searched and applied to in one pass by `/veyro-apply` ("Scan & Apply"), so each job is read once. Only the list-only source (Google Jobs) is scanned here: see **Board scan** below.
 
 ## Board scan (list-only sources, Claude in Chrome)
 
-For sources where nothing can be applied to in place (NextRaise, Google Jobs), started from the Boards page
+For a source where nothing can be applied to in place (Google Jobs), started from the Boards page
 ("Scan") or `veyro agent start find '{"connector": "<board>"}'`. Job boards with in-platform apply don't use
 this: their scan happens inside Apply's one pass. A scan never applies, claims, messages or connects.
 Spend tokens the way `/veyro-apply` Step 2 does: filtered search URLs, cards read by a small script as

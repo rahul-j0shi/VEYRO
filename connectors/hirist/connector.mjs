@@ -7,6 +7,7 @@ export default defineConnector({
   label: 'Hirist',
   requiresLogin: true,
   loginUrl: 'https://www.hirist.tech',
+  loginCheckUrl: 'https://www.hirist.tech/profile', // opens only when signed in
   resumeMode: 'profile',
   find: agent({ playbook, actor: 'claude-in-chrome' }),
   apply: agent({ playbook, actor: 'claude-in-chrome' }),

@@ -324,7 +324,7 @@ test('boards: every board is shown and the queue respects the experience band', 
   const above = live().prepare(`SELECT COUNT(*) n FROM listings WHERE status = 'fit' AND min_years > ?`).get(band.max).n;
   assert.equal(above, 0, `fit roles asking more than ${band.max} yrs`);
   await go('/boards');
-  for (const id of ['ats', 'yc', 'naukri', 'linkedin', 'instahyre', 'wellfound', 'foundit', 'indeed', 'glassdoor', 'hirist', 'hackajob', 'cutshort', 'shine', 'uplers', 'arc', 'nextraise', 'google-jobs']) {
+  for (const id of ['ats', 'yc', 'naukri', 'linkedin', 'instahyre', 'wellfound', 'foundit', 'indeed', 'glassdoor', 'hirist', 'hackajob', 'cutshort', 'shine', 'uplers', 'arc', 'google-jobs']) {
     await page.getByTestId(`board-${id}`).waitFor();
   }
   const ats = live().prepare(`SELECT COUNT(*) n FROM listings WHERE connector = 'ats'`).get().n;
@@ -356,9 +356,36 @@ test('board page: tabs count the DB, filters keep the tab, Scan and Apply are th
   await go('/boards/yc');
   await page.getByRole('button', { name: 'Refresh' }).waitFor();
   await page.getByRole('button', { name: 'Apply', exact: true }).waitFor();
-  await go('/boards/nextraise');
+  await go('/boards/google-jobs');
   await page.getByRole('button', { name: 'Scan', exact: true }).waitFor();
   assert.equal(await page.getByRole('button', { name: /Apply/ }).count(), 0);
+});
+
+test('sign-in checklist: a signed-out board blocks Scan & Apply until marked signed in', async () => {
+  const key = 'login:shine';
+  const value = () => live().prepare('SELECT value FROM settings WHERE key = ?').get(key)?.value ?? null;
+  const original = value();
+  try {
+    cli('login', 'set', 'shine', 'out', 'e2e test');
+    await go('/boards');
+    await page.getByTestId('signin-checklist').waitFor();
+    const card = page.getByTestId('board-shine');
+    await card.getByText('not signed in', { exact: true }).waitFor();
+    assert.ok(await card.getByRole('button', { name: 'Scan & Apply' }).isDisabled());
+    await go('/runs');
+    assert.ok(await page.locator('input[name="boards"][value="shine"]').isDisabled(), 'Runs leaves a signed-out board unpickable');
+    await go('/boards/shine');
+    await page.getByTestId('signed-out-note').waitFor();
+    assert.ok(await page.getByRole('button', { name: 'Scan & Apply' }).isDisabled());
+    await page.getByTestId('signin-shine').getByRole('button', { name: "I've signed in" }).click();
+    await until(() => JSON.parse(value() ?? '{}').state === 'in', 15_000);
+    await page.getByText(/marked signed in/).waitFor();
+    assert.ok(await page.getByRole('button', { name: 'Scan & Apply' }).isEnabled());
+    assert.equal(await page.getByTestId('signed-out-note').count(), 0);
+  } finally {
+    if (original) cli('set', key, original);
+    else cli('unset', key);
+  }
 });
 
 test('no page logs a console error', async () => {

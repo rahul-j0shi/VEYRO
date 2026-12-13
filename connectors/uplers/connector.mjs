@@ -7,6 +7,7 @@ export default defineConnector({
   label: 'Uplers (remote, India talent)',
   requiresLogin: true,
   loginUrl: 'https://talent.uplers.com',
+  loginCheckUrl: 'https://talent.uplers.com/', // opens only when signed in
   resumeMode: 'profile',
   find: agent({ playbook, actor: 'claude-in-chrome' }),
   apply: agent({ playbook, actor: 'claude-in-chrome' }),

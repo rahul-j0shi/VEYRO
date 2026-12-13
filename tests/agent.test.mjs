@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { openDb } from '../core/db.mjs';
 import { startUiRun, stopUiRun, reapDeadRuns, kindFor } from '../pipelines/agent.mjs';
 import { ask } from '../core/prompts.mjs';
+import { setLogin } from '../core/logins.mjs';
 
 const freshDb = () => openDb(join(mkdtempSync(join(tmpdir(), 'veyro-')), 'test.db'));
 const agentRow = (db, pid) => Number(db.prepare(`INSERT INTO runs (pipeline, started_at, kind, pid, status) VALUES ('apply', '2026-01-01', 'agent', ?, 'running')`).run(pid).lastInsertRowid);
@@ -15,6 +16,14 @@ test('start validates the pipeline and the boards', () => {
   const db = freshDb();
   assert.throws(() => startUiRun(db, 'import'), /can't start "import"/);
   assert.throws(() => startUiRun(db, 'apply', { boards: ['not-a-board'] }), /at least one board/);
+});
+
+test('a board marked signed out cannot be scanned or applied to', () => {
+  const db = freshDb();
+  setLogin(db, 'naukri', 'out', { detail: 'redirected to login' });
+  setLogin(db, 'linkedin', 'out');
+  assert.throws(() => startUiRun(db, 'apply', { boards: ['naukri', 'linkedin'] }), /not signed in to naukri, linkedin, so it can't scan & apply/);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM runs').get().n, 0);
 });
 
 test('only one agent run at a time', () => {

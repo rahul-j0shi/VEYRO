@@ -7,6 +7,7 @@ export default defineConnector({
   label: 'Cutshort',
   requiresLogin: true,
   loginUrl: 'https://cutshort.io/profile/all-jobs',
+  loginCheckUrl: 'https://cutshort.io/profile/all-jobs', // opens only when signed in
   resumeMode: 'profile',
   find: agent({ playbook, actor: 'claude-in-chrome' }),
   apply: agent({ playbook, actor: 'claude-in-chrome' }),

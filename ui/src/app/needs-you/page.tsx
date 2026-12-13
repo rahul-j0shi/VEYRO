@@ -12,6 +12,8 @@ import { read } from '@/lib/db';
 import { ago } from '@/lib/utils';
 import { answerQuestion, setProfileValues } from '../actions';
 import { fieldGroup, fieldLabel } from '@/lib/fields';
+import { SignInChecklist } from '@/components/sign-in-checklist';
+import { getLogins } from '@/lib/logins';
 
 export default async function NeedsYou({ searchParams }: { searchParams: Search }) {
   const q = await searchParams;
@@ -22,7 +24,9 @@ export default async function NeedsYou({ searchParams }: { searchParams: Search 
   const me = await veyroJson<{ ask: string[] }>(['me']);
   const blocked = read<{ id: number; company: string; role: string; status: string; notes: string }>(
     `SELECT id, company_name AS company, role, status, notes FROM applications WHERE status IN ('NeedsInput','NeedsConsent','Failed') ORDER BY updated_at DESC LIMIT 50`);
-  const nothing = !prompts.length && !questions.length && !me.ask.length && !blocked.length;
+  const logins = Object.values(await getLogins());
+  const signIn = logins.filter((l) => l.state !== 'in').length;
+  const nothing = !prompts.length && !questions.length && !me.ask.length && !blocked.length && !signIn;
 
   return (
     <>
@@ -36,6 +40,8 @@ export default async function NeedsYou({ searchParams }: { searchParams: Search 
           <div className="space-y-3">{prompts.map((p) => <PromptCard key={p.id} p={p} back={back} />)}</div>
         </section>
       )}
+
+      {signIn > 0 && <section className="mb-8"><SignInChecklist logins={logins} back={back} only="missing" /></section>}
 
       {me.ask.length > 0 && (
         <section className="mb-8">

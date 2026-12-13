@@ -52,7 +52,6 @@ export function connectorForUrl(url) {
     [/cutshort\.io/, 'cutshort'],
     [/wellfound\.com|angel\.co/, 'wellfound'],
     [/shine\.com/, 'shine'],
-    [/nextraise\./, 'nextraise'],
     [/foundit\.in|monsterindia\./, 'foundit'],
     [/glassdoor\./, 'glassdoor'],
     [/uplers\.com/, 'uplers'],
