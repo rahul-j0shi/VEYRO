@@ -100,6 +100,48 @@ const commands = {
     if (!r.ok) process.exitCode = 3;
   },
 
+  // veyro cold import <file.json>
+  //   [{company_id, tier, fit, evidence, core:{role, hook, open, believe?, done, bring[], gap?, new_domain?, logistics}}]
+  //   -> company_research, and one email_cold per published address, rendered for that reader
+  //   (core/cold-email.mjs). Existing drafts are re-rendered; anything already sent is left alone.
+  async cold() {
+    const [action, file] = argv;
+    if (action !== 'import' || !file) throw new Error('usage: veyro cold import <file.json>');
+    const { renderCold } = await import('../core/cold-email.mjs');
+    const items = JSON.parse(readFileSync(file, 'utf8'));
+    withDb((db) => {
+      const out = [];
+      for (const it of items) {
+        const c = db.prepare('SELECT id, name, extra_json FROM companies WHERE id = ?').get(it.company_id);
+        if (!c) { out.push({ company_id: it.company_id, error: 'no company' }); continue; }
+        const founders = JSON.parse(c.extra_json || '{}').yc?.founders ?? [];
+        const r = db.prepare('SELECT target_url FROM company_research WHERE company_id = ?').get(c.id);
+        if (it.fit) db.prepare(`INSERT INTO company_research (company_id, fit_summary, evidence_json, researched_at) VALUES (?,?,?,?)
+          ON CONFLICT (company_id) DO UPDATE SET fit_summary = excluded.fit_summary, evidence_json = excluded.evidence_json, researched_at = excluded.researched_at`)
+          .run(c.id, `[${it.tier ?? ''}] ${it.fit}`.trim(), JSON.stringify(it.evidence ?? []), new Date().toISOString());
+        if (!it.core) { out.push({ company: c.name, drafts: 0, note: 'research only' }); continue; }
+        const addrs = db.prepare(`SELECT email, kind, person_name FROM company_contacts WHERE company_id = ? AND status = 'found'`).all(c.id);
+        let made = 0, updated = 0;
+        for (const a of addrs) {
+          const m = renderCold(it.core, c.name, a, founders);
+          const prev = db.prepare(`SELECT id, status FROM outreach WHERE lower(target_address) = lower(?) AND kind = 'email_cold' ORDER BY id DESC LIMIT 1`).get(a.email);
+          if (prev && prev.status !== 'drafted' && prev.status !== 'needs_you') continue;
+          if (prev) {
+            db.prepare('UPDATE outreach SET subject = ?, body_md = ?, target_name = ?, company_id = ? WHERE id = ?').run(m.subject, m.body, m.target_name, c.id, prev.id);
+            updated++;
+            continue;
+          }
+          const id = recordOutreach(db, { kind: 'email_cold', target: a.email, name: m.target_name, company: c.name,
+            url: r?.target_url ?? undefined, subject: m.subject, body: m.body, resume: it.resume, status: 'drafted' });
+          db.prepare('UPDATE outreach SET company_id = ? WHERE id = ?').run(c.id, id);
+          made++;
+        }
+        out.push({ company: c.name, addresses: addrs.length, drafts: made, updated });
+      }
+      print(out);
+    });
+  },
+
   // veyro dossier import <file.json>
   //   [{company_id, fit, evidence:[{jd_asks,rahul_did,source}], subject, body, resume, tier}] ->
   //   company_research updated, and one drafted email_cold per published address of the company.
@@ -130,6 +172,25 @@ const commands = {
       }
       print(out);
     });
+  },
+
+  // veyro harvest <yc slug> [...]  (or --file slugs.txt)
+  //   YC company + postings + JDs (pipelines/yc-harvest.mjs), then published emails (pipelines/contacts.mjs)
+  async harvest() {
+    const slugs = argv[0] === '--file' ? readFileSync(argv[1], 'utf8').split(/\s+/).filter(Boolean) : argv;
+    if (!slugs.length) throw new Error('usage: veyro harvest <yc slug> [...] | harvest --file slugs.txt');
+    const { harvestYc } = await import('../pipelines/yc-harvest.mjs');
+    const { crawlCompany } = await import('../pipelines/contacts.mjs');
+    const db = openDb();
+    try {
+      for (const slug of slugs) {
+        const h = await harvestYc(db, slug);
+        const c = h.id ? await crawlCompany(db, h.id, { log: () => {} }).catch((e) => ({ error: String(e) })) : null;
+        console.log(JSON.stringify({ ...h, emails: c?.found ?? [], crawl_error: c?.error ?? null }));
+      }
+    } finally {
+      db.close();
+    }
   },
 
   // veyro contacts crawl <company id|name> [...] | contacts list <company id|name>
