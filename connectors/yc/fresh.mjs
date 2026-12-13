@@ -9,7 +9,7 @@ import { regionOf, parseYearsRange, ageToDate } from '../../core/listing-utils.m
 
 const BASE = 'https://www.ycombinator.com';
 const UA = 'Mozilla/5.0 (X11; Linux x86_64) VEYRO personal job search';
-const DELAY_MS = 1500;
+const DELAY_MS = 2500;
 
 // Pages for Rahul's roles (engineering: backend, data, AI) and places (India, remote).
 export const FRESH_PAGES = [
@@ -36,10 +36,17 @@ export function pageProps(body) {
 }
 
 async function fetchProps(path) {
-  const r = await fetch(`${BASE}/${path.replace(/^\//, '')}`, { headers: { 'User-Agent': UA } });
-  if (r.status === 404) return null;
-  if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`);
-  return pageProps(await r.text());
+  // 429 is YC's rate limit: back off (20 s, 40 s, 60 s) and try again before giving up.
+  for (let attempt = 0; ; attempt++) {
+    const r = await fetch(`${BASE}/${path.replace(/^\//, '')}`, { headers: { 'User-Agent': UA } });
+    if (r.status === 404) return null;
+    if (r.status === 429 && attempt < 3) {
+      await sleep(20_000 * (attempt + 1));
+      continue;
+    }
+    if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`);
+    return pageProps(await r.text());
+  }
 }
 
 // A /jobs posting (+ its job page, when we have it) -> a listing row.

@@ -47,12 +47,12 @@ JD>>>
 Reply with exactly one line:
 TRIAGE: <PASS|MARGINAL|FAIL|SKIP> | <Company> | <Role> | <X.X>/5 | <one-sentence reason>`;
 
-export function eligible(db, limit) {
+export function eligible(db, limit, connector = null) {
   return db.prepare(`SELECT l.id, l.url, l.company_name, l.title, l.location, l.salary_text, l.jd_text FROM listings l
-    WHERE l.status = 'seen'
+    WHERE l.status = 'seen' AND (? IS NULL OR l.connector = ?)
       AND EXISTS (SELECT 1 FROM screenings s WHERE s.listing_id = l.id AND s.stage = 'prefilter' AND s.verdict IN ('KEEP','STRETCH'))
       AND NOT EXISTS (SELECT 1 FROM screenings s WHERE s.listing_id = l.id AND s.stage = 'triage' AND s.verdict != 'NOFETCH')
-    ORDER BY COALESCE(substr(l.posted_at, 1, 10), substr(l.first_seen_at, 1, 10)) DESC, l.region = 'india' DESC, l.region = 'remote' DESC LIMIT ?`).all(limit);
+    ORDER BY COALESCE(substr(l.posted_at, 1, 10), substr(l.first_seen_at, 1, 10)) DESC, l.region = 'india' DESC, l.region = 'remote' DESC LIMIT ?`).all(connector, connector, limit);
 }
 
 // Plain fetch first; pages that only render in a browser (Wellfound, startup.jobs, ...)
@@ -82,11 +82,11 @@ function ask(prompt, model, cwd) {
   });
 }
 
-export async function triage(db, { limit = 50, workers = 2, model = 'haiku', log = console.error } = {}) {
+export async function triage(db, { limit = 50, workers = 2, model = 'haiku', connector = null, log = console.error } = {}) {
   const brief = readFileSync(join(PROFILE_DIR, 'modes', '_brief.md'), 'utf8');
   const r = rules();
   const cwd = mkdtempSync(join(tmpdir(), 'veyro-triage-'));
-  const queue = eligible(db, limit);
+  const queue = eligible(db, limit, connector);
   const counts = { PASS: 0, MARGINAL: 0, FAIL: 0, SKIP: 0, NOFETCH: 0, ERROR: 0 };
   const save = db.prepare(`INSERT INTO screenings (listing_id, stage, verdict, score, reason, model, created_at) VALUES (?, 'triage', ?, ?, ?, ?, ?)`);
   let stop = false;
