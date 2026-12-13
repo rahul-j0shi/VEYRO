@@ -88,11 +88,16 @@ When the run was started from the UI (the prompt names an existing run id and
 
 ## Step 1: fit filter (before opening any form)
 
-**Lean towards applying.** A board's own match warning ("may not match", "low match", "you may not meet the
-requirements") is never a reason to skip by itself: judge with the rules below. A role in the band whose core
-stack mostly matches gets an application, even when a few listed skills are missing. Skip only for a hard miss:
-a mandatory core skill Rahul has never used (e.g. CUDA training, ASR/TTS, firmware, ERP internals), 4+ years,
-fresher-only, frontend-only, or the location/visa rules below.
+**Apply whenever there is any chance; skip only when there is none.** Rahul's rule: chances can be small but
+never zero, so attempt it. A board's own match warning ("may not match", "low match", "you may not meet the
+requirements") is never a reason to skip: judge yourself. Missing or unfamiliar skills, a "Senior" title, or
+more years than he has (within the band) are not reasons to skip; lead the note with what does match.
+Skip only for a zero chance:
+- the posting is closed or no longer accepting applications;
+- he legally can't take it: US citizens / green card only, a security clearance, or an abroad role that says it
+  won't sponsor;
+- a different discipline entirely (sales, marketing, design, operations, legal, recruiting, hardware);
+- a VEYRO gate refuses it (cooldown, cap, kill switch) or the code-enforced experience band drops it.
 
 Read the JD, not just the card: cards and JDs often disagree.
 
@@ -101,7 +106,7 @@ Read the JD, not just the card: cards and JDs often disagree.
 - **AI Engineer**: GenAI, LLM, applied AI, agents, RAG, AI platform
 - **Backend Engineer**: SDE / Software Engineer with a backend stack (Python, Java, Go, TypeScript/Node accepted when not frontend-only), platform engineer, integration engineer
 - Adjacent, also fine: ML engineer with LLM-serving/infra focus, MLOps, forward-deployed / solutions engineer with heavy coding, founding engineer
-- Levels: SDE-1, SDE-2, Engineer / Engineer II, and "Senior" titles whose JD asks ≤ 3 years
+- Levels: SDE-1, SDE-2, Engineer / Engineer II, and "Senior" titles whose experience ask overlaps the band (a 3+ "Senior" role is in)
 
 **Experience band: 2–3 years** (`veyro me` → `targets.experience_band`). Search, keep and apply only where the
 experience the posting asks for **overlaps 2–3 years**. Read the JD body, not just the card: they often disagree.
@@ -119,11 +124,9 @@ experience the posting asks for **overlaps 2–3 years**. Read the JD body, not 
 - Frontend-only, mobile-only, QA/SDET/test automation, DevOps/SRE/infra-only, production support / L1–L2, data analyst / BI-only, non-tech roles
 - Management (EM, Director, Head of) and Staff / Principal / Architect titles
 - Stated comp ceiling below `compensation.minimum_lpa` (India). Unstated comp is fine.
-- Core stack Rahul hasn't used in production when it's mandatory (Spark/Databricks/Snowflake-heavy data roles, Rust/C++-only, .NET-only, PHP-only)
 - IT services / body-shop / staffing-agency contract roles with no named client; training-and-hire, part-time, annotation / "AI training" gigs; recruiter self-posts; job-seekers' posts
-- Anything in `profile/config/cv-facts.json` → `forbidden_phrases` that the JD makes mandatory (e.g. "must have led a team", "Kubernetes required")
 
-**Not blockers** (apply, and note it): "immediate joiner" roles (Rahul can join early without a relieving letter; answer per the bank), "max 30 days notice".
+**Not blockers** (apply, and note it): a mandatory skill or stack Rahul hasn't used (Spark, CUDA, speech AI, Rust, ...; lead the note with what does match and never claim the missing skill, `cv-facts.json` → `forbidden_phrases` still applies to what he says), a "Senior" title, YC's "may not match" banner, "immediate joiner" roles (Rahul can join early without a relieving letter; answer per the bank), "max 30 days notice".
 
 **Then `veyro check`** (a cheap pre-screen before filling a form; `claim` re-checks at the end). Exit 3 → skip; record nothing new.
 
