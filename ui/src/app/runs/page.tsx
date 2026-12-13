@@ -39,7 +39,7 @@ export default async function Runs({ searchParams }: { searchParams: SearchQ }) 
 
   return (
     <>
-      <PageTitle title="Runs" sub="Start work here and watch it live. Find runs as code; Apply and Reach-out run a background Claude session." />
+      <PageTitle title="Runs" sub="Start work here and watch it live. Find runs as code. Scan & Apply and Reach-out open a Claude Code window (approve Claude in Chrome there once); their progress and questions show here." />
       <Flash q={q} />
       {running && (
         <Link href={`/runs/${running.id}`} className="mb-4 block rounded-lg border border-primary/50 bg-primary/10 p-3 text-sm text-primary">
