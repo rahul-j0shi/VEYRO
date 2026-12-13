@@ -7,9 +7,12 @@ const OFF_ROUTE = /^(report|legal|privacy|dpo|gdpr|billing|security|press|media|
 const HIRING = /^(careers|career|jobs|hiring|talent|recruit|recruiting|recruitment|people|hr|apply)([._+-].*)?$/i;
 const NOT_A_NAME = /^(contact|hello|hi|hey|info|team|founders|admin|office|ops|tech|dev|engineering|eng|mail|enquiries|inquiries|questions|general)$/i;
 
+// inboxes like customerprivacy@, privacyappeals@, arbitration-opt-out@ aren't for hiring either
+const OFF_ROUTE_ANY = /privacy|legal|security|support|billing|abuse|compliance|accessibility|arbitration|opt-?out|unsubscribe|dpo|gdpr|^pr$/i;
+
 export function recipientKind(email, kind) {
   const local = email.split('@')[0];
-  if (OFF_ROUTE.test(local)) return 'off_route';
+  if (OFF_ROUTE.test(local) || OFF_ROUTE_ANY.test(local)) return 'off_route';
   if (HIRING.test(local)) return 'hiring';
   return kind === 'person' && !NOT_A_NAME.test(local) ? 'person' : 'team';
 }
@@ -20,9 +23,13 @@ export function firstName(contact, founders = []) {
   const local = contact.email.split('@')[0].toLowerCase();
   const fromName = (contact.person_name || '').trim().split(/\s+/)[0];
   if (fromName && /^[A-Za-z][A-Za-z'-]{1,20}$/.test(fromName) && !NOT_A_NAME.test(fromName)) return cap(fromName);
-  const f = founders.find((x) => x.name && x.name.split(/\s+/)[0].toLowerCase() === local);
+  // a founder's first name, or their full name run together (arthurbenjamin@)
+  const f = founders.find((x) => x.name && [x.name.split(/\s+/)[0], x.name.replace(/[^a-z]/gi, '')].some((n) => n.toLowerCase() === local));
   if (f) return f.name.split(/\s+/)[0];
   if (/^[a-z]{3,12}$/.test(local) && !NOT_A_NAME.test(local)) return cap(local);
+  // first.last@ gives the first name
+  const dotted = local.match(/^([a-z]{3,12})[._]([a-z]{2,20})$/);
+  if (dotted && !NOT_A_NAME.test(dotted[1])) return cap(dotted[1]);
   return null;
 }
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();

@@ -28,3 +28,10 @@ test('a non-founder person is asked to forward; a founder is not', () => {
   assert.match(renderCold(core, 'Acme', { email: 'sam@acme.io', kind: 'person' }, founders).body, /forward to whoever owns it/);
   assert.doesNotMatch(renderCold(core, 'Acme', { email: 'jane@acme.io', kind: 'person' }, founders).body, /forward to whoever owns it/);
 });
+
+test('policy inboxes are off-route; dotted and run-together names resolve from evidence', () => {
+  for (const e of ['customerprivacy@acme.io', 'privacyappeals@acme.io', 'arbitration-opt-out@acme.io', 'accessibility-feedback@acme.io', 'pr@acme.io'])
+    assert.equal(recipientKind(e, 'person'), 'off_route', e);
+  assert.equal(firstName({ email: 'jane.doe@acme.io' }), 'Jane');
+  assert.equal(firstName({ email: 'janedoe@acme.io' }, founders), 'Jane');
+});
