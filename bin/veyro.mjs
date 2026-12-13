@@ -265,7 +265,7 @@ const commands = {
     const { find } = await import('../pipelines/run.mjs');
     const db = openDb();
     try {
-      print(await find(db, { connector: f.connector, offline: Boolean(f.offline), triage: !f['no-triage'], triageLimit: Number(f['triage-limit'] ?? 50) }));
+      print(await find(db, { connector: f.connector ?? f._[0], offline: Boolean(f.offline), triage: !f['no-triage'], triageLimit: Number(f['triage-limit'] ?? 50) }));
     } finally {
       db.close();
     }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { inBand, bandOf, DEFAULT_BAND } from '../core/band.mjs';
+import { inBand, bandOf, payMaxInr, DEFAULT_BAND } from '../core/band.mjs';
 import { parseYearsRange } from '../core/listing-utils.mjs';
 import { judge, screenBand } from '../core/screen.mjs';
 import { openDb } from '../core/db.mjs';
@@ -75,4 +75,25 @@ test('board passes record every job they see; out-of-band cards become skips', (
   assert.equal(row('https://n.test/3').skip_reason, 'off-stack: Java-only');
   assert.deepEqual(recordListings(db, [{ connector: 'naukri', url: 'https://n.test/1', years: '2-5 Yrs', status: 'fit' }]).updated, 1);
   assert.throws(() => recordListings(db, [{ url: 'x' }]), /url and connector/);
+});
+
+test('pay parsing: lakh, million, thousand, plain rupees', () => {
+  assert.equal(payMaxInr('₹15L – ₹22L'), 2_200_000);
+  assert.equal(payMaxInr('₹1M - ₹2.5M INR'), 2_500_000);
+  assert.equal(payMaxInr('15-20 LPA'), 2_000_000);
+  assert.equal(payMaxInr('800000-1200000 INR'), 1_200_000);
+  assert.equal(payMaxInr('₹800K'), 800_000);
+  assert.equal(payMaxInr('$120K - $150K'), null);
+  assert.equal(payMaxInr(null), null);
+});
+
+test('below the band still counts when the pay beats the current CTC', () => {
+  const band = bandOf({ targets: { experience_band: { min: 2, max: 3, below_ok_if_pays_above_current: true } }, compensation: { current_ctc_lpa: 7.5 } });
+  assert.equal(band.belowOkAboveInr, 750_000);
+  assert.ok(inBand(0, 1, band, '₹10L – ₹25L').ok);
+  assert.ok(!inBand(0, 1, band, '₹4L – ₹6L').ok);
+  assert.ok(!inBand(0, 1, band, null).ok, 'unknown pay stays out');
+  assert.ok(!inBand(5, null, band, '₹40L – ₹60L').ok, 'above the band stays out whatever the pay');
+  assert.ok(!inBand(0, 1, DEFAULT_BAND, '₹10L – ₹25L').ok, 'rule off by default');
+  assert.equal(judge({ title: 'Graduate Trainee - Backend', salary_text: '₹10L – ₹25L', min_years: 0, max_years: 1 }, { band }).verdict, 'KEEP');
 });

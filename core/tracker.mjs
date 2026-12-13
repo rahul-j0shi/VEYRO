@@ -150,7 +150,7 @@ export function recordListings(db, items, band = DEFAULT_BAND, runId = null) {
     for (const it of items) {
       if (!it.url || !it.connector) throw new Error('each listing needs url and connector');
       const range = parseYearsRange(it.years);
-      const b = inBand(it.min_years ?? range.min, it.max_years ?? range.max, band);
+      const b = inBand(it.min_years ?? range.min, it.max_years ?? range.max, band, it.salary ?? null);
       let status = ['fit', 'maybe', 'skip', 'seen'].includes(it.status) ? it.status : 'seen';
       let reason = it.reason ?? null;
       if (!b.ok && status !== 'skip') {

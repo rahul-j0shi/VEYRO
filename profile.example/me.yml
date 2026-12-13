@@ -184,6 +184,7 @@ targets:
   experience_band:
     min: 2
     max: 3
+    below_ok_if_pays_above_current: true   # a junior / fresher role still counts when its pay beats compensation.current_ctc_lpa
   roles: ["Data Engineer", "AI Engineer", "Backend Engineer"]
   adjacent: ["ML / LLM Infrastructure Engineer", "MLOps", "Integration Engineer", "Forward Deployed Engineer (heavy coding)"]
   company_preference: ""

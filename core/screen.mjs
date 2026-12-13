@@ -2,7 +2,7 @@
 // modes/_brief.md). Uses only what a scan already knows: title, location,
 // salary text, stated minimum years. DROP -> skip; KEEP / STRETCH -> on to triage.
 import { now } from './db.mjs';
-import { inBand, DEFAULT_BAND } from './band.mjs';
+import { inBand, payMaxInr, paysAboveCurrent, DEFAULT_BAND } from './band.mjs';
 import { regionOf } from './listing-utils.mjs';
 
 const DROP_TITLE = /\b(staff|principal|director|head|vp|vice president|chief|manager|lead|intern|internship|front[- ]?end|ios|android|mobile|designer|qa|sdet|test engineer|recruit(er|ing)?|sales|account executive|support|marketing|devrel|developer advocate|hardware|electrical|mechanical|firmware|embedded|robot(ics)?|fpga|asic|analyst|quant(itative)?|researcher|scientist|phd|sde[ -]?(iii|3|iv|4)|senior staff|devops|site reliability|sre|security engineer|solutions? architect|architect|customer success|legal|kotlin)\b/i;
@@ -15,23 +15,15 @@ const REMOTE = /remote|anywhere|worldwide/i;
 const OPEN_REMOTE = /remote\s*[-(:,]?\s*(asia|apac|global|worldwide|anywhere)/i;
 const PINNED_REMOTE = /remote\s*[-(:,]\s*(?!india|worldwide|global|anywhere|apac|asia)[a-z]|\b(us|usa|united states|uk|eu|emea|europe|canada)[ -]remote/i;
 
-function inrMax(s) {
-  if (!s || !/INR|₹|LPA/i.test(s)) return null;
-  const nums = (s.replace(/,/g, '').match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
-  if (!nums.length) return null;
-  const max = Math.max(...nums);
-  return /LPA|lakh/i.test(s) ? max * 100_000 : max;
-}
-
 /** @returns {{verdict: 'KEEP'|'STRETCH'|'DROP', reason: string}} */
 export function judge({ title = '', location = '', salary_text = '', min_years = null, max_years = null }, { minimumInr = 1_500_000, band = DEFAULT_BAND } = {}) {
   const t = DROP_TITLE.exec(title);
   if (t) return { verdict: 'DROP', reason: `title: ${t[0]}` };
-  if (FRESHER.test(title)) return { verdict: 'DROP', reason: 'title: fresher / entry programme' };
+  if (FRESHER.test(title) && !paysAboveCurrent(salary_text, band)) return { verdict: 'DROP', reason: 'title: fresher / entry programme' };
   const y = min_years ?? null;
-  const b = inBand(y, max_years, band);
+  const b = inBand(y, max_years, band, salary_text);
   if (!b.ok) return { verdict: 'DROP', reason: b.reason };
-  const pay = inrMax(salary_text);
+  const pay = payMaxInr(salary_text);
   if (pay !== null && pay < minimumInr) return { verdict: 'DROP', reason: `salary ${salary_text} below floor` };
 
   const notes = [];
@@ -76,23 +68,26 @@ export function screenBand(db, band = DEFAULT_BAND) {
       counts.pinned_remote++;
     }
   }
-  const active = db.prepare(`SELECT id, min_years, max_years FROM listings WHERE status IN ('new','seen','fit','maybe')
+  const active = db.prepare(`SELECT id, min_years, max_years, salary_text FROM listings WHERE status IN ('new','seen','fit','maybe')
     AND (min_years IS NOT NULL OR max_years IS NOT NULL)`).all();
   const out = db.prepare(`UPDATE listings SET status = 'skip', skip_reason = ? WHERE id = ?`);
   const note = db.prepare(`INSERT INTO screenings (listing_id, stage, verdict, reason, created_at) VALUES (?, 'prefilter', 'DROP', ?, ?)`);
   for (const l of active) {
-    const b = inBand(l.min_years, l.max_years, band);
+    const b = inBand(l.min_years, l.max_years, band, l.salary_text);
     if (!b.ok) {
       out.run(`band: ${b.reason}`, l.id);
       note.run(l.id, `band: ${b.reason}`, t);
       counts.out++;
     }
   }
-  const parked = db.prepare(`SELECT id, min_years, max_years FROM listings WHERE status = 'skip' AND skip_reason LIKE 'band:%'`).all();
+  // Parked by the band, or by the prefilter for being junior: back when the band (or the pay rule) now allows it.
+  const parked = db.prepare(`SELECT id, min_years, max_years, salary_text, skip_reason FROM listings WHERE status = 'skip'
+    AND (skip_reason LIKE 'band:%' OR skip_reason LIKE 'prefilter: asks %below your%' OR skip_reason LIKE 'prefilter: title: fresher%')`).all();
   const back = db.prepare(`UPDATE listings SET status = CASE WHEN EXISTS (SELECT 1 FROM screenings s WHERE s.listing_id = listings.id
       AND s.stage = 'triage' AND s.verdict = 'PASS') THEN 'fit' ELSE 'seen' END, skip_reason = NULL WHERE id = ?`);
   for (const l of parked) {
-    if (inBand(l.min_years, l.max_years, band).ok) {
+    const fresher = l.skip_reason.startsWith('prefilter: title: fresher');
+    if (fresher ? paysAboveCurrent(l.salary_text, band) : inBand(l.min_years, l.max_years, band, l.salary_text).ok) {
       back.run(l.id);
       counts.back++;
     }
