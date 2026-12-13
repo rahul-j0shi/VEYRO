@@ -39,7 +39,7 @@ export async function find(db, opts = {}) {
   out.band = { [`${band.min}-${band.max} yrs`]: 1, ...screenBand(db, band) };
   if (opts.triage !== false) {
     const { triage } = await import('./triage.mjs');
-    out.triage = await triage(db, { limit: opts.triageLimit ?? 50, log: opts.log });
+    out.triage = await triage(db, { limit: opts.triageLimit ?? 50, connector: opts.connector ?? null, log: opts.log });
   }
   return out;
 }

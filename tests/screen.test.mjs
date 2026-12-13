@@ -19,3 +19,18 @@ test('keeps fits, flags stretches', () => {
   assert.match(judge({ title: 'Backend Engineer', location: 'Berlin, Germany' }).reason, /sponsorship/);
   assert.equal(judge({ title: 'Data Engineer', salary_text: '2500000-5000000 INR' }).verdict, 'KEEP');
 });
+
+test('triage takes only the source it was asked for', async () => {
+  const { openDb } = await import('../core/db.mjs');
+  const { eligible } = await import('../pipelines/triage.mjs');
+  const { mkdtempSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const db = openDb(join(mkdtempSync(join(tmpdir(), 'veyro-')), 't.db'));
+  for (const [c, u] of [['yc', 'https://x.test/yc'], ['ats', 'https://x.test/ats']]) {
+    const id = db.prepare(`INSERT INTO listings (connector, url, title, status, first_seen_at, last_seen_at) VALUES (?, ?, 'Backend', 'seen', '2026-12-01', '2026-12-01')`).run(c, u).lastInsertRowid;
+    db.prepare(`INSERT INTO screenings (listing_id, stage, verdict, created_at) VALUES (?, 'prefilter', 'KEEP', '2026-12-01')`).run(id);
+  }
+  assert.equal(eligible(db, 10).length, 2);
+  assert.deepEqual(eligible(db, 10, 'yc').map((r) => r.url), ['https://x.test/yc']);
+});

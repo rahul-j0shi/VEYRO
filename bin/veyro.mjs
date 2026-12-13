@@ -300,7 +300,7 @@ const commands = {
     const { triage } = await import('../pipelines/triage.mjs');
     const db = openDb();
     try {
-      print(await triage(db, { limit: Number(f.limit ?? 50), workers: Number(f.workers ?? 2), model: f.model ?? 'haiku' }));
+      print(await triage(db, { limit: Number(f.limit ?? 50), workers: Number(f.workers ?? 2), model: f.model ?? 'haiku', connector: f.connector ?? f._[0] ?? null }));
     } finally {
       db.close();
     }
