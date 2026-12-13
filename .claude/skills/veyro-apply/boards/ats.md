@@ -6,9 +6,12 @@ browser (file upload works there), not Claude in Chrome.
 
 ## Queue
 
+**Newest first** (hard rule): the queue is sorted by posting date. Work it top-down; don't jump to older roles
+while fresher fits are waiting.
+
 ```bash
-node bin/veyro.mjs queue --connector ats --priority must_apply --limit 20
-node bin/veyro.mjs queue --connector ats --region india
+node bin/veyro.mjs queue --connector ats --limit 20
+node bin/veyro.mjs queue --connector ats --region india --limit 20
 ```
 
 Board passes also record `External` roles; those with a Greenhouse / Lever / Ashby /
@@ -24,7 +27,7 @@ Workable / Recruitee / SmartRecruiters URL belong here too.
 
 - Playwright MCP: `browser_navigate` → `browser_snapshot` → fill by the field's own label → `browser_file_upload` for the resume field with the exported path.
 - Workday, iCIMS, Taleo, Oracle and other account-gated ATSs need a login: record `External` with note `account required` and leave it for Rahul.
-- Greenhouse / Lever / Ashby "Why us?" / cover-letter boxes: 3–5 sentences, company line first, facts from the answer bank.
+- "Why us?", cover-letter and "anything else?" boxes: write them by **Writing to a person** in `SKILL.md` (company detail, their need, Rahul's evidence, the three links). Link fields: Portfolio / Website `https://rjoshi.fyi`, GitHub `https://github.com/rahul-j0shi`, LinkedIn from `veyro me`; put Tailspin `https://tailspin.rjoshi.fyi` in any "other links" / "project" field.
 - Same stop-and-skip rules (EEO, IDs, consent ticks, CAPTCHAs, uncovered questions).
 
 ## Confirm
