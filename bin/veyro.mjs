@@ -358,7 +358,7 @@ const commands = {
     });
   },
 
-  // veyro email send <outreach id> [--draft] | preview <id> | send-all [--kind email_cold] [--limit N] | replies [--days 14] | test
+  // veyro email send <outreach id> [--draft] | preview <id> | send-all [--kind email_cold] [--limit N] | bounces [--days 14] | replies [--days 14] | test
   async email() {
     const [action, id] = argv;
     const f = flags(argv.slice(1));
@@ -412,6 +412,51 @@ const commands = {
       } finally {
         db.close();
       }
+    } else if (action === 'verify') {
+      // ask each drafted address's mail server whether the mailbox exists; a 'bad' draft is skipped
+      // and its contact excluded. catch_all / unknown stay drafted (nothing proven either way).
+      const { verifyDomain } = await import('../pipelines/verify-email.mjs');
+      const { credentials } = await import('../connectors/gmail/mailer.mjs');
+      const kind = f.kind ?? 'email_cold';
+      const db = openDb();
+      try {
+        const rows = db.prepare(`SELECT id, target_address FROM outreach WHERE kind = ? AND status = 'drafted' AND target_address LIKE '%@%'`).all(kind);
+        const byDomain = {};
+        for (const r of rows) (byDomain[r.target_address.split('@')[1].toLowerCase()] ??= []).push(r);
+        const tally = {};
+        const from = credentials().user;
+        for (const [domain, list] of Object.entries(byDomain)) {
+          const res = await verifyDomain(domain, [...new Set(list.map((r) => r.target_address.toLowerCase()))], { from });
+          for (const r of list) {
+            const v = res.get(r.target_address.toLowerCase());
+            tally[v.verdict] = (tally[v.verdict] ?? 0) + 1;
+            if (v.verdict !== 'bad') continue;
+            db.prepare(`UPDATE outreach SET status = 'skipped', error = ? WHERE id = ?`).run(`mailbox check: ${v.text}`.slice(0, 200), r.id);
+            db.prepare(`UPDATE company_contacts SET status = 'excluded', note = ? WHERE lower(email) = lower(?)`).run(`mailbox check ${new Date().toISOString().slice(0, 10)}: ${v.text}`.slice(0, 200), r.target_address);
+            console.log(JSON.stringify({ skipped: r.target_address, reason: v.text }));
+          }
+        }
+        print({ checked: rows.length, ...tally });
+      } finally {
+        db.close();
+      }
+    } else if (action === 'bounces') {
+      // bounced addresses -> outreach 'bounced' and the contact excluded, so nothing goes there again
+      const { findBounces } = await import('../connectors/gmail/mailer.mjs');
+      const days = Number(f.days ?? 14);
+      const db = openDb();
+      try {
+        const found = await findBounces(new Date(Date.now() - days * 86_400_000));
+        for (const b of found) {
+          b.outreach = Number(db.prepare(`UPDATE outreach SET status = 'bounced', error = ? WHERE lower(target_address) = ? AND status IN ('sent','sending')`)
+            .run(`bounced: ${b.subject}`.slice(0, 200), b.address).changes);
+          b.contact = Number(db.prepare(`UPDATE company_contacts SET status = 'excluded', note = ? WHERE lower(email) = ?`)
+            .run(`bounced ${String(b.date ?? '').slice(0, 10)}: address not deliverable`, b.address).changes);
+        }
+        print(found);
+      } finally {
+        db.close();
+      }
     } else if (action === 'replies') {
       const { findReplies } = await import('../connectors/gmail/mailer.mjs');
       const days = Number(f.days ?? 14);
@@ -431,7 +476,7 @@ const commands = {
       await nodemailer.createTransport({ host: 'smtp.gmail.com', port: 465, secure: true, auth: creds }).verify();
       console.log(`Gmail login works for ${creds.user}`);
     } else {
-      throw new Error('usage: veyro email send <id> [--draft] | preview <id> | send-all [--kind email_cold] [--limit N] | replies [--days N] | test');
+      throw new Error('usage: veyro email send <id> [--draft] | preview <id> | send-all [--kind email_cold] [--limit N] | verify | bounces [--days N] | replies [--days N] | test');
     }
   },
 

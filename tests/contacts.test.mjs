@@ -18,3 +18,9 @@ test('generic vs person, and off-domain addresses are excluded', () => {
   assert.equal(classify('jane@acme.io', 'acme.io').kind, 'person');
   assert.equal(classify('someone@gmail.com', 'acme.io').status, 'excluded');
 });
+
+test('a mailto with an encoded subject keeps only the address', async () => {
+  const { extractEmails } = await import('../pipelines/contacts.mjs');
+  const found = extractEmails('<a href="mailto:jobs@acme.io%3Fsubject%3DFounding%20Engineer">apply</a>');
+  assert.deepEqual([...found.keys()], ['jobs@acme.io']);
+});

@@ -83,3 +83,32 @@ export async function findReplies(addresses, since, creds = credentials()) {
   }
   return out;
 }
+
+// Delivery failures ("Address not found") since `since`, from every folder that can hold them:
+// the inbox, All Mail and Trash (a cleared bounce stays in Trash for 30 days).
+// Each notice names the failed address in X-Failed-Recipients.
+export async function findBounces(since, creds = credentials()) {
+  const client = imap(creds);
+  await client.connect();
+  const out = new Map();
+  try {
+    const boxes = (await client.list()).filter((b) => b.path === 'INBOX' || ['\\All', '\\Trash'].includes(b.specialUse));
+    for (const box of boxes) {
+      const lock = await client.getMailboxLock(box.path);
+      try {
+        const uids = await client.search({ since, from: 'mailer-daemon' }, { uid: true });
+        if (!uids?.length) continue;
+        for await (const msg of client.fetch(uids, { envelope: true, headers: ['x-failed-recipients'], source: false }, { uid: true })) {
+          const h = msg.headers?.toString() ?? '';
+          const failed = (h.match(/x-failed-recipients:\s*([^\r\n]+)/i)?.[1] ?? '').split(',').map((a) => a.trim().toLowerCase()).filter(Boolean);
+          for (const a of failed) if (!out.has(a)) out.set(a, { address: a, subject: msg.envelope?.subject ?? '', date: msg.envelope?.date ?? null, folder: box.path });
+        }
+      } finally {
+        lock.release();
+      }
+    }
+  } finally {
+    await client.logout();
+  }
+  return [...out.values()];
+}
