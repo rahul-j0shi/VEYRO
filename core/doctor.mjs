@@ -37,15 +37,20 @@ export function chromeExtension(db, { force = false } = {}) {
     const c = JSON.parse(cached);
     if (Date.now() - Date.parse(c.at) < CHROME_TTL_MS) return { ...c, cached: true };
   }
-  const prompt = 'Use a Claude in Chrome tool to list the browser tabs you can access (one call only). Then reply with exactly one line: CHROME_OK <number of tabs> if it worked, or CHROME_FAIL <short error> if no Chrome tool exists or the call failed.';
+  // Listing tabs is allowed even where acting is not, so open (and close) a tab: that is what every run needs.
+  const prompt = 'Call the Claude in Chrome tool tabs_context_mcp once with createIfEmpty true, then close the tab it created with tabs_close_mcp. Then reply with exactly one line: CHROME_OK if both worked, or CHROME_FAIL <short error> if no Chrome tool exists or a call failed.';
   const r = sh('claude', ['-p', '--chrome', '--model', 'haiku', '--setting-sources', '',
     '--allowedTools', 'mcp__claude-in-chrome', '--output-format', 'json', prompt], { cwd: tmpdir(), timeout: 150_000 });
   let result;
   try {
     const j = JSON.parse(r.out);
     const line = String(j.result ?? '').trim();
-    result = line.startsWith('CHROME_OK')
-      ? { ok: true, detail: `connected (${line.replace('CHROME_OK', '').trim() || '?'} tabs)` }
+    const denied = (j.permission_denials ?? []).filter((d) => String(d.tool_name).startsWith('mcp__claude-in-chrome'));
+    // Trust what happened, not what the model says: a denied tool call is a failure even if it replied OK.
+    result = denied.length
+      ? { ok: false, detail: `connected, but background sessions are refused the Chrome tools (permission denied for ${denied[0].tool_name.replace('mcp__claude-in-chrome__', '')})` }
+      : line.startsWith('CHROME_OK')
+      ? { ok: true, detail: 'connected, and a background session can open a tab' }
       : { ok: false, detail: line.replace('CHROME_FAIL', '').trim() || 'no answer from the extension' };
   } catch {
     result = { ok: false, detail: (r.err || r.out || 'claude did not answer').split('\n')[0].slice(0, 200) };
@@ -102,7 +107,9 @@ export function doctor(db, { chrome = false, forceChrome = false } = {}) {
   if (chrome && cl.ok) {
     const ext = chromeExtension(db, { force: forceChrome });
     add('extension', 'Claude in Chrome extension', ext.ok, `${ext.detail}${ext.cached ? ' (checked recently)' : ''}`,
-      'In Chrome, open the Claude extension and connect it to Claude Code (claude --chrome once in a terminal), then Retry');
+      /refused the Chrome tools/.test(ext.detail)
+        ? 'Background runs cannot drive Chrome on this setup: run Scan & Apply from an interactive Claude Code session (claude --chrome, then /veyro-apply)'
+        : 'In Chrome, open the Claude extension and connect it to Claude Code (claude --chrome once in a terminal), then Retry');
   }
 
   return { ok: checks.every((c) => c.level !== 'error'), checks, profileDir: PROFILE_DIR };

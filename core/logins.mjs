@@ -60,7 +60,10 @@ export function checkLogins(db, targets, { timeout = 600_000 } = {}) {
   { encoding: 'utf8', cwd: tmpdir(), timeout, input: '', env: { ...process.env, MAX_THINKING_TOKENS: '0' } });
   let found = {};
   try {
-    found = parseCheck(JSON.parse(r.stdout).result);
+    const j = JSON.parse(r.stdout);
+    const denied = (j.permission_denials ?? []).filter((d) => String(d.tool_name).startsWith('mcp__claude-in-chrome'));
+    if (denied.length) return { error: 'background sessions are refused the Claude in Chrome tools (permission denied), so nothing was checked', results: {} };
+    found = parseCheck(j.result);
   } catch {
     return { error: ((r.stderr || r.stdout || 'claude did not answer').split('\n')[0]).slice(0, 200), results: {} };
   }
