@@ -199,6 +199,7 @@ Shape (3–5 sentences, about 120 words unless the field asks for more):
   GitHub: https://github.com/rahul-j0shi
   Tailspin (live): https://tailspin.rjoshi.fyi
   ```
+Never cite internal version or milestone numbers ("v5.4", "M4"): nobody outside knows them. Say what the thing does and the measurable fact (shipped in 6 weeks, 367 commits, 20+ tenants, ~12M events/day).
 Leave out notice period, relocation and salary unless the form or JD raises them. Keep apostrophes and
 punctuation exactly; record the text as typed (Step 3).
 
