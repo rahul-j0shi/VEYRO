@@ -41,7 +41,8 @@ const FEEDBACK = 'The feedback I keep getting: "Rahul can fix any problem, even 
 const SIGN = 'Rahul\nrjoshi.fyi · github.com/rahul-j0shi';
 
 // core: { role, hook, open, believe?, done, bring: [..], gap?, new_domain?, logistics }
-export function renderCold(core, company, contact, founders = []) {
+// attached: whether the email carries a resume PDF
+export function renderCold(core, company, contact, founders = [], { attached = true } = {}) {
   const kind = recipientKind(contact.email, contact.kind);
   const name = kind === 'person' ? firstName(contact, founders) : null;
   // sid@ for founder Siddhant counts as the founder
@@ -63,7 +64,8 @@ export function renderCold(core, company, contact, founders = []) {
     + (rest.length ? `: ${rest.slice(0, -1).join(', ')}${rest.length > 1 ? ' and ' : ''}${rest.at(-1)}.` : '.'));
   parts.push(SIDE);
   const ask = kind === 'person' && !isFounder ? 'Worth a 15-min chat? If hiring isn\'t on your desk, a forward to whoever owns it would mean a lot.' : 'Worth a 15-min chat?';
-  parts.push(`${core.logistics}. Resume attached. ${ask}`);
+  // portfolio-first pitches (no matching role) go without a PDF and offer it instead
+  parts.push(`${core.logistics}. ${attached ? 'Resume attached.' : 'Happy to send my resume if it helps.'} ${ask}`);
   parts.push(SIGN);
 
   const subject = `${kind === 'off_route' ? 'Please forward: ' : ''}${core.role} · ${core.hook}`;

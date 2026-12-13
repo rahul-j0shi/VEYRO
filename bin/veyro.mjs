@@ -101,7 +101,7 @@ const commands = {
   },
 
   // veyro cold import <file.json>
-  //   [{company_id, tier, fit, evidence, core:{role, hook, open, believe?, done, bring[], gap?, new_domain?, logistics}}]
+  //   [{company_id, tier, fit, evidence, resume?: backend|data-ai|none, core:{role, hook, open, believe?, done, bring[], gap?, new_domain?, logistics}}]
   //   -> company_research, and one email_cold per published address, rendered for that reader
   //   (core/cold-email.mjs). Existing drafts are re-rendered; anything already sent is left alone.
   async cold() {
@@ -122,16 +122,19 @@ const commands = {
         if (!it.core) { out.push({ company: c.name, drafts: 0, note: 'research only' }); continue; }
         const addrs = db.prepare(`SELECT email, kind, person_name FROM company_contacts WHERE company_id = ? AND status = 'found'`).all(c.id);
         let made = 0, updated = 0;
+        // resume: 'backend' | 'data-ai' | 'none' (portfolio only); default is the default variant
+        const resume = it.resume === 'none' ? null : (it.resume ?? db.prepare('SELECT slug FROM resume_variants WHERE is_default = 1').get()?.slug);
+        const variantId = resume ? db.prepare('SELECT id FROM resume_variants WHERE slug = ?').get(resume)?.id : null;
+        if (resume && !variantId) throw new Error(`no resume variant "${resume}"`);
         for (const a of addrs) {
-          const m = renderCold(it.core, c.name, a, founders);
+          const m = renderCold(it.core, c.name, a, founders, { attached: Boolean(variantId) });
           const prev = db.prepare(`SELECT id, status FROM outreach WHERE lower(target_address) = lower(?) AND kind = 'email_cold' ORDER BY id DESC LIMIT 1`).get(a.email);
           if (prev && prev.status !== 'drafted' && prev.status !== 'needs_you') continue;
           if (prev) {
-            db.prepare('UPDATE outreach SET subject = ?, body_md = ?, target_name = ?, company_id = ? WHERE id = ?').run(m.subject, m.body, m.target_name, c.id, prev.id);
+            db.prepare('UPDATE outreach SET subject = ?, body_md = ?, target_name = ?, company_id = ?, resume_variant_id = ? WHERE id = ?').run(m.subject, m.body, m.target_name, c.id, variantId, prev.id);
             updated++;
             continue;
           }
-          const resume = it.resume ?? db.prepare('SELECT slug FROM resume_variants WHERE is_default = 1').get()?.slug;
           const id = recordOutreach(db, { kind: 'email_cold', target: a.email, name: m.target_name, company: c.name,
             url: r?.target_url ?? undefined, subject: m.subject, body: m.body, resume, status: 'drafted' });
           db.prepare('UPDATE outreach SET company_id = ? WHERE id = ?').run(c.id, id);
@@ -355,7 +358,7 @@ const commands = {
     });
   },
 
-  // veyro email send <outreach id> [--draft] | send-all [--kind email_cold] [--limit N] | replies [--days 14] | test
+  // veyro email send <outreach id> [--draft] | preview <id> | send-all [--kind email_cold] [--limit N] | replies [--days 14] | test
   async email() {
     const [action, id] = argv;
     const f = flags(argv.slice(1));
@@ -366,6 +369,22 @@ const commands = {
         const r = await gmail.reachout({ db, outreachId: id, draftOnly: Boolean(f.draft) });
         print(r);
         if (!r.ok) process.exitCode = r.retry_after_seconds ? 4 : 3;
+      } finally {
+        db.close();
+      }
+    } else if (action === 'preview') {
+      // the exact email, resume included, to Rahul's own inbox; the draft stays a draft
+      const { buildMessage, send, credentials } = await import('../connectors/gmail/mailer.mjs');
+      const { loadMe } = await import('../core/profile.mjs');
+      const db = openDb();
+      try {
+        const row = db.prepare('SELECT o.*, v.label, v.content_pdf FROM outreach o LEFT JOIN resume_variants v ON v.id = o.resume_variant_id WHERE o.id = ?').get(Number(id));
+        if (!row) throw new Error(`no outreach ${id}`);
+        const creds = credentials();
+        const name = loadMe().identity.full_name;
+        const attachment = row.content_pdf ? { filename: `${name.replace(/\s+/g, '-')}-Resume-${row.label.replace(/[^A-Za-z0-9]+/g, '-').replace(/-+$/, '')}.pdf`, content: Buffer.from(row.content_pdf) } : null;
+        const ref = await send(buildMessage({ from: creds.user, fromName: name, to: creds.user, subject: `[preview → ${row.target_address}] ${row.subject}`, text: row.body_md, attachment }), creds);
+        print({ ok: true, previewed: row.id, to: creds.user, would_go_to: row.target_address, attachment: attachment?.filename ?? null, message_id: ref });
       } finally {
         db.close();
       }
@@ -411,7 +430,7 @@ const commands = {
       await nodemailer.createTransport({ host: 'smtp.gmail.com', port: 465, secure: true, auth: creds }).verify();
       console.log(`Gmail login works for ${creds.user}`);
     } else {
-      throw new Error('usage: veyro email send <id> [--draft] | send-all [--kind email_cold] [--limit N] | replies [--days N] | test');
+      throw new Error('usage: veyro email send <id> [--draft] | preview <id> | send-all [--kind email_cold] [--limit N] | replies [--days N] | test');
     }
   },
 
