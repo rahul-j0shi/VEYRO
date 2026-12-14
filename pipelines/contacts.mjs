@@ -185,10 +185,10 @@ export async function crawlCompany(db, companyId, { log = console.error } = {}) 
   const PERSONAL = /^(gmail|googlemail|yahoo|outlook|hotmail|icloud|proton|protonmail|live|aol|me)\./i;
   const aliases = new Map();
   for (const host of new Set(all.map((e) => e.email.split('@')[1]))) {
-    if (!web.domain || host.endsWith(web.domain) || PERSONAL.test(host)) continue;
+    if (!web.domain || !host || host.endsWith(web.domain) || PERSONAL.test(host)) continue;
     const r = await get(`https://${host}`, 10000);
     const lands = r && baseDomain(r.url);
-    if (lands && lands.endsWith(web.domain)) aliases.set(host, `${host} redirects to ${lands}`);
+    if (lands && web.domain && lands.endsWith(web.domain)) aliases.set(host, `${host} redirects to ${lands}`);
   }
   const t = now();
   const up = db.prepare(`INSERT INTO company_contacts (company_id, email, kind, person_name, person_title, source_kind, source_url, evidence, status, note, found_at)

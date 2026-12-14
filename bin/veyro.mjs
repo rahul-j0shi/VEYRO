@@ -210,7 +210,12 @@ const commands = {
         const out = [];
         for (const x of rest) {
           const id = resolve(x);
-          out.push(id ? await crawlCompany(db, id) : { company: x, error: 'not in companies' });
+          if (!id) { out.push({ company: x, error: 'not in companies' }); continue; }
+          try {
+            out.push(await crawlCompany(db, id));
+          } catch (err) {
+            out.push({ company: x, company_id: id, error: String(err.message ?? err) });
+          }
         }
         return print(out);
       }
