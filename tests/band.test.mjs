@@ -87,6 +87,19 @@ test('pay parsing: lakh, million, thousand, plain rupees', () => {
   assert.equal(payMaxInr(null), null);
 });
 
+test('strict_min: only postings whose minimum is exactly the band floor', () => {
+  const band = bandOf({ targets: { experience_band: { min: 2, max: 2, strict_min: true } } });
+  for (const t of ['2+ years', '2-4 years', '2-5 Yrs', 'none stated']) {
+    const { min, max } = parseYearsRange(t);
+    assert.equal(inBand(min, max, band).ok, true, t);
+  }
+  for (const t of ['1+ years', '1 to 3 Yrs', '3+ years', '3-5 years', '0-1 yrs']) {
+    const { min, max } = parseYearsRange(t);
+    assert.equal(inBand(min, max, band, '₹30L – ₹40L').ok, false, t);
+  }
+  assert.match(inBand(1, 3, band).reason, /minimum must be 2\+/);
+});
+
 test('below the band still counts when the pay beats the current CTC', () => {
   const band = bandOf({ targets: { experience_band: { min: 2, max: 3, below_ok_if_pays_above_current: true } }, compensation: { current_ctc_lpa: 7.5 } });
   assert.equal(band.belowOkAboveInr, 750_000);

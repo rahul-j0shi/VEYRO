@@ -4,6 +4,8 @@
 //   asks 4+, 5+                  -> above band
 //   asks 0-1, fresher            -> below band, unless the pay beats Rahul's current CTC
 //                                   (experience_band.below_ok_if_pays_above_current in me.yml)
+// experience_band.strict_min: true -> the posting's own minimum must be at least band.min
+//   (1+, 1-3 are out too), and above band.max stays out as before.
 // Unknown years are left to the JD read (triage, apply).
 
 export const DEFAULT_BAND = Object.freeze({ min: 2, max: 3 });
@@ -15,6 +17,7 @@ export function bandOf(me) {
   const band = Number.isFinite(min) && Number.isFinite(max) && min <= max ? { min, max } : { ...DEFAULT_BAND };
   const ctc = Number(me?.compensation?.current_ctc_lpa);
   if (b?.below_ok_if_pays_above_current === true && ctc > 0) band.belowOkAboveInr = ctc * 100_000;
+  if (b?.strict_min === true) band.strictMin = true;
   return band;
 }
 
@@ -39,6 +42,9 @@ export function inBand(minYears, maxYears, band = DEFAULT_BAND, salaryText = nul
   const lo = minYears ?? null;
   const hi = maxYears ?? null;
   if (lo !== null && lo > band.max) return { ok: false, reason: `asks ${lo}+ yrs, above your ${band.min}-${band.max} yr band` };
+  if (band.strictMin && lo !== null && lo < band.min) {
+    return { ok: false, reason: `asks ${lo}${hi !== null ? `-${hi}` : '+'} yrs, minimum must be ${band.min}+` };
+  }
   if (hi !== null && hi < band.min && !paysAboveCurrent(salaryText, band)) {
     return { ok: false, reason: `asks ${lo ?? 0}-${hi} yrs, below your ${band.min}-${band.max} yr band` };
   }
