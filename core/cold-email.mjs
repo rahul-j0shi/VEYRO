@@ -3,12 +3,12 @@
 // and an inbox that isn't for hiring (legal@, privacy@, ...) is told so up front and asked to forward.
 // Every fact in the core comes from the company's own pages, the JD, and Rahul's cv.md / article digest.
 
-const OFF_ROUTE = /^(report|legal|privacy|dpo|gdpr|billing|security|press|media|mediainquiries|abuse|compliance|notices|webmaster|support|care|help|partners|partnerships|investors|sales|marketing|feedback|community|accounts|finance)([._+-].*)?$/i;
+const OFF_ROUTE = /^(report|bugreport|legal|privacy|dpo|gdpr|billing|security|press|media|mediainquiries|abuse|compliance|notices|webmaster|postmaster|noreply|no-reply|donotreply|support|care|help|service|customerservice|complaint|complaints|returns|orders|partners|partnerships|investors|ir|sales|marketing|feedback|newsletter|community|accounts|finance|payroll|trust|safety|moderation|ayuda|ajuda|soporte|atencion|atendimento|suporte|contato|reclamos|reclamacoes)([._+-].*)?$/i;
 const HIRING = /^(careers|career|jobs|hiring|talent|recruit|recruiting|recruitment|people|hr|apply)([._+-].*)?$/i;
-const NOT_A_NAME = /^(contact|hello|hi|hey|info|team|founders|admin|office|ops|tech|dev|engineering|eng|mail|enquiries|inquiries|questions|general)$/i;
+const NOT_A_NAME = /^(contact|hello|hi|hey|info|team|founders|admin|office|ops|tech|dev|engineering|eng|mail|enquiries|inquiries|questions|general|service|complaint|complaints|bugreport)([._+-].*)?$/i;
 
-// inboxes like customerprivacy@, privacyappeals@, arbitration-opt-out@ aren't for hiring either
-const OFF_ROUTE_ANY = /privacy|legal|security|support|billing|abuse|compliance|accessibility|arbitration|opt-?out|unsubscribe|dpo|gdpr|^pr$/i;
+// inboxes like customerprivacy@, privacyappeals@, arbitration-opt-out@, contato-brasil@ aren't for hiring either
+const OFF_ROUTE_ANY = /privacy|legal|security|support|billing|abuse|compliance|accessibility|arbitration|opt-?out|unsubscribe|dpo|gdpr|^pr$|complain|bugreport|contato|ayuda|ajuda|soporte|suporte/i;
 
 export function recipientKind(email, kind) {
   const local = email.split('@')[0];
@@ -21,8 +21,12 @@ export function recipientKind(email, kind) {
 // whose first name is the mailbox, or a mailbox that is itself a plain first name (ketaki@).
 export function firstName(contact, founders = []) {
   const local = contact.email.split('@')[0].toLowerCase();
-  const fromName = (contact.person_name || '').trim().split(/\s+/)[0];
-  if (fromName && /^[A-Za-z][A-Za-z'-]{1,20}$/.test(fromName) && !NOT_A_NAME.test(fromName)) return cap(fromName);
+  const pn = (contact.person_name || '').trim();
+  const fromName = pn.split(/\s+/)[0];
+  // a single hyphenated/lowercase token (a GitHub handle like "dora-trm", not a real name) isn't
+  // trusted even when it's sitting in person_name; require a genuine "Firstname Lastname" shape
+  const looksLikeName = /^[A-Z][a-zA-Z'-]{1,20}\s+[A-Z][a-zA-Z'.-]{1,20}/.test(pn);
+  if (looksLikeName && !NOT_A_NAME.test(fromName)) return cap(fromName);
   // a founder's first name, or their full name run together (arthurbenjamin@)
   const f = founders.find((x) => x.name && [x.name.split(/\s+/)[0], x.name.replace(/[^a-z]/gi, '')].some((n) => n.toLowerCase() === local));
   if (f) return f.name.split(/\s+/)[0];
