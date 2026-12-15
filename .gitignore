@@ -20,3 +20,6 @@ next-env.d.ts
 
 # per-machine Claude Code settings (permissions): never published
 .claude/settings.local.json
+
+# session handoff notes (personal values)
+handoff.md
