@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { openDb } from '../core/db.mjs';
-import { setSetting, stop } from '../core/gates.mjs';
-import { recordOutreach } from '../core/tracker.mjs';
-import { draftOutreach, claimOutreach, confirmOutreach, pendingOutreach, markReplied, createDueFollowups } from '../core/outreach.mjs';
-import { buildMessage } from '../connectors/gmail/mailer.mjs';
+import { openDb } from '../src/db/index.mjs';
+import { setSetting, stop } from '../src/domain/applications/gates.mjs';
+import { recordOutreach } from '../src/domain/applications/tracker.mjs';
+import { draftOutreach, claimOutreach, confirmOutreach, pendingOutreach, markReplied, createDueFollowups } from '../src/domain/outreach/index.mjs';
+import { buildMessage } from '../src/libs/platform-mail/index.mjs';
 
 const freshDb = () => {
   const db = openDb(join(mkdtempSync(join(tmpdir(), 'veyro-')), 'test.db'));

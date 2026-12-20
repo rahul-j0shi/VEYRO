@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
-import { defineConnector, agent } from '../../core/connector.mjs';
-import { tx } from '../../core/db.mjs';
-import { ENGINE_DIR, PROFILE_DIR } from '../../core/paths.mjs';
+import { defineConnector, agent } from '../../src/connectors/define.mjs';
+import { tx } from '../../src/db/index.mjs';
+import { ENGINE_DIR, PROFILE_DIR } from '../../src/config/paths.mjs';
 import { importPipeline, importScanHistory } from './ingest.mjs';
 
 // Company career pages on public ATSs (Greenhouse, Lever, Ashby, Workable,

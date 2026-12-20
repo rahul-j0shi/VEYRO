@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { load as loadYaml } from 'js-yaml';
 import { schema } from '../kernel/schema.mjs';
-import { REPO_ROOT } from '../../core/paths.mjs';
+import { REPO_ROOT } from './paths.mjs';
 
 export const ConfigSchema = schema({
   timezone: { type: 'string' }, // IANA name, e.g. Asia/Kolkata; default: this machine's zone

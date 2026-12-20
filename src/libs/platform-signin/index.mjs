@@ -2,8 +2,8 @@
 // State lives in settings as login:<board> = {"state":"in"|"out","detail","at","by"}.
 // Written by the sign-in run (a short Claude Code window with Claude in Chrome), by the
 // Scan & Apply session when it lands on a login page, or by Rahul ("I've signed in").
-import { now } from './db.mjs';
-import { getSetting, setSetting } from './gates.mjs';
+import { now } from '../../db/index.mjs';
+import { getSetting, setSetting } from '../../domain/applications/gates.mjs';
 
 export const STATES = ['in', 'out'];
 

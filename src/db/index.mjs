@@ -2,12 +2,14 @@ import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, readdirSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
-import { REPO_ROOT } from './paths.mjs';
+import { fileURLToPath } from 'node:url';
+import { REPO_ROOT } from '../config/paths.mjs';
 
 export const DEFAULT_DB_PATH = process.env.VEYRO_DB || join(REPO_ROOT, 'data', 'veyro.db');
-const MIGRATIONS_DIR = join(REPO_ROOT, 'core', 'migrations');
+const DB_DIR = dirname(fileURLToPath(import.meta.url));
+const MIGRATIONS_DIR = join(DB_DIR, 'migrations');
 
-// schema.sql is version 1 and never changes; core/migrations/NNN-*.sql are 2, 3, ...
+// schema.sql is version 1 and never changes; migrations/NNN-*.sql are 2, 3, ...
 const migrations = () =>
   readdirSync(MIGRATIONS_DIR)
     .filter((f) => /^\d{3}-.+\.sql$/.test(f))
@@ -26,7 +28,7 @@ export function openDb(path = DEFAULT_DB_PATH) {
 }
 
 function migrate(db) {
-  db.exec(readFileSync(join(REPO_ROOT, 'core', 'schema.sql'), 'utf8'));
+  db.exec(readFileSync(join(DB_DIR, 'schema.sql'), 'utf8'));
   let version = db.prepare('SELECT MAX(version) AS v FROM schema_version').get()?.v ?? 0;
   if (!version) {
     db.prepare('INSERT INTO schema_version (version, applied_at) VALUES (1, ?)').run(now());

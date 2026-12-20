@@ -2,8 +2,8 @@
 // companies and listings are upserted, so a fresh scrape only adds what's new.
 import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { upsertCompany, upsertListing, now, tx } from '../../core/db.mjs';
-import { regionOf, parseYearsRange, ageToDate } from '../../core/listing-utils.mjs';
+import { upsertCompany, upsertListing, now, tx } from '../../src/db/index.mjs';
+import { regionOf, parseYearsRange, ageToDate } from '../../src/utils/listing.mjs';
 
 const YC_BASE = 'https://www.ycombinator.com';
 

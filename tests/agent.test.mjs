@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { openDb } from '../core/db.mjs';
-import { startUiRun, stopUiRun, reapDeadRuns, kindFor } from '../pipelines/agent.mjs';
-import { ask } from '../core/prompts.mjs';
-import { setLogin } from '../core/logins.mjs';
+import { openDb } from '../src/db/index.mjs';
+import { startUiRun, stopUiRun, reapDeadRuns, kindFor } from '../src/pipelines/agent.mjs';
+import { ask } from '../src/domain/inbox/index.mjs';
+import { setLogin } from '../src/libs/platform-signin/index.mjs';
 
 const freshDb = () => openDb(join(mkdtempSync(join(tmpdir(), 'veyro-')), 'test.db'));
 const agentRow = (db, pid) => Number(db.prepare(`INSERT INTO runs (pipeline, started_at, kind, pid, status) VALUES ('apply', '2026-01-01', 'agent', ?, 'running')`).run(pid).lastInsertRowid);

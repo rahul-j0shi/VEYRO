@@ -3,10 +3,10 @@
 import { readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { now, sha256 } from '../core/db.mjs';
-import { ENGINE_DIR, PROFILE_DIR, EXPORTS_DIR } from '../core/paths.mjs';
+import { now, sha256 } from '../../db/index.mjs';
+import { ENGINE_DIR, PROFILE_DIR, EXPORTS_DIR } from '../../config/paths.mjs';
 import { variantToPayload } from './parse.mjs';
-import { loadMe } from '../core/profile.mjs';
+import { loadMe } from '../profile/index.mjs';
 
 const VARIANTS_DIR = join(PROFILE_DIR, 'resume');
 const WORK_DIR = join(PROFILE_DIR, 'output', 'variants'); // the engine only writes inside its data root

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
-import { getLogin, setLogin, signedOut, checkPrompt } from '../core/logins.mjs';
+import { getLogin, setLogin, signedOut, checkPrompt } from '../src/libs/platform-signin/index.mjs';
 
 function freshDb() {
   const db = new DatabaseSync(':memory:');
@@ -41,7 +41,7 @@ test('the sign-in run records each board through the CLI', () => {
 });
 
 test('every board that needs a sign-in has a page to check it on', async () => {
-  const { loadConnectors } = await import('../core/registry.mjs');
+  const { loadConnectors } = await import('../src/connectors/registry.mjs');
   for (const c of (await loadConnectors()).values()) {
     if (c.requiresLogin) assert.ok(c.loginCheckUrl, `${c.id} has no loginCheckUrl`);
   }

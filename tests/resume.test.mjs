@@ -2,9 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { variantToPayload } from '../resume/parse.mjs';
-import { pickVariant } from '../resume/pick.mjs';
-import { REPO_ROOT } from '../core/paths.mjs';
+import { variantToPayload } from '../src/domain/resumes/parse.mjs';
+import { pickVariant } from '../src/domain/resumes/pick.mjs';
+import { REPO_ROOT } from '../src/config/paths.mjs';
 
 const example = readFileSync(join(REPO_ROOT, 'profile.example', 'resume', 'example.md'), 'utf8');
 

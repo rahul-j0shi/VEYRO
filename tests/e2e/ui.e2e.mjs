@@ -10,8 +10,8 @@ import { spawn, execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { chromium } from 'playwright';
-import { REPO_ROOT } from '../../core/paths.mjs';
-import { DEFAULT_DB_PATH } from '../../core/db.mjs';
+import { REPO_ROOT } from '../../src/config/paths.mjs';
+import { DEFAULT_DB_PATH } from '../../src/db/index.mjs';
 
 const BASE = process.env.VEYRO_UI_URL ?? 'http://localhost:4317';
 const PAGE = 50;

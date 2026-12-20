@@ -3,10 +3,10 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { now } from './db.mjs';
-import { getSetting, setSetting } from './gates.mjs';
-import { loadMe, unknowns } from './profile.mjs';
-import { PROFILE_DIR } from './paths.mjs';
+import { now } from '../../db/index.mjs';
+import { getSetting, setSetting } from '../../domain/applications/gates.mjs';
+import { loadMe, unknowns } from '../../domain/profile/index.mjs';
+import { PROFILE_DIR } from '../../config/paths.mjs';
 
 const CHROME_TTL_MS = 10 * 60 * 1000;
 

@@ -1,8 +1,8 @@
 import { spawnSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defineConnector, agent } from '../../core/connector.mjs';
-import { profilePath } from '../../core/profile.mjs';
+import { defineConnector, agent } from '../../src/connectors/define.mjs';
+import { profilePath } from '../../src/domain/profile/index.mjs';
 import { ingestYc } from './ingest.mjs';
 import { fetchFresh } from './fresh.mjs';
 

@@ -2,8 +2,8 @@
 // company (website, founders, description, news, launches) from ycombinator.com/companies/<slug>,
 // and every open posting with its full description from the public job pages.
 // Facts are copied as published; nothing is inferred here.
-import { upsertCompany, upsertListing, now } from '../core/db.mjs';
-import { regionOf, parseYearsRange } from '../core/listing-utils.mjs';
+import { upsertCompany, upsertListing, now } from '../db/index.mjs';
+import { regionOf, parseYearsRange } from '../utils/listing.mjs';
 
 const BASE = 'https://www.ycombinator.com';
 const UA = 'Mozilla/5.0 (X11; Linux x86_64) VEYRO personal job search';

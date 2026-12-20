@@ -1,9 +1,9 @@
 // Zero-token prefilter, ported from Rahul's prefilter_pipeline.py (rules from
 // modes/_brief.md). Uses only what a scan already knows: title, location,
 // salary text, stated minimum years. DROP -> skip; KEEP / STRETCH -> on to triage.
-import { now } from './db.mjs';
+import { now } from '../../db/index.mjs';
 import { inBand, payMaxInr, paysAboveCurrent, DEFAULT_BAND } from './band.mjs';
-import { regionOf } from './listing-utils.mjs';
+import { regionOf } from '../../utils/listing.mjs';
 
 const DROP_TITLE = /\b(staff|principal|director|head|vp|vice president|chief|manager|lead|intern|internship|front[- ]?end|ios|android|mobile|designer|qa|sdet|test engineer|recruit(er|ing)?|sales|account executive|support|marketing|devrel|developer advocate|hardware|electrical|mechanical|firmware|embedded|robot(ics)?|fpga|asic|analyst|quant(itative)?|researcher|scientist|phd|sde[ -]?(iii|3|iv|4)|senior staff|devops|site reliability|sre|security engineer|solutions? architect|architect|customer success|legal|kotlin)\b/i;
 const SENIOR = /\b(senior|sr\.?)\b/i;

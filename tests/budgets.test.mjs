@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { openDb } from '../core/db.mjs';
+import { openDb } from '../src/db/index.mjs';
 import { setSetting } from '../src/db/settings.mjs';
 import { resolveBudget, setBudget, registerBoardBudgets, quietWindow, jitterSeconds, listBudgets } from '../src/domain/budgets/index.mjs';
 import { loadConfig } from '../src/config/index.mjs';
-import { claim, startApplyRun } from '../core/gates.mjs';
-import { recordOutreach } from '../core/tracker.mjs';
-import { claimOutreach, confirmOutreach, draftOutreach, BudgetError } from '../core/outreach.mjs';
+import { claim, startApplyRun } from '../src/domain/applications/gates.mjs';
+import { recordOutreach } from '../src/domain/applications/tracker.mjs';
+import { claimOutreach, confirmOutreach, draftOutreach, BudgetError } from '../src/domain/outreach/index.mjs';
 
 const dir = () => mkdtempSync(join(tmpdir(), 'veyro-'));
 const freshDb = () => openDb(join(dir(), 'test.db'));

@@ -1,6 +1,6 @@
 // Run events (the live log the UI shows) and prompts (a run pausing for Rahul).
-import { now } from './db.mjs';
-import { setMeValue, appendAnswerBank } from './profile-write.mjs';
+import { now } from '../../db/index.mjs';
+import { setMeValue, appendAnswerBank } from '../profile/write.mjs';
 
 const LEVELS = new Set(['info', 'progress', 'tool', 'warn', 'error', 'done']);
 

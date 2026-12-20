@@ -3,8 +3,8 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
-import { upsertListing } from '../../core/db.mjs';
-import { regionOf, connectorForUrl, parseYearsRange } from '../../core/listing-utils.mjs';
+import { upsertListing } from '../../src/db/index.mjs';
+import { regionOf, connectorForUrl, parseYearsRange } from '../../src/utils/listing.mjs';
 
 export const read = (f) => (existsSync(f) ? readFileSync(f, 'utf8').replace(/\r/g, '') : '');
 export const jdHash = (url) => createHash('sha1').update(url).digest('hex').slice(0, 16);

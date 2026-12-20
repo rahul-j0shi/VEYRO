@@ -4,8 +4,8 @@
 // never expires.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { upsertListing, tx } from '../../core/db.mjs';
-import { regionOf, parseYearsRange, ageToDate } from '../../core/listing-utils.mjs';
+import { upsertListing, tx } from '../../src/db/index.mjs';
+import { regionOf, parseYearsRange, ageToDate } from '../../src/utils/listing.mjs';
 
 const BASE = 'https://www.ycombinator.com';
 const UA = 'Mozilla/5.0 (X11; Linux x86_64) VEYRO personal job search';

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { recipientKind, firstName, renderCold } from '../core/cold-email.mjs';
+import { recipientKind, firstName, renderCold } from '../src/domain/outreach/cold-email.mjs';
 
 const core = { role: 'Backend Engineer', hook: 'a hook', open: 'I see Acme does X.', done: "I've done Y.", bring: ['A → B'], logistics: 'India' };
 const founders = [{ name: 'Jane Doe' }];

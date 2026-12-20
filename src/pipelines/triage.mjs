@@ -7,8 +7,8 @@ import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { now } from '../core/db.mjs';
-import { ENGINE_DIR, PROFILE_DIR } from '../core/paths.mjs';
+import { now } from '../db/index.mjs';
+import { ENGINE_DIR, PROFILE_DIR } from '../config/paths.mjs';
 
 const SYSTEM = 'You triage job postings for one candidate using the rules given. Output only the single TRIAGE line asked for.';
 const LINE = /TRIAGE:\s*(PASS|MARGINAL|FAIL|SKIP)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*([\d.]+)\s*\/\s*5\s*\|\s*(.*)/i;

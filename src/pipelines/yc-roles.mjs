@@ -1,8 +1,8 @@
 // For a YC company and a Work at a Startup job title: find the public job page on
 // ycombinator.com, store its description as a listing, and record the role on company_research.
 // Eligibility (location, visa) is copied from the posting as written, never inferred.
-import { upsertListing, now } from '../core/db.mjs';
-import { regionOf, parseYearsRange } from '../core/listing-utils.mjs';
+import { upsertListing, now } from '../db/index.mjs';
+import { regionOf, parseYearsRange } from '../utils/listing.mjs';
 
 const BASE = 'https://www.ycombinator.com';
 const UA = 'Mozilla/5.0 (X11; Linux x86_64) VEYRO personal job search';

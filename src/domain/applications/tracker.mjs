@@ -1,7 +1,7 @@
-import { now, normalizeCompany, upsertListing, tx } from './db.mjs';
-import { parseYearsRange, regionOf, ageToDate } from './listing-utils.mjs';
-import { inBand, DEFAULT_BAND, payMaxInr } from './band.mjs';
-import { draftBudget, BudgetError } from './outreach.mjs';
+import { now, normalizeCompany, upsertListing, tx } from '../../db/index.mjs';
+import { parseYearsRange, regionOf, ageToDate } from '../../utils/listing.mjs';
+import { inBand, DEFAULT_BAND, payMaxInr } from '../screening/band.mjs';
+import { draftBudget, BudgetError } from '../outreach/index.mjs';
 
 const DAY = 86_400_000;
 const STOP = new Set(['senior', 'sr', 'junior', 'jr', 'i', 'ii', 'iii', 'the', 'and', 'of', 'a', 'an', 'for', 'in', 'at', 'remote', 'india', 'hybrid', 'onsite']);

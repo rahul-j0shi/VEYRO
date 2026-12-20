@@ -2,9 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { loadConnectors } from '../core/registry.mjs';
-import { isAgentStep, defineConnector, agent } from '../core/connector.mjs';
-import { REPO_ROOT } from '../core/paths.mjs';
+import { loadConnectors } from '../src/connectors/registry.mjs';
+import { isAgentStep, defineConnector, agent } from '../src/connectors/define.mjs';
+import { REPO_ROOT } from '../src/config/paths.mjs';
 
 test('every connector loads and every agent step has its playbook', async () => {
   const all = await loadConnectors();

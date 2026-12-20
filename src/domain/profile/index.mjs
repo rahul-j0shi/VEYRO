@@ -1,7 +1,7 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { load as loadYaml } from 'js-yaml';
-import { PROFILE_DIR } from './paths.mjs';
+import { PROFILE_DIR } from '../../config/paths.mjs';
 
 export function profilePath(...p) {
   return join(PROFILE_DIR, ...p);

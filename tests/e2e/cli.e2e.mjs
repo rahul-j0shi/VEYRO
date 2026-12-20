@@ -8,8 +8,8 @@ import { mkdtempSync, existsSync, rmSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { REPO_ROOT } from '../../core/paths.mjs';
-import { DEFAULT_DB_PATH } from '../../core/db.mjs';
+import { REPO_ROOT } from '../../src/config/paths.mjs';
+import { DEFAULT_DB_PATH } from '../../src/db/index.mjs';
 
 const dir = mkdtempSync(join(tmpdir(), 'veyro-cli-e2e-'));
 const DB = join(dir, 'veyro.db');

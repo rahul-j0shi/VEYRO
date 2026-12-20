@@ -6,12 +6,12 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { join } from 'node:path';
 import { config as loadEnv } from 'dotenv';
-import { openDb, finishRun } from '../core/db.mjs';
-import { logEvent } from '../core/prompts.mjs';
-import { doctor } from '../core/doctor.mjs';
-import { loadConnectors } from '../core/registry.mjs';
-import { checkPrompt } from '../core/logins.mjs';
-import { DATA_DIR, REPO_ROOT } from '../core/paths.mjs';
+import { openDb, finishRun } from '../db/index.mjs';
+import { logEvent } from '../domain/inbox/index.mjs';
+import { doctor } from '../libs/platform-doctor/index.mjs';
+import { loadConnectors } from '../connectors/registry.mjs';
+import { checkPrompt } from '../libs/platform-signin/index.mjs';
+import { DATA_DIR, REPO_ROOT } from '../config/paths.mjs';
 
 loadEnv({ path: join(REPO_ROOT, '.env'), quiet: true });
 const runId = Number(process.argv[2]);

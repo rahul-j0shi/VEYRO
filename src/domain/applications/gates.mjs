@@ -4,11 +4,11 @@
 // veyro.config.yml, then the connector's own limits, then system defaults.
 import { mkdirSync, readdirSync, rmSync, statSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { now, putDocument } from './db.mjs';
+import { now, putDocument } from '../../db/index.mjs';
 import { check, canonicalUrl } from './tracker.mjs';
-import { REPO_ROOT } from './paths.mjs';
-import { getSetting, setSetting } from '../src/db/settings.mjs';
-import { BUDGETS, resolveBudget } from '../src/domain/budgets/index.mjs';
+import { REPO_ROOT } from '../../config/paths.mjs';
+import { getSetting, setSetting } from '../../db/settings.mjs';
+import { BUDGETS, resolveBudget } from '../budgets/index.mjs';
 
 export { getSetting, setSetting };
 

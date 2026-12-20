@@ -31,10 +31,10 @@ education:
       score: ASK
 `;
 
-const { openDb } = await import('../core/db.mjs');
-const { setMeValue, appendAnswerBank } = await import('../core/profile-write.mjs');
-const { ask, answerPrompt, waitingPrompts, logEvent, events, answerQuestion } = await import('../core/prompts.mjs');
-const { unknowns, loadMe } = await import('../core/profile.mjs');
+const { openDb } = await import('../src/db/index.mjs');
+const { setMeValue, appendAnswerBank } = await import('../src/domain/profile/write.mjs');
+const { ask, answerPrompt, waitingPrompts, logEvent, events, answerQuestion } = await import('../src/domain/inbox/index.mjs');
+const { unknowns, loadMe } = await import('../src/domain/profile/index.mjs');
 
 const freshDb = () => openDb(join(mkdtempSync(join(tmpdir(), 'veyro-')), 'test.db'));
 const reset = () => {
