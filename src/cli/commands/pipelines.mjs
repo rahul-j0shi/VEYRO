@@ -5,6 +5,7 @@ import * as screening from '../../domain/screening/screen.mjs';
 import { bandOf } from '../../domain/screening/band.mjs';
 import { floorFor, globalFloorLpa } from '../../domain/screening/prefs.mjs';
 import { flags, print, withDb } from '../helpers.mjs';
+import { targetingFrom, searchTerms, experienceQuery, classifyTitle } from '../../domain/targeting/index.mjs';
 
 export default (argv) => ({
   // veyro find [--connector ats|yc] [--offline] [--no-triage] [--triage-limit 50]
@@ -34,13 +35,23 @@ export default (argv) => ({
   },
 
 
+  // What VEYRO searches for and keeps, from your profile. veyro targeting [--title "Some Title"]
+  targeting() {
+    const f = flags(argv);
+    const me = loadMe();
+    const t = targetingFrom(me);
+    const out = { roles: t.roles, families: [...t.families], search: searchTerms(t), experience: experienceQuery(me, t), keep: t.keep, drop: t.drop };
+    if (f.title) out.title = { title: f.title, ...classifyTitle(f.title, t) };
+    print(out);
+  },
+
   // free prefilter of listings still 'new', then the experience band over every active listing
   screen() {
     const me = loadMe();
     const band = bandOf(me);
     print(withDb((db) => ({
       band: `${band.min}-${band.max} yrs`,
-      screened: screening.screenNew(db, { minimumInr: globalFloorLpa(me) * 100_000, band, floorFor: floorFor(db, me) }),
+      screened: screening.screenNew(db, { minimumInr: globalFloorLpa(me) * 100_000, band, floorFor: floorFor(db, me), targeting: targetingFrom(me) }),
       ...screening.screenBand(db, band),
     })));
   },
