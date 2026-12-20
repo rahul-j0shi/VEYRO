@@ -17,6 +17,7 @@ export default defineDescriptor({
     find: 'code', // upstream's zero-token API scanner over profile/portals.yml
     apply: 'flows/apply.md', // a form fill in Chrome (file upload attaches the resume); Playwright as the fallback
   },
+  terms: { automation: 'allowed', note: 'Public job-board APIs (Greenhouse, Lever, Ashby, ...) read at the engine\'s per-host pace.' },
   inject: ['budgets'],
   notes: 'Companies and title filters: profile/portals.yml. Career-site database: vendor/upstream/employers/.',
 });

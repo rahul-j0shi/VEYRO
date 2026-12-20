@@ -183,6 +183,17 @@ export async function writeProfileFile(form: FormData) {
   });
 }
 
+// ---- connectors on / off ----
+export async function switchConnector(form: FormData) {
+  const id = str(form, 'connector');
+  const to = str(form, 'to');
+  if (!/^[a-z0-9-]+$/.test(id) || !['on', 'off', 'default'].includes(to)) throw new Error('bad switch');
+  await act(form, async () => {
+    await veyroJson(['connectors', to, id]);
+    return to === 'on' ? `Turned ${id} on` : to === 'off' ? `Turned ${id} off` : `${id} is back to its default`;
+  });
+}
+
 // ---- per-board flows ----
 const FLOW_PART = /^[a-z0-9][a-z0-9-]*$/;
 export async function saveFlow(form: FormData) {

@@ -32,7 +32,7 @@ export const ConfigSchema = schema({
     default: {},
     fields: {
       // boards ticked by default when starting Scan & Apply in the UI
-      'default-boards': { type: 'array', of: 'string', default: ['naukri', 'linkedin', 'instahyre', 'wellfound', 'yc'] },
+      'default-boards': { type: 'array', of: 'string', default: ['instahyre', 'wellfound', 'yc'] },
       // headless: Claude Code runs in the background and reports to the Runs page, approvals in the Inbox.
       // terminal: the older way, a visible Claude Code window you approve in.
       launcher: { type: 'enum', values: ['headless', 'terminal'], default: 'headless' },
@@ -75,9 +75,16 @@ export function loadConfig({ fresh = false, path = configPath() } = {}) {
   return value;
 }
 
-/** A connector's own config block, and whether it is enabled (default: yes). */
-export function connectorConfig(id, config = loadConfig()) {
+/**
+ * A connector's own config block, and whether it is on. First match wins:
+ *   the on/off switch in the UI (settings connector:<id>, passed as toggles)
+ *   connectors.<id>.enabled in veyro.config.yml
+ *   the connector's own default (off when its terms forbid automated use)
+ */
+export function connectorConfig(id, config = loadConfig(), { enabledByDefault = true, toggles = {} } = {}) {
   const own = config.connectors?.[id] ?? {};
-  const { enabled = true, ...rest } = own;
-  return { enabled: enabled !== false, config: rest };
+  const { enabled, ...rest } = own;
+  if (toggles[id] === 'on' || toggles[id] === 'off') return { enabled: toggles[id] === 'on', config: rest, source: 'switch' };
+  if (enabled !== undefined) return { enabled: enabled !== false, config: rest, source: 'config' };
+  return { enabled: enabledByDefault, config: rest, source: 'default' };
 }
