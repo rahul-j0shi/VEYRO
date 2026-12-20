@@ -3,7 +3,12 @@ slug: example
 label: Backend
 title: "Software Engineer | Backend"
 default: true
+# What the resume matcher reads (veyro resume pick). Add as many variants as you like:
+# one file per variant in profile/resume/. Keywords may end in * to match a stem (scalab*).
 keywords: [backend, api, kafka, postgres]
+roles: ["Backend Engineer", "Software Engineer", "Platform Engineer"]
+skills: [Python, Go, PostgreSQL, Kafka, Redis, Docker, REST APIs]   # default: every item under ## Technical Skills
+industries: [fintech, saas, developer tools]                       # optional: matched against the company's tags
 ---
 
 # CV -- Your Name

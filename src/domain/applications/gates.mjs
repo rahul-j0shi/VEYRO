@@ -105,9 +105,9 @@ export function claim(db, a, at = Date.now()) {
   }
   const variant = a.resume ? db.prepare('SELECT id FROM resume_variants WHERE slug = ?').get(a.resume)?.id ?? null : null;
   const t = new Date(at).toISOString();
-  const id = Number(db.prepare(`INSERT INTO applications (listing_id, company_name, role, connector, channel, resume_variant_id, run_id,
-      status, location, created_at, updated_at) VALUES (?,?,?,?,?,?,?, 'Submitting', ?,?,?)`).run(
-    listingId, a.company, a.role, a.connector, a.channel ?? 'board', variant, run.id, a.location ?? null, t, t).lastInsertRowid);
+  const id = Number(db.prepare(`INSERT INTO applications (listing_id, company_name, role, connector, channel, resume_variant_id, resume_reason, run_id,
+      status, location, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?, 'Submitting', ?,?,?)`).run(
+    listingId, a.company, a.role, a.connector, a.channel ?? 'board', variant, a.resume_reason ?? null, run.id, a.location ?? null, t, t).lastInsertRowid);
   db.prepare(`INSERT INTO application_events (application_id, status, note, at) VALUES (?, 'Submitting', ?, ?)`).run(id, `run ${run.id}`, t);
   return { ok: true, application: id, dry_run: Boolean(run.dry_run) };
 }
