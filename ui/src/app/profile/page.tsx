@@ -11,7 +11,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { veyroJson } from '@/lib/cli';
 import { REPO_ROOT } from '@/lib/db';
 import { cn } from '@/lib/utils';
-import { setProfileValue, writeProfileFile } from '../actions';
+import { setProfileValues, writeProfileFile } from '../actions';
+import { getProfileSchema, type ProfileSection } from '@/lib/connectors';
 
 const PROFILE = join(/* turbopackIgnore: true */ REPO_ROOT, 'profile');
 
@@ -26,7 +27,7 @@ const TABS: [string, string][] = [
 
 const FILE_TABS: Record<string, { file: string; note: string }[]> = {
   cv: [{ file: 'cv.md', note: 'The master CV: every fact a resume, form or email may use. Add facts here first.' }],
-  answers: [{ file: 'answer-bank.md', note: 'How forms get answered. Rows you add on the Needs you page land at the end.' }],
+  answers: [{ file: 'answer-bank.md', note: 'How forms get answered. Rows you add from the Inbox land at the end.' }],
   templates: [
     { file: 'outreach/templates.md', note: 'Application, referral and follow-up emails, LinkedIn notes and DMs.' },
     { file: 'outreach/cold-email-template.md', note: 'Cold emails to founders and hiring owners.' },
@@ -36,39 +37,37 @@ const FILE_TABS: Record<string, { file: string; note: string }[]> = {
 
 type Me = Record<string, unknown> & { computed: { experience: { text: string; decimal: number }; earliest_start: string }; ask: string[] };
 
-function Leafs({ obj, prefix, back }: { obj: Record<string, unknown>; prefix: string; back: string }) {
+const shown = (v: unknown) => (Array.isArray(v) ? v.map((x) => (typeof x === 'object' ? Object.values(x as object).filter(Boolean).join(' · ') : String(x))).join(' | ') : v === null || v === undefined ? '' : String(v));
+
+// One card per section of me.yml (labels, hints and progress from `veyro profile schema`),
+// saved section by section. Lists are shown; they are edited in profile/me.yml.
+function SectionCard({ s, back }: { s: ProfileSection; back: string }) {
+  const done = s.total ? Math.round((s.filled / s.total) * 100) : 100;
   return (
-    <div className="space-y-2">
-      {Object.entries(obj).map(([k, v]) => {
-        const path = `${prefix}.${k}`;
-        if (v && typeof v === 'object' && !Array.isArray(v)) {
-          return (
-            <div key={path} className="rounded-md border p-2">
-              <div className="mb-1 text-xs font-medium text-muted-foreground">{k}</div>
-              <Leafs obj={v as Record<string, unknown>} prefix={path} back={back} />
-            </div>
-          );
-        }
-        if (Array.isArray(v)) {
-          return (
-            <div key={path} className="grid grid-cols-[minmax(7rem,13rem)_1fr] gap-2 text-sm">
-              <span className="break-words text-muted-foreground">{k.replace(/_/g, ' ')}</span>
-              <span>{v.map((x) => (typeof x === 'object' ? Object.values(x as object).filter(Boolean).join(' · ') : String(x))).join(' | ')}</span>
-            </div>
-          );
-        }
-        const ask = v === 'ASK';
-        return (
-          <form key={path} action={setProfileValue} className="grid grid-cols-[minmax(7rem,13rem)_1fr_auto] items-center gap-2 text-sm">
-            <Back to={back} />
-            <input type="hidden" name="path" value={path} />
-            <label htmlFor={path} className={cn('break-words text-muted-foreground', ask && 'text-primary')}>{k.replace(/_/g, ' ')}</label>
-            <Input id={path} name="value" defaultValue={ask ? '' : String(v ?? '')} placeholder={ask ? 'not set yet (ASK)' : ''} className={cn('h-8', ask && 'border-primary/60')} />
-            <Button type="submit" size="sm" variant="outline">Save</Button>
-          </form>
-        );
-      })}
-    </div>
+    <Card data-testid={`section-${s.id}`}>
+      <CardHeader>
+        <CardTitle className="flex items-center justify-between gap-2 text-foreground">
+          <span>{s.title}</span>
+          <span className="text-xs font-normal text-muted-foreground">{s.filled}/{s.total}{s.ask ? ` · ${s.ask} still needed` : ''}</span>
+        </CardTitle>
+        <div className="h-1 overflow-hidden rounded bg-muted"><div className="h-1 bg-primary" style={{ width: `${done}%` }} /></div>
+        {s.about && <p className="text-xs text-muted-foreground">{s.about}</p>}
+      </CardHeader>
+      <CardContent>
+        <form action={setProfileValues} className="space-y-2">
+          <Back to={back} />
+          {s.fields.map((f) => (
+            <label key={f.path} className="grid grid-cols-[minmax(8rem,15rem)_1fr] items-center gap-2 text-sm">
+              <span className={cn('break-words text-muted-foreground', f.state === 'ask' && 'text-primary')} title={f.path}>{f.label}{f.setup && <span className="text-primary"> *</span>}</span>
+              {f.list
+                ? <span className="text-xs">{shown(f.value) || <span className="text-muted-foreground">empty (edit in me.yml)</span>}</span>
+                : <><input type="hidden" name={`o:${f.path}`} value={shown(f.value)} /><Input name={`v:${f.path}`} aria-label={f.path} defaultValue={shown(f.value)} placeholder={f.hint ?? (f.state === 'ask' ? 'still needed' : '')} className={cn('h-8', f.state === 'ask' && 'border-primary/60')} /></>}
+            </label>
+          ))}
+          <Button type="submit" size="sm" variant="outline">Save {s.title.toLowerCase()}</Button>
+        </form>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -95,6 +94,7 @@ export default async function Profile({ searchParams }: { searchParams: Search }
   const tab = TABS.some(([t]) => t === q.tab) ? q.tab! : 'facts';
   const back = backTo('/profile', { tab });
   const me = tab === 'facts' ? await veyroJson<Me>(['me']) : null;
+  const schema = tab === 'facts' ? await getProfileSchema() : null;
   const variants = tab === 'resumes' && existsSync(join(PROFILE, 'resume')) ? readdirSync(join(PROFILE, 'resume')).filter((f) => f.endsWith('.md')).sort() : [];
 
   return (
@@ -112,19 +112,17 @@ export default async function Profile({ searchParams }: { searchParams: Search }
           <div className="mb-4 grid gap-3 sm:grid-cols-3">
             <Card><CardHeader><CardTitle>Experience (computed today)</CardTitle></CardHeader><CardContent className="text-lg font-semibold">{me.computed.experience.text}</CardContent></Card>
             <Card><CardHeader><CardTitle>Earliest start (notice)</CardTitle></CardHeader><CardContent className="text-lg font-semibold">{me.computed.earliest_start}</CardContent></Card>
-            <Card><CardHeader><CardTitle>Still unknown</CardTitle></CardHeader><CardContent className="text-lg font-semibold">{me.ask.length ? <Link href="/needs-you" className="text-primary">{me.ask.length} fields →</Link> : 'none'}</CardContent></Card>
+            <Card><CardHeader><CardTitle>Still unknown</CardTitle></CardHeader><CardContent className="text-lg font-semibold">{me.ask.length ? <Link href="/inbox" className="text-primary">{me.ask.length} fields →</Link> : 'none'}</CardContent></Card>
           </div>
+          {schema && schema.setup.length > 0 && (
+            <p className="mb-4 rounded-lg border border-primary/40 bg-primary/10 p-3 text-sm">
+              {schema.setup.length} essentials (marked *) are still empty. Fill them below, or run <code>node bin/veyro.mjs profile init</code> in a terminal to be asked one by one.
+            </p>
+          )}
           <div className="grid gap-4 lg:grid-cols-2">
-            {Object.entries(me).filter(([k]) => !['computed', 'ask'].includes(k)).map(([section, v]) => (
-              <Card key={section}>
-                <CardHeader><CardTitle className="text-foreground">{section.replace(/_/g, ' ')}</CardTitle></CardHeader>
-                <CardContent>
-                  {v && typeof v === 'object' && !Array.isArray(v) ? <Leafs obj={v as Record<string, unknown>} prefix={section} back={back} /> : <span className="text-sm">{String(v)}</span>}
-                </CardContent>
-              </Card>
-            ))}
+            {schema?.sections.map((s) => <SectionCard key={s.id} s={s} back={back} />)}
           </div>
-          <p className="mt-3 text-xs text-muted-foreground">Lists (skills, cities, degrees) are edited in profile/me.yml directly.</p>
+          <p className="mt-3 text-xs text-muted-foreground">Saving a section writes only the fields you changed or filled; an emptied field keeps its value. Lists (skills, cities, degrees) are edited in profile/me.yml directly.</p>
         </>
       )}
 
@@ -132,8 +130,8 @@ export default async function Profile({ searchParams }: { searchParams: Search }
 
       {tab === 'resumes' && (
         <div className="space-y-4">
-          <p className="text-sm text-muted-foreground">Each variant is cv.md reordered for one target. Saving rebuilds its PDF and ATS score. Facts must come from cv.md. See the result on the <Link href="/resumes" className="text-primary">Resumes</Link> page.</p>
-          {variants.map((f) => <FileEditor key={f} file={`resume/${f}`} note="Front matter: slug, label, title, default, keywords (what the picker matches in a JD)." back={back} rebuild />)}
+          <p className="text-sm text-muted-foreground">Each variant is cv.md reordered for one target; keep one per role you aim for. Add a variant by adding a file to profile/resume/. Saving rebuilds its PDF and ATS score. Facts must come from cv.md. See the result on the <Link href="/resumes" className="text-primary">Resumes</Link> page.</p>
+          {variants.map((f) => <FileEditor key={f} file={`resume/${f}`} note="Front matter: slug, label, title, default, and what the matcher reads: keywords, roles, skills, industries." back={back} rebuild />)}
         </div>
       )}
     </>

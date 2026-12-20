@@ -18,7 +18,7 @@ const PAGE = 50;
 const db = new DatabaseSync(DEFAULT_DB_PATH, { readOnly: true });
 const n = (sql, ...a) => Number(db.prepare(sql).get(...a).n);
 const fmt = (x) => x.toLocaleString('en-US');
-const QUEUE_WHERE = `l.status = 'fit' AND NOT EXISTS (SELECT 1 FROM applications a WHERE a.listing_id = l.id AND a.status NOT IN ('Evaluated','NeedsInput','NeedsConsent'))`;
+const QUEUE_WHERE = `l.status = 'fit' AND NOT EXISTS (SELECT 1 FROM applications a WHERE a.listing_id = l.id AND a.status NOT IN ('Evaluated','NeedsInput','NeedsConsent','Failed'))`;
 
 let browser;
 let page;
@@ -117,8 +117,8 @@ test('listings: a filter with no match shows the empty state, no pager', async (
   assert.equal(await page.getByTestId('range').count(), 0);
 });
 
-test('queue: total and region filter match the DB', async () => {
-  await go('/queue');
+test('inbox: ready-to-apply total and region filter match the DB', async () => {
+  await go('/inbox');
   assert.match(await range(), new RegExp(` of ${fmt(n(`SELECT COUNT(*) n FROM listings l WHERE ${QUEUE_WHERE}`))}$`));
   await page.getByLabel('region').selectOption('india');
   await page.getByRole('button', { name: 'Filter' }).click();
@@ -261,14 +261,14 @@ test('runs: an offline find started from the UI streams its log and finishes', a
   assert.equal(live().prepare(`SELECT COUNT(*) n FROM screenings WHERE stage = 'triage' AND created_at > (SELECT started_at FROM runs WHERE id = ?)`).get(uiRun).n, 0, 'triage was off');
 });
 
-test('needs you: a waiting run is released by Done in the UI', async () => {
+test('inbox: a waiting run is released by Done in the UI', async () => {
   const child = spawn(process.execPath, [join(REPO_ROOT, 'bin', 'veyro.mjs'), 'ask', JSON.stringify({ kind: 'action', text: 'e2e: press Done' }), '--wait', '120'],
     { cwd: REPO_ROOT, env: { ...process.env, VEYRO_RUN: String(uiRun) } });
   let out = '';
   child.stdout.on('data', (d) => { out += d; });
   const exited = new Promise((r) => child.on('close', r));
   await until(() => live().prepare(`SELECT id FROM prompts WHERE status = 'waiting' AND text = 'e2e: press Done'`).get());
-  await go('/needs-you');
+  await go('/inbox');
   await page.getByText('A run is waiting for you').waitFor();
   const card = page.getByTestId('prompt').filter({ hasText: 'e2e: press Done' });
   await card.getByRole('button', { name: 'Done, continue' }).click();
@@ -277,25 +277,26 @@ test('needs you: a waiting run is released by Done in the UI', async () => {
   assert.equal(JSON.parse(out).status, 'done');
 });
 
-test('needs you: profile gaps match me.yml', async () => {
-  const ask = JSON.parse(cli('me')).ask;
-  await go('/needs-you');
+test('inbox: profile gaps match the profile schema', async () => {
+  const ask = JSON.parse(cli('profile', 'schema')).ask;
+  await go('/inbox');
   if (ask.length) assert.match(await page.getByText(/^Profile gaps/).textContent(), new RegExp(`\\(${ask.length}\\)`));
 });
 
-test('settings: a per-board cap saves and clears', async () => {
-  const key = 'cap_per_day:shine';
+test('settings: a per-board budget saves and clears', async () => {
+  const key = 'budget:applications.per-day:shine';
+  const label = 'applications.per-day:shine';
   const value = () => live().prepare('SELECT value FROM settings WHERE key = ?').get(key)?.value ?? null;
   const original = value();
   try {
     await go('/settings');
-    await page.getByLabel(key).fill('7');
-    await page.getByRole('button', { name: 'Save settings' }).click();
+    await page.getByLabel(label).fill('7');
+    await page.getByRole('button', { name: 'Save budgets' }).click();
     await until(() => value() === '7', 15_000);
     await go('/settings');
-    assert.equal(await page.getByLabel(key).inputValue(), '7');
-    await page.getByLabel(key).fill('');
-    await page.getByRole('button', { name: 'Save settings' }).click();
+    assert.equal(await page.getByLabel(label).inputValue(), '7');
+    await page.getByLabel(label).fill('');
+    await page.getByRole('button', { name: 'Save budgets' }).click();
     await until(() => value() === null, 15_000);
   } finally {
     if (original) cli('set', key, original);
@@ -414,7 +415,7 @@ test('no page logs a console error', async () => {
   const temp = tempApplication();
   const errors = [];
   page.on('console', (m) => m.type() === 'error' && errors.push(`${page.url()}: ${m.text()}`));
-  for (const p of ['/', '/runs', '/boards', '/boards/yc', '/boards/naukri?view=all', '/boards/ats?view=skip', `/runs/${uiRun ?? 1}`, '/needs-you', '/queue', '/applications', '/listings', '/companies', '/outreach',
+  for (const p of ['/', '/runs', '/boards', '/boards/yc', '/boards/naukri?view=all', '/boards/ats?view=skip', `/runs/${uiRun ?? 1}`, '/inbox', '/applications', '/listings', '/companies', '/outreach',
     '/resumes', '/profile', '/profile?tab=answers', '/profile?tab=templates', '/profile?tab=resumes', '/settings', `/applications/${temp.id}`]) await go(p);
   temp.remove();
   assert.deepEqual(errors, []);

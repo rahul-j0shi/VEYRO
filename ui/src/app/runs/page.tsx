@@ -15,14 +15,9 @@ import { doctorChecks } from '@/lib/doctor';
 import { ago } from '@/lib/utils';
 import { startRun } from '../actions';
 import { getLogins } from '@/lib/logins';
+import { runnableBoards } from '@/lib/connectors';
+import { veyroJson } from '@/lib/cli';
 
-const BOARDS: [string, string][] = [
-  ['naukri', 'Naukri'], ['linkedin', 'LinkedIn'], ['instahyre', 'Instahyre'], ['wellfound', 'Wellfound'], ['yc', 'YC (Work at a Startup)'],
-  ['foundit', 'Foundit'], ['indeed', 'Indeed'], ['glassdoor', 'Glassdoor'], ['hirist', 'Hirist'], ['hackajob', 'hackajob'],
-  ['cutshort', 'Cutshort'], ['shine', 'Shine'], ['uplers', 'Uplers (remote)'], ['arc', 'Arc.dev (remote)'],
-  ['ats', 'Company career pages (queue)'], ['google-jobs', 'Google Jobs (list only)'],
-];
-const DEFAULT_BOARDS = new Set(['naukri', 'linkedin', 'instahyre', 'wellfound', 'yc']);
 
 type Run = { id: number; pipeline: string; connector: string; kind: string; status: string; started_at: string; finished_at: string; dry_run: number; cost_usd: number; params_json: string };
 
@@ -31,6 +26,9 @@ export default async function Runs({ searchParams }: { searchParams: SearchQ }) 
   const back = backTo('/runs', q);
   const doc = await doctorChecks();
   const logins = await getLogins();
+  const BOARDS = (await runnableBoards()).map((c) => [c.id, c.label, c] as const);
+  // ticked by default: runs.default-boards in veyro.config.yml
+  const DEFAULT_BOARDS = new Set((await veyroJson<{ runs: { 'default-boards': string[] } }>(['config'])).runs['default-boards']);
   const total = count('SELECT COUNT(*) n FROM runs');
   const pg = paging(q, total);
   const runs = read<Run>(`SELECT id, pipeline, connector, kind, status, started_at, finished_at, dry_run, cost_usd, params_json FROM runs ORDER BY id DESC LIMIT ? OFFSET ?`, pg.size, pg.offset);
@@ -54,7 +52,7 @@ export default async function Runs({ searchParams }: { searchParams: SearchQ }) 
             <form action={startRun} className="space-y-3 text-sm">
               <Back to={back} />
               <input type="hidden" name="pipeline" value="find" />
-              <p className="text-muted-foreground">Scan company career pages and YC for new roles, screen them for free, triage the survivors on Haiku (~$0.01 each), and fill the Queue.</p>
+              <p className="text-muted-foreground">Scan company career pages and YC for new roles, screen them for free, triage the survivors on Haiku (~$0.01 each), and fill the Inbox's ready-to-apply list.</p>
               <Select name="connector" aria-label="source" options={[['', 'all sources'], ['ats', 'company career pages'], ['yc', 'YC']]} className="w-full" />
               <label className="flex items-center gap-2"><input type="checkbox" name="triage" defaultChecked /> Triage new roles with Haiku</label>
               <label className="flex items-center gap-2"><input type="checkbox" name="offline" /> Offline (re-read saved pages only)</label>
@@ -69,13 +67,13 @@ export default async function Runs({ searchParams }: { searchParams: SearchQ }) 
             <form action={startRun} className="space-y-3 text-sm">
               <Back to={back} />
               <input type="hidden" name="pipeline" value="apply" />
-              <p className="text-muted-foreground">One pass per board, in your signed-in Chrome: search with the board&apos;s filters, keep only roles that fit your rules and 2–3 year band, apply to them. Each job is read once. Every submit passes the gates; when it needs you, it asks on Needs you.</p>
+              <p className="text-muted-foreground">One pass per board, in your signed-in Chrome: search with the board&apos;s filters, keep only roles that fit your rules and 2–3 year band, apply to them. Each job is read once. Every submit passes the gates; when it needs you, it asks in the Inbox.</p>
               <fieldset className="grid grid-cols-2 gap-1">
                 <legend className="mb-1 text-xs text-muted-foreground">Boards</legend>
                 {BOARDS.map(([id, label]) => {
                   const out = logins[id]?.state === 'out';
                   return (
-                    <label key={id} className={`flex items-center gap-2 ${out ? 'text-muted-foreground' : ''}`} title={out ? 'Not signed in: sign in on Boards first' : undefined}>
+                    <label key={id} className={`flex items-center gap-2 ${out ? 'text-muted-foreground' : ''}`} title={out ? 'Not signed in: sign in first (Settings, Connectors & sign-ins)' : undefined}>
                       <input type="checkbox" name="boards" value={id} defaultChecked={DEFAULT_BOARDS.has(id) && !out} disabled={out} /> {label}
                       {out && <span className="text-xs text-destructive">not signed in</span>}
                     </label>

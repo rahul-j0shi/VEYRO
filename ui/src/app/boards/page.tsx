@@ -1,32 +1,33 @@
 import Link from 'next/link';
 import { ExternalLink } from 'lucide-react';
 import { backTo, Flash } from '@/components/flash';
-import { PageTitle } from '@/components/shell';
+import { PageTitle, SectionTabs, SETTINGS_TABS } from '@/components/shell';
 import type { Search } from '@/components/filters';
 import { Badge, StatusBadge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { veyroJson } from '@/lib/cli';
+import { getConnectors } from '@/lib/connectors';
 import { read } from '@/lib/db';
 import { ago } from '@/lib/utils';
 import { BoardActions } from '@/components/board-actions';
 import { SignInBadge, SignInChecklist } from '@/components/sign-in-checklist';
 import { getLogins } from '@/lib/logins';
 
-type Connector = { id: string; label: string; resumeMode: string; requiresLogin: boolean; loginUrl: string | null; steps: Record<string, string> };
 type Stats = { connector: string; total: number; fit: number; queued: number; skipped: number; applied: number; last_seen: string };
 
 const WHO: Record<string, string> = { 'claude-in-chrome': 'Claude in Chrome', playwright: 'Playwright', code: 'code' };
-const APPLY_BOARDS = new Set(['naukri', 'linkedin', 'instahyre', 'wellfound', 'yc', 'foundit', 'indeed', 'glassdoor', 'hirist', 'hackajob', 'cutshort', 'shine', 'uplers', 'arc', 'ats', 'google-jobs']);
 
 export default async function Boards({ searchParams }: { searchParams: Search }) {
   const q = await searchParams;
   const back = backTo('/boards', q);
-  const connectors = (await veyroJson<Connector[]>(['connectors', '--json'])).filter((c) => c.id !== 'gmail');
+  const all = await getConnectors();
+  const connectors = all.filter((c) => c.kind !== 'channel');
+  const channels = all.filter((c) => c.kind === 'channel');
   const me = await veyroJson<{ targets?: { experience_band?: { min: number; max: number } } }>(['me']);
   const band = me.targets?.experience_band ?? { min: 2, max: 3 };
   const stats = Object.fromEntries(read<Stats>(`SELECT connector, COUNT(*) total,
       SUM(status = 'fit') fit,
-      SUM(status = 'fit' AND NOT EXISTS (SELECT 1 FROM applications a WHERE a.listing_id = l.id AND a.status NOT IN ('Evaluated','NeedsInput','NeedsConsent'))) queued,
+      SUM(status = 'fit' AND NOT EXISTS (SELECT 1 FROM applications a WHERE a.listing_id = l.id AND a.status NOT IN ('Evaluated','NeedsInput','NeedsConsent','Failed'))) queued,
       SUM(status = 'skip') skipped, SUM(status = 'applied') applied, MAX(last_seen_at) last_seen
     FROM listings l GROUP BY connector`).map((s) => [s.connector, s]));
   const appsBy = Object.fromEntries(read<{ connector: string; n: number }>(`SELECT connector, COUNT(*) n FROM applications WHERE status IN ('Applied','Responded','Assessment','Interview','Offer','Hired','Rejected') GROUP BY connector`).map((r) => [r.connector, r.n]));
@@ -37,7 +38,8 @@ export default async function Boards({ searchParams }: { searchParams: Search })
 
   return (
     <>
-      <PageTitle title="Boards" sub={`Every source VEYRO searches and applies on. Roles are kept only when the experience they ask for overlaps your ${band.min}–${band.max} year band (change it in Profile → targets).`} />
+      <PageTitle title="Settings" sub={`Every source VEYRO searches and applies on, from its connector descriptor. Roles are kept only when the experience they ask for overlaps your ${band.min}–${band.max} year band (Profile → What you want).`} />
+      <SectionTabs tabs={SETTINGS_TABS} active="/boards" />
       <Flash q={q} />
       <div className="mb-6"><SignInChecklist logins={Object.values(logins)} back={back} /></div>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -52,6 +54,8 @@ export default async function Boards({ searchParams }: { searchParams: Search })
                   {c.loginUrl && <a href={c.loginUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-normal text-primary">open <ExternalLink className="size-3" /></a>}
                 </CardTitle>
                 <div className="flex flex-wrap gap-1">
+                  {c.state !== 'active' && <Badge variant="muted">{c.state}</Badge>}
+                  {c.status === 'beta' && <Badge variant="muted">beta</Badge>}
                   {c.requiresLogin && <SignInBadge login={logins[c.id]} />}
                   {Object.entries(c.steps).map(([step, who]) => <Badge key={step} variant="muted">{step}: {WHO[who] ?? who}</Badge>)}
                 </div>
@@ -73,14 +77,34 @@ export default async function Boards({ searchParams }: { searchParams: Search })
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
                   <Link href={`/boards/${c.id}`} className="text-xs text-primary">Open board →</Link>
-                  {APPLY_BOARDS.has(c.id) && <BoardActions id={c.id} back={back} canApply={Boolean(c.steps.apply)} busy={busy} signedOut={logins[c.id]?.state === 'out'} />}
+                  {c.state === 'active' && <BoardActions id={c.id} back={back} canApply={Boolean(c.steps.apply)} busy={busy} signedOut={logins[c.id]?.state === 'out'} />}
                 </div>
                 {c.steps.find && !c.steps.apply && <p className="text-xs text-muted-foreground">List only: matches go to the queue for the board or company-page pass.</p>}
+                {c.reason && <p className="text-xs text-muted-foreground">{c.reason}</p>}
               </CardContent>
             </Card>
           );
         })}
       </div>
+      {channels.length > 0 && (
+        <section className="mt-8">
+          <h2 className="mb-2 text-sm font-medium text-muted-foreground">Outreach channels</h2>
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {channels.map((c) => (
+              <Card key={c.id} data-testid={`channel-${c.id}`}>
+                <CardHeader>
+                  <CardTitle className="text-base text-foreground">{c.label}</CardTitle>
+                  <div className="flex flex-wrap gap-1">
+                    <Badge variant={c.state === 'active' ? 'default' : 'muted'}>{c.state}</Badge>
+                    {Object.entries(c.steps).map(([step, who]) => <Badge key={step} variant="muted">{step}: {WHO[who] ?? who}</Badge>)}
+                  </div>
+                </CardHeader>
+                <CardContent className="text-xs text-muted-foreground">{c.reason ?? 'Ready. Limits and cadence: Budgets & checks.'}</CardContent>
+              </Card>
+            ))}
+          </div>
+        </section>
+      )}
     </>
   );
 }

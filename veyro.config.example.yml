@@ -38,6 +38,9 @@ resumes:
   ai-tiebreak: false     # ask a small model when two resumes score within the margin
   tiebreak-margin: 0.1
 
+runs:
+  default-boards: [naukri, linkedin, instahyre, wellfound, yc]   # ticked by default in Scan & Apply
+
 agent:
   model: sonnet          # sonnet | opus | haiku, or a full model id
   effort: medium

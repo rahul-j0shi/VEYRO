@@ -1,18 +1,16 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { LayoutGrid, BellRing, Briefcase, Building2, FileText, Gauge, ListChecks, Mail, Play, Search, Settings, UserRound } from 'lucide-react';
+import { Inbox, Briefcase, FileText, Gauge, Mail, Play, Search, Settings, UserRound, BellRing } from 'lucide-react';
 import { count } from '@/lib/db';
 
+// Nine places. Listings and Companies live under Discover; connectors, budgets and checks under Settings.
 const NAV = [
   { href: '/', label: 'Dashboard', icon: Gauge },
+  { href: '/inbox', label: 'Inbox', icon: Inbox, badge: true },
   { href: '/runs', label: 'Runs', icon: Play },
-  { href: '/boards', label: 'Boards', icon: LayoutGrid },
-  { href: '/needs-you', label: 'Needs you', icon: BellRing, badge: true },
-  { href: '/queue', label: 'Queue', icon: ListChecks },
   { href: '/applications', label: 'Applications', icon: Briefcase },
   { href: '/outreach', label: 'Outreach', icon: Mail },
-  { href: '/listings', label: 'Listings', icon: Search },
-  { href: '/companies', label: 'Companies', icon: Building2 },
+  { href: '/listings', label: 'Discover', icon: Search },
   { href: '/resumes', label: 'Resumes', icon: FileText },
   { href: '/profile', label: 'Profile', icon: UserRound },
   { href: '/settings', label: 'Settings', icon: Settings },
@@ -57,8 +55,8 @@ export function Shell({ children }: { children: ReactNode }) {
           ))}
         </header>
         {live > 0 && (
-          <Link href="/needs-you" className="flex items-center gap-2 border-b border-primary/40 bg-primary/10 px-4 py-2 text-sm text-primary hover:bg-primary/15 md:px-6">
-            <BellRing className="size-4" /> A run is waiting for you ({live}). Answer on the Needs you page.
+          <Link href="/inbox" className="flex items-center gap-2 border-b border-primary/40 bg-primary/10 px-4 py-2 text-sm text-primary hover:bg-primary/15 md:px-6">
+            <BellRing className="size-4" /> A run is waiting for you ({live}). Answer it in the Inbox.
           </Link>
         )}
         <main className="mx-auto max-w-7xl p-4 md:p-6">{children}</main>
@@ -82,3 +80,17 @@ export function PageTitle({ title, sub, children }: { title: string; sub?: strin
 export function Empty({ children }: { children: ReactNode }) {
   return <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">{children}</div>;
 }
+
+// Tabs shared by pages that live under one nav item (Discover, Settings).
+export function SectionTabs({ tabs, active }: { tabs: [string, string][]; active: string }) {
+  return (
+    <nav className="mb-5 flex flex-wrap gap-1 border-b">
+      {tabs.map(([href, label]) => (
+        <Link key={href} href={href} className={`-mb-px border-b-2 px-3 py-2 text-sm ${href === active ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>{label}</Link>
+      ))}
+    </nav>
+  );
+}
+
+export const DISCOVER_TABS: [string, string][] = [['/listings', 'Listings'], ['/companies', 'Companies']];
+export const SETTINGS_TABS: [string, string][] = [['/settings', 'Budgets & checks'], ['/boards', 'Connectors & sign-ins']];

@@ -17,7 +17,8 @@ export function loadMe() {
 
 // Full-time experience on a given date, in every format forms ask for.
 export function experience(me, on = new Date()) {
-  const start = new Date(me.experience.full_time_start);
+  const start = new Date(me?.experience?.full_time_start);
+  if (Number.isNaN(start.getTime())) return { months: null, integer: null, decimal: null, text: 'unknown (set experience.full_time_start)' };
   let months = (on.getFullYear() - start.getFullYear()) * 12 + (on.getMonth() - start.getMonth());
   if (on.getDate() < start.getDate()) months -= 1;
   months = Math.max(0, months);

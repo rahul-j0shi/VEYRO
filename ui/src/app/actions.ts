@@ -58,7 +58,8 @@ export async function setStatus(form: FormData) {
 }
 
 // ---- runs ----
-const BOARDS = ['naukri', 'linkedin', 'instahyre', 'wellfound', 'yc', 'foundit', 'indeed', 'glassdoor', 'hirist', 'hackajob', 'cutshort', 'shine', 'uplers', 'arc', 'ats', 'google-jobs'];
+// The CLI checks boards against the active connectors; this only keeps the shape sane.
+const BOARD_ID = /^[a-z0-9-]+$/;
 export async function startRun(form: FormData) {
   const pipeline = str(form, 'pipeline');
   let params: Record<string, unknown> = {};
@@ -66,7 +67,7 @@ export async function startRun(form: FormData) {
     params = { triage: form.get('triage') === 'on', offline: form.get('offline') === 'on', ...(str(form, 'connector') ? { connector: str(form, 'connector') } : {}) };
   } else if (pipeline === 'apply') {
     params = {
-      boards: form.getAll('boards').map(String).filter((b) => BOARDS.includes(b)),
+      boards: form.getAll('boards').map(String).filter((b) => BOARD_ID.test(b)),
       cap: Number(str(form, 'cap') || 10),
       dryRun: form.get('dryRun') === 'on',
       model: str(form, 'model') || 'sonnet',
@@ -118,21 +119,28 @@ export async function setProfileValue(form: FormData) {
   });
 }
 
-// Several fields at once: inputs named "v:<dotted.path>"; empty ones are left as they are.
+// Several fields at once: inputs named "v:<dotted.path>"; empty ones are left as they are, and
+// a field whose "o:<dotted.path>" original is unchanged is skipped (each save is one CLI call).
 export async function setProfileValues(form: FormData) {
   await act(form, async () => {
     let saved = 0;
+    let bandChanged = false;
     for (const [key, raw] of form.entries()) {
       if (!key.startsWith('v:')) continue;
       const path = key.slice(2);
       const value = String(raw).trim();
       if (!value) continue;
+      if (form.has(`o:${path}`) && String(form.get(`o:${path}`)).trim() === value) continue;
       if (!/^[a-z0-9_.]+$/i.test(path)) throw new Error(`bad field ${path}`);
       await veyro(['profile', 'set', path, value]);
+      if (path.startsWith('targets.experience_band')) bandChanged = true;
       saved++;
     }
-    if (!saved) throw new Error('Nothing filled in');
-    return `Saved ${saved} field${saved === 1 ? '' : 's'} to your profile`;
+    if (!saved) throw new Error('Nothing changed');
+    const msg = `Saved ${saved} field${saved === 1 ? '' : 's'} to your profile`;
+    if (!bandChanged) return msg;
+    const r = await veyroJson<{ band: string; out: number; back: number }>(['screen']);
+    return `${msg}. Band is now ${r.band}: ${r.out} roles left the queue, ${r.back} came back`;
   });
 }
 
@@ -144,18 +152,24 @@ export async function writeProfileFile(form: FormData) {
   });
 }
 
-// ---- settings ----
-const SETTING = /^(cap_per_day|min_gap_seconds)(:[a-z_]+)?$/;
-export async function saveSettings(form: FormData) {
+// ---- budgets ----
+// Inputs "b|<key>|<scope>" with their original value in "o|<key>|<scope>"; only changes are saved.
+// scope: 'global' or 'all boards' (no flag), a channel (--channel), else a board (--board).
+const CHANNELS = ['email', 'linkedin_invite', 'linkedin_dm'];
+export async function saveBudgets(form: FormData) {
   await act(form, async () => {
-    for (const [key, raw] of form.entries()) {
-      if (!SETTING.test(key)) continue;
-      const v = String(raw).trim();
-      if (v === '') await veyro(['unset', key]);
-      else if (/^\d+$/.test(v)) await veyro(['set', key, v]);
-      else throw new Error(`${key} must be a whole number`);
+    let saved = 0;
+    for (const [name, raw] of form.entries()) {
+      if (!name.startsWith('b|')) continue;
+      const [, key, scope] = name.split('|');
+      const value = String(raw).trim();
+      if (value === String(form.get(`o|${key}|${scope}`) ?? '')) continue;
+      if (!/^[a-z.-]+$/.test(key) || !/^[a-z0-9_ -]+$/.test(scope)) throw new Error(`bad budget ${key}`);
+      const flag = scope === 'global' || scope === 'all boards' ? [] : CHANNELS.includes(scope) ? ['--channel', scope] : ['--board', scope];
+      await veyro(['budgets', 'set', key, value, ...flag]);
+      saved++;
     }
-    return 'Settings saved';
+    return saved ? `Saved ${saved} budget${saved === 1 ? '' : 's'}` : 'Nothing changed';
   });
 }
 
@@ -172,14 +186,14 @@ export async function checkChrome(form: FormData) {
 // ---- sign-in checklist ----
 export async function markSignedIn(form: FormData) {
   await act(form, async () => {
-    await veyro(['login', 'set', str(form, 'board'), 'in', 'marked by Rahul in the UI']);
+    await veyro(['login', 'set', str(form, 'board'), 'in', 'marked in the UI']);
     return `${str(form, 'label') || str(form, 'board')}: marked signed in. The run checks again when it opens the board.`;
   });
 }
 
 export async function markSignedOut(form: FormData) {
   await act(form, async () => {
-    await veyro(['login', 'set', str(form, 'board'), 'out', 'marked by Rahul in the UI']);
+    await veyro(['login', 'set', str(form, 'board'), 'out', 'marked in the UI']);
     return `${str(form, 'label') || str(form, 'board')}: marked signed out; Scan & Apply leaves it out`;
   });
 }

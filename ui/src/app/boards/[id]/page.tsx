@@ -17,7 +17,7 @@ import { ago, cn, day } from '@/lib/utils';
 type Connector = { id: string; label: string; resumeMode: string; requiresLogin: boolean; loginUrl: string | null; steps: Record<string, string> };
 type Row = { id: number; company: string; title: string; location: string; region: string; status: string; score: number; url: string; why: string; seen: string; min_years: number; max_years: number; apply_method: string };
 
-const NOT_APPLIED = `NOT EXISTS (SELECT 1 FROM applications a WHERE a.listing_id = l.id AND a.status NOT IN ('Evaluated','NeedsInput','NeedsConsent'))`;
+const NOT_APPLIED = `NOT EXISTS (SELECT 1 FROM applications a WHERE a.listing_id = l.id AND a.status NOT IN ('Evaluated','NeedsInput','NeedsConsent','Failed'))`;
 const VIEWS: [string, string, string][] = [
   ['fit', 'To apply', `l.status = 'fit' AND ${NOT_APPLIED}`],
   ['maybe', 'Maybe', `l.status = 'maybe'`],

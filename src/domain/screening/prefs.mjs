@@ -5,7 +5,8 @@
 import { getSetting, setSetting } from '../applications/gates.mjs';
 
 export function globalFloorLpa(me) {
-  return Number(me?.compensation?.minimum_lpa ?? 0);
+  const n = Number(me?.compensation?.minimum_lpa);
+  return Number.isFinite(n) ? n : 0; // ASK or blank: no floor yet
 }
 
 export function boardPrefs(db, me, board) {
