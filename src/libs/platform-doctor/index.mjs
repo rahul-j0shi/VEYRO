@@ -20,6 +20,28 @@ export function claudeInstalled() {
   return r.ok ? { ok: true, detail: r.out } : { ok: false, detail: 'claude not found on PATH' };
 }
 
+// How Claude Code is signed in, from `claude auth status` (JSON; exit 0 when signed in).
+// authMethod: none | claude.ai | oauth_token | api_key | api_key_helper | third_party.
+// VEYRO reads only this summary, never a token. Claude in Chrome works only with claude.ai.
+export function claudeAuth() {
+  const r = sh('claude', ['auth', 'status'], { timeout: 15_000 });
+  try {
+    const j = JSON.parse(r.out);
+    return { ok: j.authMethod && j.authMethod !== 'none', method: j.authMethod ?? 'none', expires: j.loginExpiresAt ?? null };
+  } catch {
+    return { ok: false, method: 'unknown', expires: null, detail: (r.err || r.out || 'claude auth status gave no answer').split('\n')[0].slice(0, 200) };
+  }
+}
+
+export const AUTH_LABEL = {
+  'claude.ai': 'a Claude account',
+  oauth_token: 'a long-lived token (claude setup-token)',
+  api_key: 'an Anthropic API key',
+  api_key_helper: 'an API key helper',
+  third_party: 'a cloud provider (Bedrock, Vertex, Foundry)',
+  none: 'not signed in',
+};
+
 export function chromeRunning() {
   const r = sh('ps', ['-eo', 'comm=']);
   const procs = r.out.split('\n').map((s) => s.trim().toLowerCase());
@@ -49,7 +71,7 @@ export function chromeExtension(db, { force = false } = {}) {
     // Trust what happened, not what the model says: a denied tool call is a failure even if it replied OK.
     result = denied.length
       // Connected, but Chrome wants an approval a background session can't give: runs open a Claude Code window for it.
-      ? { ok: true, detail: 'connected; runs open a Claude Code window where you approve Chrome' }
+      ? { ok: true, detail: 'connected; the first Chrome step of each run asks for your yes in the Inbox' }
       : line.startsWith('CHROME_OK')
       ? { ok: true, detail: 'connected, and a background session can open a tab' }
       : { ok: false, detail: line.replace('CHROME_FAIL', '').trim() || 'no answer from the extension' };
@@ -84,7 +106,7 @@ export function doctor(db, { chrome = false, forceChrome = false } = {}) {
   if (me) {
     const ask = unknowns(me);
     add('ask', 'Profile gaps', ask.length === 0, ask.length ? `${ask.length} still ASK: ${ask.join(', ')}` : 'none',
-      'Answer them on the Needs you page; forms that need them are skipped until then', 'warn');
+      'Answer them in the Inbox or on the Profile page; forms that need them are skipped until then', 'warn');
   }
 
   const variants = db.prepare('SELECT COUNT(*) AS n FROM resume_variants WHERE content_pdf IS NOT NULL').get().n;
@@ -100,7 +122,17 @@ export function doctor(db, { chrome = false, forceChrome = false } = {}) {
     'npx playwright install chromium');
 
   const cl = claudeInstalled();
-  add('claude', 'Claude Code', cl.ok, cl.detail, 'Install Claude Code and sign in: npm i -g @anthropic-ai/claude-code, then run claude once');
+  add('claude', 'Claude Code', cl.ok, cl.detail, 'Install Claude Code: see https://code.claude.com/docs/en/setup');
+  if (cl.ok) {
+    const au = claudeAuth();
+    const label = AUTH_LABEL[au.method] ?? au.detail ?? au.method;
+    add('auth', 'Claude Code sign-in', au.ok, au.ok ? `signed in with ${label}${au.expires ? `, until ${String(au.expires).slice(0, 10)}` : ''}` : label,
+      'Sign in to Claude Code yourself: run `claude auth login` in a terminal, or set ANTHROPIC_API_KEY. VEYRO never handles this sign-in.');
+    if (au.ok) {
+      add('chrome-auth', 'Sign-in works with Claude in Chrome', au.method === 'claude.ai', au.method === 'claude.ai' ? 'yes' : `no: Claude in Chrome needs a Claude account sign-in, not ${label}`,
+        'Board flows run in Claude in Chrome, which needs Claude Code signed in with a Claude account (claude auth login). With an API key, the code flows still run: find from company sites and feeds, research, company-site applications in Playwright, and email.', 'warn');
+    }
+  }
 
   const cr = chromeRunning();
   add('chrome', 'Chrome is open', cr.ok, cr.detail, 'Open Google Chrome, signed in to your job boards');
@@ -108,7 +140,7 @@ export function doctor(db, { chrome = false, forceChrome = false } = {}) {
   if (chrome && cl.ok) {
     const ext = chromeExtension(db, { force: forceChrome });
     add('extension', 'Claude in Chrome extension', ext.ok, `${ext.detail}${ext.cached ? ' (checked recently)' : ''}`,
-      'In Chrome, open the Claude extension and connect it to Claude Code (claude --chrome once in a terminal), then Retry');
+      'Install the Claude in Chrome extension, sign it in to the same Claude account as Claude Code, run `claude --chrome` once in a terminal, then check again. See https://code.claude.com/docs/en/chrome');
   }
 
   return { ok: checks.every((c) => c.level !== 'error'), checks, profileDir: PROFILE_DIR };

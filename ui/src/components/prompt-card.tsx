@@ -8,12 +8,12 @@ import { ago } from '@/lib/utils';
 
 export type Prompt = { id: number; run_id: number | null; kind: string; text: string; connector: string | null; url: string | null; save_to: string | null; created_at: string };
 
-// One thing a run is waiting on: a typed answer, or "I did it" / "skip it".
+// One thing a run is waiting on: a typed answer, "I did it" / "skip it", or a yes / no for a step.
 export function PromptCard({ p, back }: { p: Prompt; back: string }) {
   return (
     <div className="rounded-lg border border-primary/50 bg-primary/5 p-4" data-testid="prompt">
       <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-        <Badge>{p.kind === 'action' ? 'do this' : 'answer this'}</Badge>
+        <Badge>{p.kind === 'action' ? 'do this' : p.kind === 'approval' ? 'needs your yes' : 'answer this'}</Badge>
         {p.connector && <Badge variant="muted">{p.connector}</Badge>}
         {p.run_id && <a href={`/runs/${p.run_id}`} className="hover:text-primary">run {p.run_id}</a>}
         <span>{ago(p.created_at)}</span>
@@ -38,11 +38,21 @@ export function PromptCard({ p, back }: { p: Prompt; back: string }) {
             <Button type="submit" size="sm">Done, continue</Button>
           </form>
         )}
+        {p.kind === 'approval' && (
+          <form action={answerPrompt}>
+            <Back to={back} />
+            <input type="hidden" name="id" value={p.id} />
+            <input type="hidden" name="kind" value="approval" />
+            <input type="hidden" name="status" value="done" />
+            <Button type="submit" size="sm">Allow</Button>
+          </form>
+        )}
         <form action={answerPrompt}>
           <Back to={back} />
           <input type="hidden" name="id" value={p.id} />
+          {p.kind === 'approval' && <input type="hidden" name="kind" value="approval" />}
           <input type="hidden" name="status" value="skipped" />
-          <Button type="submit" size="sm" variant="outline">Skip this</Button>
+          <Button type="submit" size="sm" variant="outline">{p.kind === 'approval' ? 'Say no' : 'Skip this'}</Button>
         </form>
       </div>
     </div>
