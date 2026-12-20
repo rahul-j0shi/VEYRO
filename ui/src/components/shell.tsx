@@ -93,4 +93,4 @@ export function SectionTabs({ tabs, active }: { tabs: [string, string][]; active
 }
 
 export const DISCOVER_TABS: [string, string][] = [['/listings', 'Listings'], ['/companies', 'Companies']];
-export const SETTINGS_TABS: [string, string][] = [['/settings', 'Budgets & checks'], ['/boards', 'Connectors & sign-ins']];
+export const SETTINGS_TABS: [string, string][] = [['/settings/setup', 'Setup'], ['/settings', 'Budgets & checks'], ['/boards', 'Connectors & sign-ins']];

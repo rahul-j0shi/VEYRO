@@ -26,7 +26,7 @@ const STATUS: Record<string, VariantProps<typeof badgeVariants>['variant']> = {
   fit: 'success', maybe: 'default', skip: 'muted', new: 'outline', seen: 'outline', applied: 'default', stale: 'muted', closed: 'muted',
   needs_you: 'danger', drafted: 'outline', sending: 'default', sent: 'success', invite_sent: 'success', dm_drafted: 'outline',
   failed: 'danger', skipped: 'muted', replied: 'success', bounced: 'danger',
-  running: 'default', ok: 'success', partial: 'outline',
+  running: 'default', ok: 'success', partial: 'outline', paused: 'outline',
 };
 
 export function StatusBadge({ status }: { status: string | null | undefined }) {

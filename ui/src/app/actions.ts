@@ -88,6 +88,20 @@ export async function stopRun(form: FormData) {
   });
 }
 
+export async function pauseRun(form: FormData) {
+  await act(form, async () => {
+    await veyro(['agent', 'pause', str(form, 'run')]);
+    return 'Pausing after the current step';
+  });
+}
+
+export async function resumeRun(form: FormData) {
+  await act(form, async () => {
+    const r = await veyroJson<{ run: number }>(['agent', 'resume', str(form, 'run')]);
+    return String(r.run);
+  }, (run) => (/^\d+$/.test(run) ? `/runs/${run}` : '/runs'));
+}
+
 // ---- prompts, questions, profile gaps ----
 export async function answerPrompt(form: FormData) {
   await act(form, async () => {
@@ -95,6 +109,7 @@ export async function answerPrompt(form: FormData) {
     const answer = str(form, 'answer');
     const body = status ? { status } : { answer };
     await veyro(['answer', str(form, 'id'), JSON.stringify(body)]);
+    if (str(form, 'kind') === 'approval') return status === 'done' ? 'Allowed' : 'Said no';
     return status === 'skipped' ? 'Skipped' : 'Sent to the run';
   });
 }

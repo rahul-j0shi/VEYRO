@@ -41,9 +41,9 @@ export function DoctorPanel({ checks, chrome, back }: { checks: Check[]; chrome:
                 {chrome ? `${chrome.detail} (checked ${ago(chrome.at)})` : 'not checked yet'}
               </span>
               {chrome && !chrome.ok && (
-                <div className="text-xs text-primary">Fix: open Chrome, click the Claude extension, connect it to Claude Code (run <code>claude --chrome</code> once in a terminal), then Check again.</div>
+                <div className="text-xs text-primary">Fix: install the Claude in Chrome extension, sign it in to the same Claude account as Claude Code, run <code>claude --chrome</code> once in a terminal, then Check again.</div>
               )}
-              <div className="text-xs text-muted-foreground">Scan &amp; Apply and Reach-out check this before they start, then open a Claude Code window where you approve Chrome.</div>
+              <div className="text-xs text-muted-foreground">Runs that use Chrome check this before they start. The first Chrome step of each run asks for your yes in the Inbox.</div>
             </div>
           </li>
         </ul>
