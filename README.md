@@ -241,7 +241,7 @@ them, and don't paste them into issues.
 
 ```bash
 npm test                  # unit tests: kernel, gates, budgets, connectors, resumes, outreach, CLI
-npx tsc --noEmit -p ui    # UI type check
+npm run typecheck         # UI type check
 npm run test:e2e          # end to end on your own data, read-only (needs data/veyro.db)
 ```
 

@@ -85,7 +85,7 @@ no MCP, no thinking) and never with a blanket auto-approve flag.
 
 ## Working on this repo
 
-- Read `CONTRIBUTING.md` first. `npm test` must pass; run `npx tsc --noEmit -p ui` for UI changes.
+- Read `CONTRIBUTING.md` first. `npm test` must pass; run `npm run typecheck` for UI changes.
 - Commit after every finished step and push to your branch.
 - Commits: Conventional Commits (`feat(connectors): ...`), plain messages that say
   what changed and why. The human contributor is the author and committer; never
