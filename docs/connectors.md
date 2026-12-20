@@ -35,6 +35,42 @@ launcher and `veyro doctor` read it without running anything.
 | `config` | options users can set under `connectors.<id>` in `veyro.config.yml` (a `schema` field map) |
 | `notes` | anything a user should know |
 
+### Terms
+
+Say what the site's own terms say about automated use, with the page and the date you read it:
+
+```js
+terms: { automation: 'allowed' | 'unclear' | 'forbidden', source: 'https://...', checked: 'YYYY-MM-DD', note: 'one line' },
+```
+
+A `forbidden` connector is off until the user turns it on (Settings → Connectors, or
+`veyro connectors on <id>`), and should default to a human pace in `budgets`. Never write an
+HTTP scraper for a site whose terms forbid it; a browser flow at a human pace is the most a
+connector does there, and only after the user opts in. Prefer what the site publishes for
+programs: an API, a feed, or the company's own ATS board.
+
+| Connector | Terms | Why |
+|---|---|---|
+| ats, remotive, remoteok, himalayas, hn-hiring, weworkremotely | allowed | public APIs and feeds published to be read |
+| linkedin | forbidden | User Agreement 8.2 bans bots and automated methods |
+| naukri | forbidden | bans automated crawling and scraping |
+| indeed | forbidden (apply) | bans automating Indeed Apply; VEYRO only reads it |
+| the rest | unclear | not checked yet: read them before marking a board stable |
+
+### A public feed in a few lines
+
+If the vendored engine has a provider for the feed (`vendor/upstream/providers/`), a connector
+is a descriptor with `flows: { find: 'code' }` and this adapter:
+
+```js
+import { feedAdapter } from '../../src/libs/platform-feeds/index.mjs';
+export default feedAdapter('<engine provider id>');
+```
+
+`src/libs/platform-feeds` handles the HTTP context, the per-board page budget
+(`fetch.pages-per-run`), the cursor (only what's new since the last fetch) and turning engine
+jobs into listings.
+
 ## 3. Flows
 
 | Flow | Produces | Must use |

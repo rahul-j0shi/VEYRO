@@ -1,6 +1,6 @@
 ---
 name: veyro-find
-description: "Find new roles for the user: scan company career pages (public ATS APIs) and YC, screen them for free, triage survivors on a cheap model, and fill the apply queue. Also captures a single pasted job URL or JD into the DB. Use when the user asks to scan, find jobs, refresh the queue, or see what's new."
+description: "Find new roles for the user: fetch company career pages (public ATS APIs), public job feeds (Remotive, RemoteOK, Himalayas, HN Who is hiring, We Work Remotely) and YC, screen and score them against the profile for free, research the companies behind the best ones, triage each board's best new jobs on a cheap model, and fill the apply queue. Also captures a single pasted job URL or JD into the DB. Use when the user asks to scan, find jobs, refresh the queue, or see what's new."
 ---
 
 # VEYRO find
@@ -10,15 +10,21 @@ Discovery is code. This skill runs it, reads the result, and handles the edges.
 ## Run
 
 ```bash
-node bin/veyro.mjs find                       # ATS scan + YC refresh -> screen -> triage (50, Haiku)
+node bin/veyro.mjs find                       # every code source -> dedupe -> screen -> score -> research -> triage
 node bin/veyro.mjs find --connector ats       # only company career pages
+node bin/veyro.mjs find --connector remotive  # one public feed
+node bin/veyro.mjs targeting                  # the roles, search terms and experience the fetch uses
 node bin/veyro.mjs find --no-triage           # scan + free screen only (no model calls)
 node bin/veyro.mjs triage --limit 100         # triage more of the screened backlog
 node bin/veyro.mjs queue --limit 20           # what's ready to apply, best first
 ```
 
 - The ATS scan reads `profile/portals.yml` (companies, title filter, age limit) and reuses the HTTP cache, so only new postings cost anything. The YC refresh reuses cached company pages and fetches new ones.
-- Screening is free (titles, the experience band, pay under the floor, pinned remote, sponsorship). Triage costs about $0.009 per job on Haiku: keep `--triage-limit` in proportion to what the user will actually apply to.
+- The ATS scan also reads every company board VEYRO found from listings on other sources (data/portals.merged.yml); profile/portals.yml is never changed. Public feeds keep a cursor, so each fetch stores only what's new.
+- Screening is free: titles against the profile's target roles (src/domain/targeting, profile/targeting.yml), the experience band, pay under the floor, pinned remote, sponsorship. Each job then gets a score out of 100 with reasons (Discover shows it).
+- The same job on two boards is one job; a company ATS copy becomes the apply link.
+- Research (code only, `research.per-day`, reused for `research.ttl-days`): the company's website, a one-line about, and its published addresses. It never sends anything.
+- Triage costs about $0.009 per job on Haiku. Each board sends on its best and freshest new jobs, up to its `fetch.per-run` budget (20): change it with `veyro budgets set fetch.per-run <n> --board <id>`.
 - Job boards (LinkedIn, Naukri, Cutshort, ...) are searched and applied to in one pass by `/veyro-apply` ("Scan & Apply"), so each job is read once. Only the list-only source (Google Jobs) is scanned here: see **Board scan** below.
 
 ## Board scan (list-only sources, Claude in Chrome)

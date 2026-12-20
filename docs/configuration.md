@@ -48,6 +48,34 @@ sending slow and irregular: at most 20 a day and 8 an hour, at least 45 seconds
 apart plus up to 30 seconds of jitter. Lower them if you're unsure; set quiet
 hours to keep mail to your waking day.
 
+### Fetch and research budgets
+
+| Key | Scope | Default | Meaning |
+|---|---|---|---|
+| `fetch.per-run` | board | 20 | new jobs per board that one fetch sends on to triage and the queue, best and freshest first |
+| `fetch.pages-per-run` | board | 5 | pages or API calls one fetch reads per board |
+| `research.per-day` | global | 30 | companies researched in 24 hours |
+| `research.browser-per-day` | global | 10 | company or people lookups in your browser (LinkedIn) in 24 hours |
+| `research.ttl-days` | global | 30 | days before a company is researched again |
+
+LinkedIn and Naukri default to `applications.per-day: 10` and `applications.min-gap-seconds: 60`.
+
+## Targeting
+
+What a fetch searches for and keeps comes from `targets` in `profile/me.yml`: your roles open
+whole families (backend, data, AI/ML, frontend, ...), adjacent roles are matched as phrases,
+and seniority words are judged against your experience band. `profile/targeting.yml` (see
+`profile.example/`) can add families, and title words that always keep or always drop a job.
+`veyro targeting` prints what's in effect; `veyro targeting --title "Some Title"` shows how one
+title would be judged.
+
+## Turning boards on and off
+
+Settings → Connectors has a switch per board, or `veyro connectors on|off|default <id>`. The
+switch wins over `connectors.<id>.enabled` in veyro.config.yml, which wins over the board's
+default. LinkedIn, Naukri and Indeed are off by default because their terms forbid automated
+use; turning one on means accepting the risk to your account.
+
 ## veyro.config.yml
 
 ```yaml
