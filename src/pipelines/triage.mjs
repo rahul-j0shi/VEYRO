@@ -1,4 +1,4 @@
-// LLM triage on a cheap model, ported from Rahul's triage_batch.py.
+// LLM triage on a cheap model, ported from the original triage_batch.py.
 // One lean `claude -p` call per listing: no tools, no MCP, no settings or hooks,
 // a one-line system prompt, run from a temp dir (so no CLAUDE.md loads), thinking
 // off. Measured ~$0.009 per job on Haiku. Listings screened KEEP/STRETCH and not
@@ -13,7 +13,7 @@ import { askLean } from '../libs/platform-llm/index.mjs';
 
 const SYSTEM = 'You triage job postings for one candidate using the rules given. Output only the single TRIAGE line asked for.';
 const LINE = /TRIAGE:\s*(PASS|MARGINAL|FAIL|SKIP)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*([\d.]+)\s*\/\s*5\s*\|\s*(.*)/i;
-// Rahul's rule: apply wherever there is any chance. MARGINAL is still a chance, so it is queued.
+// The any-chance rule: apply wherever there is any chance. MARGINAL is still a chance, so it is queued.
 const STATUS = { PASS: 'fit', MARGINAL: 'fit', FAIL: 'skip', SKIP: 'skip' };
 
 function rules() {
@@ -31,7 +31,7 @@ Thresholds: PASS >= 3.5, MARGINAL 3.0-3.4, FAIL < 3.0. If the posting text is em
 
 ANY-CHANCE RULE (overrides the scoring above): the candidate applies wherever there is any chance. FAIL only for a zero-chance reason:
 - a stated minimum of 4+ years (1+, 2+, 3+, 2-5 and unstated are fine), or a fresher / intern / graduate-only role;
-- legally closed to him: citizens / green card only, a security clearance, an abroad role that says it won't sponsor, remote restricted to a country other than India;
+- legally closed to the candidate: citizens / green card only, a security clearance, an abroad role that says it won't sponsor, remote restricted to a country other than India;
 - a different discipline: sales, marketing, design, operations, legal, recruiting, support, QA-only, frontend-only, mobile-only, hardware / firmware / embedded, management (EM, Director, Head), Staff / Principal;
 - a stated pay ceiling below the brief's India floor; IT-services body-shop or staffing contracts.
 A missing or unfamiliar stack, an unfamiliar domain, a "Senior" title, a degree preference or 3+ years is NOT a reason to FAIL: score such a role at least 3.5 (PASS) and name the gap in the reason.
@@ -57,7 +57,7 @@ export function eligible(db, limit, connector = null) {
 }
 
 // Plain fetch first; pages that only render in a browser (Wellfound, startup.jobs, ...)
-// go through upstream's headless extractor, like Rahul's browser_jds.py. Both are free.
+// go through upstream's headless extractor, like connectors/yc/py/browser_jds.py. Both are free.
 function fetchJd(url) {
   const r = runEngine(['fetch-jd.mjs', url], { timeout: 90_000 });
   if (r.status === 0 && r.out.length >= 200) return r.out;

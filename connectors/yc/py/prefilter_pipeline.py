@@ -2,7 +2,7 @@
 """Free rule pass over data/pipeline.md Pending rows (from node scan.mjs).
 
 Uses only what the scan wrote on each row: title, location, salary, stated
-minimum years. Rows that clearly don't fit Rahul move to
+minimum years. Rows that clearly don't fit the profile move to
 data/pipeline-dropped.md with a reason; survivors stay in Pending, tagged
 "| pre: KEEP" or "| pre: STRETCH (reason)", India and remote first.
 

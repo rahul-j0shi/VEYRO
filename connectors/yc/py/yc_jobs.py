@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Harvest open YC jobs, pre-filter them against Rahul's profile, and build
+"""Harvest open YC jobs, pre-filter them against the user's profile, and build
 one workbook: data/yc/yc_master.xlsx.
 
 Stage 1  company     For each company from the companies API cache
@@ -60,7 +60,7 @@ DROP_TITLE = re.compile(r"\b(staff|principal|director|head|vp|vice president|chi
 TECH_TITLE = re.compile(r"\b(data engineer|backend|back[- ]end|ml engineer|machine learning engineer|ai engineer|"
                         r"llm|software engineer|platform engineer|infrastructure engineer)\b", re.I)
 SENIOR = re.compile(r"\b(senior|sr\.?|lead|architect)\b", re.I)
-MAX_YEARS, STRETCH_YEARS = 3, 4          # Rahul: ~2.3 yrs; 4 is a stretch, 5+ drop
+MAX_YEARS, STRETCH_YEARS = 3, 4          # a ~2-3 yr profile: 4 is a stretch, 5+ drop
 INR_FLOOR = 1_500_000                    # 15 LPA
 
 

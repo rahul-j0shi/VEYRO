@@ -45,7 +45,7 @@ export function check(db, { company, title, url, email, person }, at = Date.now(
 }
 
 // Statuses a direct record may write. 'Applied' from a flow goes through gates.claim/confirm;
-// only channel 'manual' (Rahul applied by hand) may record it directly.
+// only channel 'manual' (applied by hand) may record it directly.
 const RECORDABLE = new Set(['Evaluated', 'Speculative', 'Applied', 'SKIP', 'NeedsInput', 'NeedsConsent', 'External']);
 export const LIFECYCLE = ['Applied', 'Responded', 'Assessment', 'Interview', 'Offer', 'Hired', 'Rejected', 'Discarded'];
 

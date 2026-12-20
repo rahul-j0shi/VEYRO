@@ -1,6 +1,6 @@
 ---
 name: veyro-find
-description: "Find new roles for Rahul: scan company career pages (public ATS APIs) and YC, screen them for free, triage survivors on a cheap model, and fill the apply queue. Also captures a single pasted job URL or JD into the DB. Use when Rahul asks to scan, find jobs, refresh the queue, or see what's new."
+description: "Find new roles for the user: scan company career pages (public ATS APIs) and YC, screen them for free, triage survivors on a cheap model, and fill the apply queue. Also captures a single pasted job URL or JD into the DB. Use when the user asks to scan, find jobs, refresh the queue, or see what's new."
 ---
 
 # VEYRO find
@@ -18,7 +18,7 @@ node bin/veyro.mjs queue --limit 20           # what's ready to apply, best firs
 ```
 
 - The ATS scan reads `profile/portals.yml` (companies, title filter, age limit) and reuses the HTTP cache, so only new postings cost anything. The YC refresh reuses cached company pages and fetches new ones.
-- Screening is free (titles, the 2–3 year band, pay under the floor, pinned remote, sponsorship). Triage costs about $0.009 per job on Haiku: keep `--triage-limit` in proportion to what Rahul will actually apply to.
+- Screening is free (titles, the experience band, pay under the floor, pinned remote, sponsorship). Triage costs about $0.009 per job on Haiku: keep `--triage-limit` in proportion to what the user will actually apply to.
 - Job boards (LinkedIn, Naukri, Cutshort, ...) are searched and applied to in one pass by `/veyro-apply` ("Scan & Apply"), so each job is read once. Only the list-only source (Google Jobs) is scanned here: see **Board scan** below.
 
 ## Board scan (list-only sources, Claude in Chrome)
@@ -31,7 +31,7 @@ compact rows, keyword counts on the job page, the full JD only for likely fits.
 
 1. Sign-in: open the board (its playbook: `connectors/<board>/flows/board.md`, LinkedIn `connectors/linkedin/flows/jobs.md`). Signed out →
    `veyro ask` (kind "action", "Sign in to <board>, then press Done").
-2. Search the way the playbook says, with its 2–3 year filters, the keywords and places from `/veyro-apply`
+2. Search the way the playbook says, with its experience-band filters, the keywords and places from `/veyro-apply`
    Step 2, newest first. Stop at ~60 candidate cards or when results run out.
 3. For each card: if the card alone rules it out (title, years outside 2–3, location, comp), record it as
    `skip` with the reason. Otherwise screen the job page with a script (counts and flags, as in `/veyro-apply`

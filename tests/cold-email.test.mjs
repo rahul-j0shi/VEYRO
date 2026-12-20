@@ -35,3 +35,16 @@ test('policy inboxes are off-route; dotted and run-together names resolve from e
   assert.equal(firstName({ email: 'jane.doe@acme.io' }), 'Jane');
   assert.equal(firstName({ email: 'janedoe@acme.io' }, founders), 'Jane');
 });
+
+test('the sender voice comes from the profile file and renders exactly as before', async () => {
+  const { loadColdVoice } = await import('../src/domain/outreach/cold-email.mjs');
+  const { join } = await import('node:path');
+  const { REPO_ROOT } = await import('../src/config/paths.mjs');
+  const voice = loadColdVoice(join(REPO_ROOT, 'profile.example', 'outreach', 'cold-email.yml'));
+  const m = renderCold({ ...core, done: 'I took a billing platform to its first customer.' }, 'Acme', { email: 'jane@acme.io', kind: 'person' }, founders, { voice });
+  assert.match(m.body, /Quick context: 2\+ yrs at Example Co \(fintech SaaS\) across backend and data: data pipelines at ~10M events\/day\./);
+  assert.match(m.body, /Stuff I build on my own:/);
+  assert.match(m.body, /Your Name\nexample.com/);
+  assert.doesNotMatch(renderCold(core, 'Acme', { email: 'jane@acme.io', kind: 'person' }, founders).body, /Quick context/);
+  assert.throws(() => loadColdVoice('/nonexistent/cold-email.yml'), /copy profile.example\/outreach\/cold-email.yml/);
+});

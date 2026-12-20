@@ -2,7 +2,7 @@
   "name": "veyro",
   "version": "0.1.0",
   "private": true,
-  "description": "Rahul Joshi's personal job-search engine: connectors and pipelines for company research, job finding, applying and outreach, on one local SQLite file.",
+  "description": "A local, self-hosted job-search engine: research companies, find roles, apply and reach out inside hard limits, on one SQLite file.",
   "type": "module",
   "license": "MIT",
   "bin": {

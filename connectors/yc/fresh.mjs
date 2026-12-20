@@ -11,7 +11,7 @@ const BASE = 'https://www.ycombinator.com';
 const UA = 'Mozilla/5.0 (X11; Linux x86_64) VEYRO personal job search';
 const DELAY_MS = 2500;
 
-// Pages for Rahul's roles (engineering: backend, data, AI) and places (India, remote).
+// Pages for the target roles (engineering: backend, data, AI) and places (India, remote).
 export const FRESH_PAGES = [
   'jobs',
   'jobs/role/software-engineer',

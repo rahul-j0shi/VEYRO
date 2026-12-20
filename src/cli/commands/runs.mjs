@@ -26,7 +26,7 @@ export default (argv) => ({
     }
   },
 
-  // Inside a UI-started run (VEYRO_RUN set): pause until Rahul answers in the UI.
+  // Inside a UI-started run (VEYRO_RUN set): pause until the user answers in the UI.
   // veyro ask '{"kind": "question"|"action", "text", "connector", "url", "save_to": "bank"|"me:<path>"}' [--wait 600]
   // exit 0 = answered/done (answer printed), 3 = skipped or no answer in time
   async ask() {
@@ -75,7 +75,7 @@ export default (argv) => ({
   },
 
 
-  // veyro prompts   prompts waiting on Rahul
+  // veyro prompts   prompts waiting on the user
   prompts() {
     print(withDb((db) => waitingPrompts(db)));
   },
@@ -108,7 +108,7 @@ export default (argv) => ({
     if (action === 'set') {
       const [board, state, ...why] = rest;
       if (!boards.some((c) => c.id === board)) throw new Error(`unknown board "${board}" (one of ${boards.map((c) => c.id).join(', ')})`);
-      return print(withDb((db) => setLogin(db, board, state, { detail: why.join(' '), by: process.env.VEYRO_RUN ? `run ${process.env.VEYRO_RUN}` : 'rahul' })));
+      return print(withDb((db) => setLogin(db, board, state, { detail: why.join(' '), by: process.env.VEYRO_RUN ? `run ${process.env.VEYRO_RUN}` : 'user' })));
     }
     if (action === 'check') {
       return print(withDb((db) => startUiRun(db, 'logins', { boards: rest })));

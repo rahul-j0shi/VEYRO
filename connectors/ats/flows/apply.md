@@ -28,8 +28,8 @@ Workable / Recruitee / SmartRecruiters URL belong here too.
 
 - Claude in Chrome: open the job page, find the form (`find` / `read_page`), fill each field by its own label (`form_input`), and attach the resume with `file_upload` on the resume / CV file input, using the absolute path `resume export` printed. Check the upload took (the file name shows next to the field) before going on. "Autofill from resume" buttons: don't use them; fill from `veyro me` and the answer bank.
 - If `file_upload` fails on a form twice, fill that form with the Playwright MCP instead (`browser_file_upload`), and note it in the report.
-- Workday, iCIMS, Taleo, Oracle and other account-gated ATSs need a login: record `External` with note `account required` and leave it for Rahul.
-- "Why us?", cover-letter and "anything else?" boxes: write them by **Writing to a person** in `.claude/skills/veyro-apply/SKILL.md` (company detail, their need, Rahul's evidence, the three links). Link fields: Portfolio / Website `https://rjoshi.fyi`, GitHub `https://github.com/rahul-j0shi`, LinkedIn from `veyro me`; put Tailspin `https://tailspin.rjoshi.fyi` in any "other links" / "project" field.
+- Workday, iCIMS, Taleo, Oracle and other account-gated ATSs need a login: record `External` with note `account required` and leave it for the user.
+- "Why us?", cover-letter and "anything else?" boxes: write them by **Writing to a person** in `.claude/skills/veyro-apply/SKILL.md` (company detail, their need, the user's evidence, the three links). Link fields: Portfolio / Website, GitHub and LinkedIn from `veyro me` → `contact`; put the flagship project (`contact.flagship_demo`) in any "other links" / "project" field.
 - Same stop-and-skip rules (EEO, IDs, consent ticks, CAPTCHAs, uncovered questions).
 
 ## Confirm

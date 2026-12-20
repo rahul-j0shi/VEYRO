@@ -1,7 +1,11 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { load as loadYaml } from 'js-yaml';
+import { profilePath } from '../profile/index.mjs';
+
 // One researched core per company, rendered for each published address.
 // The reader decides the opening: a person gets their name, a team inbox gets "{Company} team",
 // and an inbox that isn't for hiring (legal@, privacy@, ...) is told so up front and asked to forward.
-// Every fact in the core comes from the company's own pages, the JD, and Rahul's cv.md / article digest.
+// Every fact in the core comes from the company's own pages, the JD, and the user's cv.md / article digest.
 
 const OFF_ROUTE = /^(report|bugreport|legal|privacy|dpo|gdpr|billing|security|press|media|mediainquiries|abuse|compliance|notices|webmaster|postmaster|noreply|no-reply|donotreply|support|care|help|service|customerservice|complaint|complaints|returns|orders|partners|partnerships|investors|ir|sales|marketing|feedback|newsletter|community|accounts|finance|payroll|trust|safety|moderation|ayuda|ajuda|soporte|atencion|atendimento|suporte|contato|reclamos|reclamacoes)([._+-].*)?$/i;
 const HIRING = /^(careers|career|jobs|hiring|talent|recruit|recruiting|recruitment|people|hr|apply)([._+-].*)?$/i;
@@ -38,23 +42,24 @@ export function firstName(contact, founders = []) {
 }
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
 
-const WINS = [
-  ['first customer', 'a subscription platform taken to its first customer'],
-  // (a win already told in the email's top isn't repeated in the context line)
-  ['24+ projects', 'data pipelines for 24+ projects at ~12M events/day'],
-  ['20+ tenants', 'a Bedrock agent live for 20+ tenants'],
-  ['100+ GB', '100+ GB of dead data cut'],
-];
-const SIDE = `Stuff I build on my own:
-- Tailspin, a live system design simulator (6 weeks, 367 commits): https://tailspin.rjoshi.fyi
-- Shale, a storage engine from scratch in Java (crash recovery, lock-free reads, 161 tests): https://github.com/rahul-j0shi/shale
-  Interactive walkthrough: https://rabbit-hole.rjoshi.fyi/shale/`;
-const FEEDBACK = 'The feedback I keep getting: "Rahul can fix any problem, even when information is sparse." Vague roadmap? I pick up whatever hat is missing, no handholding.';
-const SIGN = 'Rahul\nrjoshi.fyi · github.com/rahul-j0shi';
+// The sender's own voice lives in their profile, never in code:
+//   profile/outreach/cold-email.yml (shape: profile.example/outreach/cold-email.yml)
+//   feedback   one line on how people describe working with them
+//   context    the "Quick context" lead-in, e.g. "2+ yrs at Acme (fintech SaaS) across backend and data"
+//   wins       [[key, text]]: proof points appended to the context; one already told in the email is skipped
+//   side       a short block on things they build on their own, with links
+//   signature  the sign-off lines
+export function loadColdVoice(file = profilePath('outreach', 'cold-email.yml')) {
+  if (!existsSync(file)) {
+    throw new Error(`no ${file}: copy profile.example/outreach/cold-email.yml there and write your own feedback line, context, wins, side projects and signature`);
+  }
+  const v = loadYaml(readFileSync(file, 'utf8')) ?? {};
+  return { feedback: v.feedback ?? null, context: v.context ?? null, wins: (v.wins ?? []).map((w) => (Array.isArray(w) ? w : [w.key, w.text])), side: v.side ?? null, signature: v.signature ?? null };
+}
 
 // core: { role, hook, open, believe?, done, bring: [..], gap?, new_domain?, logistics }
-// attached: whether the email carries a resume PDF
-export function renderCold(core, company, contact, founders = [], { attached = true } = {}) {
+// attached: whether the email carries a resume PDF; voice: loadColdVoice() (parts it lacks are left out)
+export function renderCold(core, company, contact, founders = [], { attached = true, voice = {} } = {}) {
   const kind = recipientKind(contact.email, contact.kind);
   const name = kind === 'person' ? firstName(contact, founders) : null;
   // sid@ for founder Siddhant counts as the founder
@@ -69,16 +74,19 @@ export function renderCold(core, company, contact, founders = [], { attached = t
   if (core.believe) parts.push(`What I believe: ${core.believe}`);
   parts.push(core.done);
   parts.push(['What I\'d bring:', ...core.bring.map((b) => `- ${b}`), ...(core.gap ? [`- Straight up: ${core.gap}`] : [])].join('\n'));
-  parts.push((core.new_domain ? `I haven't worked in ${core.new_domain}, but what I bring is how I think. ` : '') + FEEDBACK);
+  const how = (core.new_domain ? `I haven't worked in ${core.new_domain}, but what I bring is how I think. ` : '') + (voice.feedback ?? '');
+  if (how.trim()) parts.push(how.trim());
   const used = [core.open, core.done, ...core.bring].join(' ');
-  const rest = WINS.filter(([k]) => !used.includes(k)).map(([, w]) => w);
-  parts.push('Quick context: 2+ yrs at Enveu (media-tech SaaS) across backend, data and AI'
-    + (rest.length ? `: ${rest.slice(0, -1).join(', ')}${rest.length > 1 ? ' and ' : ''}${rest.at(-1)}.` : '.'));
-  parts.push(SIDE);
+  const rest = (voice.wins ?? []).filter(([k]) => !used.includes(k)).map(([, w]) => w);
+  if (voice.context) {
+    parts.push(`Quick context: ${voice.context}`
+      + (rest.length ? `: ${rest.slice(0, -1).join(', ')}${rest.length > 1 ? ' and ' : ''}${rest.at(-1)}.` : '.'));
+  }
+  if (voice.side) parts.push(voice.side.trim());
   const ask = kind === 'person' && !isFounder ? 'Worth a 15-min chat? If hiring isn\'t on your desk, a forward to whoever owns it would mean a lot.' : 'Worth a 15-min chat?';
   // portfolio-first pitches (no matching role) go without a PDF and offer it instead
   parts.push(`${core.logistics}. ${attached ? 'Resume attached.' : 'Happy to send my resume if it helps.'} ${ask}`);
-  parts.push(SIGN);
+  if (voice.signature) parts.push(voice.signature.trim());
 
   const subject = `${kind === 'off_route' ? 'Please forward: ' : ''}${core.role} · ${core.hook}`;
   return { subject, body: parts.join('\n\n'), target_name: name ? `${contact.person_name || name}` : `${company} (${local}@)`, recipient: kind };

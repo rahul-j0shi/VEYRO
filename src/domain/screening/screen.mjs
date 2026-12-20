@@ -1,4 +1,4 @@
-// Zero-token prefilter, ported from Rahul's prefilter_pipeline.py (rules from
+// Zero-token prefilter, ported from connectors/yc/py/prefilter_pipeline.py (rules from
 // modes/_brief.md). Uses only what a scan already knows: title, location,
 // salary text, stated minimum years. DROP -> skip; KEEP / STRETCH -> on to triage.
 import { now } from '../../db/index.mjs';
@@ -60,7 +60,7 @@ export function screenNew(db, opts = {}) {
 export function screenBand(db, band = DEFAULT_BAND) {
   const counts = { out: 0, back: 0, pinned_remote: 0 };
   const t = now();
-  // Remote only for other countries ("Remote (United States, Europe)") isn't open to Rahul (modes/_brief.md hard DQ).
+  // Remote only for other countries ("Remote (United States, Europe)") isn't open to the user (modes/_brief.md hard DQ).
   const remoteRows = db.prepare(`SELECT id, location FROM listings WHERE status IN ('new','seen','fit','maybe') AND location LIKE '%remote%'`).all();
   const pin = db.prepare(`UPDATE listings SET status = 'skip', region = 'abroad', skip_reason = ? WHERE id = ?`);
   for (const l of remoteRows) {
