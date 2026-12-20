@@ -25,7 +25,7 @@ jobs:
       - name: Unit tests
         run: npm test
       - name: UI type check
-        run: npx tsc --noEmit -p ui
+        run: npm run typecheck
       - name: Connectors load
         run: node bin/veyro.mjs connectors --all
         env:

@@ -21,7 +21,7 @@ the code: unit tests use a throwaway database and the example profile.
 ## Before you open a pull request
 
 - `npm test` passes (unit tests; CI runs them on every PR).
-- `npx tsc --noEmit -p ui` passes if you touched the UI.
+- `npm run typecheck` passes if you touched the UI.
 - New behaviour has a test next to the ones like it in `tests/`.
 - Nothing personal is staged: no `profile/`, `data/`, `.env`, `veyro.config.yml`,
   and no real names, phone numbers, emails or addresses in code, tests or docs
