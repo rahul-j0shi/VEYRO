@@ -65,10 +65,42 @@ resumes:
   tiebreak-margin: 0.1
 runs:
   default-boards: [naukri, linkedin]  # ticked by default in Scan & Apply
+  launcher: headless                  # headless: background, approvals in the Inbox | terminal: a Claude Code window
+  approval-timeout-minutes: 15        # no answer in the Inbox within this long is a no
+  max-turns: 300                      # ceiling on one run's Claude Code turns
+  max-budget-usd: 5                   # optional: stop a run at this estimated spend
 agent:
   model: sonnet                       # sonnet | opus | haiku | a full model id
   effort: medium
 ```
+
+## Claude Code sign-in
+
+VEYRO starts the official `claude` binary with whatever sign-in you gave Claude Code
+yourself (`claude auth login` for a Claude account, or `ANTHROPIC_API_KEY`). It reads
+only the summary `claude auth status` prints (which kind of sign-in, and until when),
+never a token, and passes no credential to Claude Code. Claude in Chrome works only
+with a Claude account sign-in, so with an API key the board flows that run in Chrome
+are unavailable and the code flows still run. Following Anthropic's terms for Claude
+Code is up to you: see https://code.claude.com/docs/en/legal-and-compliance.
+
+## Per-board flows
+
+A board's steps are Markdown playbooks in `connectors/<id>/flows/`. Your own version of
+one goes in `profile/flows/<id>/<file>` and runs use it instead. Edit it on the board's
+page (**Customise**, **Reset to default**) or with `veyro flows`:
+
+```bash
+node bin/veyro.mjs flows naukri                       # which file each flow follows
+node bin/veyro.mjs flows show naukri apply            # the default and your version
+node bin/veyro.mjs flows set naukri apply < mine.md   # use your version
+node bin/veyro.mjs flows reset naukri apply           # back to the default
+```
+
+## Presets
+
+Saved run settings: `veyro presets save "Morning sweep" apply '{"boards":["naukri"],"cap":5,"dryRun":true}'`,
+then `veyro presets run "Morning sweep"`, or **Runs → Presets** in the UI.
 
 ## Gmail credentials
 

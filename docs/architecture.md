@@ -149,11 +149,32 @@ two. Nothing is regenerated per application.
 
 ## Runs
 
-The UI starts runs. Code runs (find, research) are a detached `veyro` process.
-Runs that drive a browser open a Claude Code window (`src/libs/platform-agent`)
-because Claude in Chrome asks for an approval a background session can't give;
-the session reports through the CLI, so the run's page shows progress and the
-Inbox shows anything it needs from the user. One browser run at a time.
+The UI starts runs. Each is a detached worker (`src/pipelines/agent-worker.mjs`).
+Code runs (find, research) run a `veyro` command. Agent runs start the official,
+unmodified Claude Code in the background:
+
+```
+claude -p <prompt> --output-format stream-json --verbose [--chrome]
+       --append-system-prompt-file <rules> --mcp-config <veyro mcp>
+       --permission-prompt-tool mcp__veyro__approve
+       --allowedTools <the run's steps> --disallowedTools <credentials, claude auth>
+       --max-turns N [--max-budget-usd X] [--resume <session>]
+```
+
+- `src/pipelines/run-stream.mjs` turns the stream into run events (steps, tool calls
+  in words, retries, the result with cost and turns) and keeps the session id.
+- `src/pipelines/veyro-mcp.mjs` is VEYRO's MCP server for the run (`approve`, `ask`,
+  `log`). `approve` follows `src/domain/approvals`: Claude in Chrome once per run, any
+  other unlisted step once per exact step, credentials and the system never, the kill
+  switch denies all, and no answer in time is a no.
+- Claude Code gets the user's own environment minus VEYRO's mail credentials; VEYRO
+  adds no Claude credential. Its sign-in is whatever the user set up.
+- Stop sends SIGINT (SIGTERM after 10 s); Pause stops after the current step and
+  keeps the session; Resume continues it as a new run.
+- `runs.launcher: terminal` keeps the older visible window, for machines where Claude
+  in Chrome won't connect to a background session.
+
+One browser run at a time.
 
 ## Data flow (a typical day)
 

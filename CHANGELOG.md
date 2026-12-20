@@ -2,7 +2,20 @@
 
 All notable changes. Dates are UTC.
 
-## Unreleased: the modular refactor
+## Unreleased: runs from the UI
+
+### Added
+- Background runs: Claude Code runs headless and streams each step to the run's page; Pause, Resume and Stop.
+- Approvals in the Inbox (Allow / Say no) through VEYRO's own MCP server, with fixed rules for what's never allowed.
+- Settings → Setup: each requirement in order, with its fix; checks how Claude Code is signed in.
+- Your own version of a board's steps, with reset to default (`veyro flows`).
+- Run presets (`veyro presets`, Runs → Presets).
+- A README quick start that reaches a first dry run, and a troubleshooting table.
+
+### Changed
+- Chrome runs need Claude Code signed in with a Claude account (Claude in Chrome doesn't work with an API key); `runs.launcher: terminal` keeps the old window.
+
+## 0.1.0: the modular refactor
 
 ### Added
 - `src/kernel`: a Cordis-style plugin runtime (spatiotemporal composability): effects with inverses, services, `inject`, fibers, a loader.
