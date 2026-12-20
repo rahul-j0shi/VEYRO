@@ -47,7 +47,8 @@ export function answerPrompt(db, id, { answer = null, status = null }) {
     else setMeValue(p.save_to.slice(3), answer);
   }
   db.prepare('UPDATE prompts SET answer = ?, status = ?, answered_at = ? WHERE id = ?').run(answer, final, now(), p.id);
-  logEvent(db, p.run_id, 'info', final === 'skipped' ? `You skipped: ${p.text}` : `You answered: ${p.text}`);
+  const said = p.kind === 'approval' ? (final === 'skipped' ? 'You said no' : 'You allowed it') : final === 'skipped' ? 'You skipped' : 'You answered';
+  logEvent(db, p.run_id, 'info', `${said}: ${p.text}`);
   return { id: p.id, status: final };
 }
 
