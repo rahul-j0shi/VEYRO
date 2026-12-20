@@ -1,0 +1,13 @@
+# Optional: fine-tune which job titles VEYRO keeps. Your main roles, adjacent roles and
+# experience band already come from me.yml (targets); this file only adds to them.
+# See them in effect with: node bin/veyro.mjs targeting
+
+# Extra role families to keep, by name:
+# backend, data, ai, fullstack, frontend, mobile, devops, qa, security, science, analyst,
+# hardware, design, product, customer, business
+families: []
+
+# Title words that always keep a job (checked before the family rules)...
+keep: []
+# ...and title words that always drop one.
+drop: []

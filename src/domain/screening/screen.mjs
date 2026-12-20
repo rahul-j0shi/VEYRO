@@ -1,12 +1,11 @@
-// Zero-token prefilter, ported from connectors/yc/py/prefilter_pipeline.py (rules from
-// modes/_brief.md). Uses only what a scan already knows: title, location,
-// salary text, stated minimum years. DROP -> skip; KEEP / STRETCH -> on to triage.
+// Zero-token prefilter. Uses only what a scan already knows: title, location, salary text,
+// stated years. The title rules come from your profile (src/domain/targeting: your target
+// roles and experience band), not a fixed list. DROP -> skip; KEEP / STRETCH -> on to triage.
 import { now } from '../../db/index.mjs';
 import { inBand, payMaxInr, paysAboveCurrent, DEFAULT_BAND } from './band.mjs';
 import { regionOf } from '../../utils/listing.mjs';
+import { classifyTitle, DEFAULT_TARGETING } from '../targeting/index.mjs';
 
-const DROP_TITLE = /\b(staff|principal|director|head|vp|vice president|chief|manager|lead|intern|internship|front[- ]?end|ios|android|mobile|designer|qa|sdet|test engineer|recruit(er|ing)?|sales|account executive|support|marketing|devrel|developer advocate|hardware|electrical|mechanical|firmware|embedded|robot(ics)?|fpga|asic|analyst|quant(itative)?|researcher|scientist|phd|sde[ -]?(iii|3|iv|4)|senior staff|devops|site reliability|sre|security engineer|solutions? architect|architect|customer success|legal|kotlin)\b/i;
-const SENIOR = /\b(senior|sr\.?)\b/i;
 const FRESHER = /\b(fresher|freshers|trainee|graduate trainee|campus hire|new grad(uate)? program)\b/i;
 const INDIA = /india|bengaluru|bangalore|gurugram|gurgaon|noida|delhi|mumbai|pune|hyderabad|chennai|kolkata|ahmedabad/i;
 const REMOTE = /remote|anywhere|worldwide/i;
@@ -16,9 +15,9 @@ const OPEN_REMOTE = /remote\s*[-(:,]?\s*(asia|apac|global|worldwide|anywhere)/i;
 const PINNED_REMOTE = /remote\s*[-(:,]\s*(?!india|worldwide|global|anywhere|apac|asia)[a-z]|\b(us|usa|united states|uk|eu|emea|europe|canada)[ -]remote/i;
 
 /** @returns {{verdict: 'KEEP'|'STRETCH'|'DROP', reason: string}} */
-export function judge({ title = '', location = '', salary_text = '', min_years = null, max_years = null }, { minimumInr = 1_500_000, band = DEFAULT_BAND } = {}) {
-  const t = DROP_TITLE.exec(title);
-  if (t) return { verdict: 'DROP', reason: `title: ${t[0]}` };
+export function judge({ title = '', location = '', salary_text = '', min_years = null, max_years = null }, { minimumInr = 1_500_000, band = DEFAULT_BAND, targeting = DEFAULT_TARGETING } = {}) {
+  const role = classifyTitle(title, targeting);
+  if (role.verdict === 'DROP') return role;
   if (FRESHER.test(title) && !paysAboveCurrent(salary_text, band)) return { verdict: 'DROP', reason: 'title: fresher / entry programme' };
   const y = min_years ?? null;
   const b = inBand(y, max_years, band, salary_text);
@@ -28,7 +27,10 @@ export function judge({ title = '', location = '', salary_text = '', min_years =
 
   const notes = [];
   let verdict = 'KEEP';
-  if (SENIOR.test(title) && y === null) { verdict = 'STRETCH'; notes.push('senior, yrs unstated'); }
+  // A senior title with stated years inside your band is fine; unstated, triage reads the JD.
+  if (role.verdict === 'STRETCH' && /senior title/.test(role.reason)) {
+    if (y === null) { verdict = 'STRETCH'; notes.push('senior, yrs unstated'); }
+  } else if (role.verdict === 'STRETCH') { verdict = 'STRETCH'; notes.push(role.reason); }
   if (INDIA.test(location)) notes.push('India');
   else if (REMOTE.test(location) && PINNED_REMOTE.test(location)) { verdict = 'STRETCH'; notes.push('remote limited to another country'); }
   else if (REMOTE.test(location)) notes.push('remote');
