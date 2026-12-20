@@ -1,24 +1,12 @@
-import { now, normalizeCompany, upsertListing, tx } from '../../db/index.mjs';
+import { now, upsertListing, tx } from '../../db/index.mjs';
+import { normalizeCompany, similarTitle } from '../../utils/text.mjs';
+import { daysAgo } from '../../utils/time.mjs';
+
+export { similarTitle };
 import { parseYearsRange, regionOf, ageToDate } from '../../utils/listing.mjs';
 import { inBand, DEFAULT_BAND, payMaxInr } from '../screening/band.mjs';
 import { draftBudget, BudgetError } from '../outreach/index.mjs';
 
-const DAY = 86_400_000;
-const STOP = new Set(['senior', 'sr', 'junior', 'jr', 'i', 'ii', 'iii', 'the', 'and', 'of', 'a', 'an', 'for', 'in', 'at', 'remote', 'india', 'hybrid', 'onsite']);
-
-const tokens = (title) =>
-  new Set(String(title ?? '').toLowerCase().replace(/[^a-z0-9+#]+/g, ' ').split(' ').filter((t) => t && !STOP.has(t)));
-
-export function similarTitle(a, b) {
-  const x = tokens(a);
-  const y = tokens(b);
-  if (!x.size || !y.size) return false;
-  let inter = 0;
-  for (const t of x) if (y.has(t)) inter++;
-  return inter / Math.min(x.size, y.size) >= 0.6;
-}
-
-const daysAgo = (iso, at) => (at - new Date(iso).getTime()) / DAY;
 
 // The sweep skill's cooldown rules. Returns { ok, reasons[] }.
 export function check(db, { company, title, url, email, person }, at = Date.now()) {

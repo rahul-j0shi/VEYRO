@@ -3,12 +3,13 @@
 // a one-line system prompt, run from a temp dir (so no CLAUDE.md loads), thinking
 // off. Measured ~$0.009 per job on Haiku. Listings screened KEEP/STRETCH and not
 // yet triaged are eligible; results land in screenings and the listing status.
-import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { now } from '../db/index.mjs';
-import { ENGINE_DIR, PROFILE_DIR } from '../config/paths.mjs';
+import { PROFILE_DIR } from '../config/paths.mjs';
+import { ENGINE_DIR, runEngine } from '../libs/platform-engine/index.mjs';
+import { askLean } from '../libs/platform-llm/index.mjs';
 
 const SYSTEM = 'You triage job postings for one candidate using the rules given. Output only the single TRIAGE line asked for.';
 const LINE = /TRIAGE:\s*(PASS|MARGINAL|FAIL|SKIP)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*([\d.]+)\s*\/\s*5\s*\|\s*(.*)/i;
@@ -58,29 +59,18 @@ export function eligible(db, limit, connector = null) {
 // Plain fetch first; pages that only render in a browser (Wellfound, startup.jobs, ...)
 // go through upstream's headless extractor, like Rahul's browser_jds.py. Both are free.
 function fetchJd(url) {
-  const r = spawnSync('node', ['fetch-jd.mjs', url], { cwd: ENGINE_DIR, encoding: 'utf8', timeout: 90_000 });
-  if (r.status === 0 && r.stdout.length >= 200) return r.stdout;
-  const b = spawnSync('node', ['browser-extract.mjs', url, '--timeout', '30000'], { cwd: ENGINE_DIR, encoding: 'utf8', timeout: 120_000 });
+  const r = runEngine(['fetch-jd.mjs', url], { timeout: 90_000 });
+  if (r.status === 0 && r.out.length >= 200) return r.out;
+  const b = runEngine(['browser-extract.mjs', url, '--timeout', '30000'], { timeout: 120_000 });
   try {
-    const d = JSON.parse(b.stdout || '{}');
+    const d = JSON.parse(b.out || '{}');
     return d.text && d.text.length >= 200 ? `${d.title ?? ''}\n\n${d.text}` : '';
   } catch {
     return '';
   }
 }
 
-function ask(prompt, model, cwd) {
-  return new Promise((resolve) => {
-    const p = spawn('claude', ['-p', '--model', model, '--tools', '', '--strict-mcp-config', '--setting-sources', '', '--system-prompt', SYSTEM],
-      { cwd, env: { ...process.env, MAX_THINKING_TOKENS: '0' } });
-    let out = '';
-    p.stdout.on('data', (d) => { out += d; });
-    p.stderr.on('data', (d) => { out += d; });
-    const timer = setTimeout(() => p.kill(), 240_000);
-    p.on('close', () => { clearTimeout(timer); resolve(out); });
-    p.stdin.end(prompt);
-  });
-}
+const ask = (prompt, model, cwd) => askLean(prompt, { model, cwd, system: SYSTEM });
 
 export async function triage(db, { limit = 50, workers = 2, model = 'haiku', connector = null, log = console.error } = {}) {
   const brief = readFileSync(join(PROFILE_DIR, 'modes', '_brief.md'), 'utf8');

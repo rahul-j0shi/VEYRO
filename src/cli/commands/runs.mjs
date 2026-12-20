@@ -1,0 +1,129 @@
+// Runs, prompts and diagnostics: ask/answer, run log, agent runs, sign-ins, doctor, connectors.
+import { ask, answerPrompt, getPrompt, expirePrompt, logEvent, events, waitingPrompts, answerQuestion } from '../../domain/inbox/index.mjs';
+import { doctor as doctorChecks } from '../../libs/platform-doctor/index.mjs';
+import { logins, setLogin } from '../../libs/platform-signin/index.mjs';
+import { startUiRun, stopUiRun, reapDeadRuns } from '../../pipelines/agent.mjs';
+import { loadConnectors } from '../../connectors/registry.mjs';
+import { isAgentStep } from '../../connectors/define.mjs';
+import { flags, payload, print, withDb } from '../helpers.mjs';
+
+export default (argv) => ({
+  // veyro connectors [--json]
+  async connectors() {
+    if (flags(argv).json) {
+      return print([...(await loadConnectors()).values()].map((c) => ({
+        id: c.id, label: c.label, resumeMode: c.resumeMode, requiresLogin: c.requiresLogin, loginUrl: c.loginUrl, loginCheckUrl: c.loginCheckUrl,
+        steps: Object.fromEntries(c.steps.map((s) => [s, isAgentStep(c[s]) ? c[s].actor : 'code'])),
+      })));
+    }
+    for (const c of (await loadConnectors()).values()) {
+      const steps = c.steps.map((s) => (isAgentStep(c[s]) ? `${s}:${c[s].actor}` : `${s}:code`)).join('  ');
+      console.log(`${c.id.padEnd(12)} resume=${c.resumeMode.padEnd(15)} ${steps}`);
+    }
+  },
+
+
+  // Inside a UI-started run (VEYRO_RUN set): pause until Rahul answers in the UI.
+  // veyro ask '{"kind": "question"|"action", "text", "connector", "url", "save_to": "bank"|"me:<path>"}' [--wait 600]
+  // exit 0 = answered/done (answer printed), 3 = skipped or no answer in time
+  async ask() {
+    const f = flags(argv.slice(1));
+    const wait = Number(f.wait ?? 600);
+    const run = process.env.VEYRO_RUN ? Number(process.env.VEYRO_RUN) : null;
+    const id = withDb((db) => ask(db, { ...payload(argv[0]), run }));
+    const deadline = Date.now() + wait * 1000;
+    for (;;) {
+      const p = withDb((db) => getPrompt(db, id));
+      if (p.status !== 'waiting') {
+        print({ prompt: id, status: p.status, answer: p.answer });
+        if (!['answered', 'done'].includes(p.status)) process.exitCode = 3;
+        return;
+      }
+      if (Date.now() > deadline) {
+        withDb((db) => expirePrompt(db, id));
+        print({ prompt: id, status: 'expired', answer: null });
+        process.exitCode = 3;
+        return;
+      }
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+  },
+
+
+  // veyro answer <prompt id> '{"answer": "..."}' | '{"status": "done"|"skipped"}'
+  answer() {
+    print(withDb((db) => answerPrompt(db, argv[0], payload(argv[1]))));
+  },
+
+
+  // progress line for the UI's live log: veyro log "Naukri: applied 3/10" [--level progress|info|warn|error]
+  log() {
+    const f = flags(argv);
+    const text = f._.join(' ');
+    if (!text) throw new Error('usage: veyro log "<text>" [--level progress]');
+    withDb((db) => logEvent(db, process.env.VEYRO_RUN ?? f.run, f.level ?? 'progress', text));
+  },
+
+
+  // veyro events <run id> [--after <event id>]   the live log
+  events() {
+    const f = flags(argv.slice(1));
+    print(withDb((db) => events(db, argv[0], f.after ?? 0)));
+  },
+
+
+  // veyro prompts   prompts waiting on Rahul
+  prompts() {
+    print(withDb((db) => waitingPrompts(db)));
+  },
+
+
+  // veyro questions answer <id> "<answer>"   answer an open question; it joins the answer bank
+  questions() {
+    const [action, id, ...rest] = argv;
+    if (action !== 'answer') throw new Error('usage: veyro questions answer <id> "<answer>"');
+    print(withDb((db) => answerQuestion(db, id, rest.join(' '))));
+  },
+
+
+  // veyro doctor [--chrome] [--force] [--strict]   pre-flight checks
+  //   --chrome probes the extension (~$0.03, cached 10 min); --strict exits 3 when a check fails
+  doctor() {
+    const f = flags(argv);
+    const r = withDb((db) => doctorChecks(db, { chrome: Boolean(f.chrome), forceChrome: Boolean(f.force) }));
+    print(r);
+    if (!r.ok && f.strict) process.exitCode = 3;
+  },
+
+
+  // veyro login status                      sign-in checklist for every board that needs one
+  // veyro login set <board> in|out ["why"]   record it (Scan & Apply calls this when it lands on a login page)
+  // veyro login check [board ...]            opens a short Claude Code window (Haiku) that checks each board's signed-in page
+  async login() {
+    const [action, ...rest] = argv;
+    const boards = [...(await loadConnectors()).values()].filter((c) => c.requiresLogin);
+    if (action === 'set') {
+      const [board, state, ...why] = rest;
+      if (!boards.some((c) => c.id === board)) throw new Error(`unknown board "${board}" (one of ${boards.map((c) => c.id).join(', ')})`);
+      return print(withDb((db) => setLogin(db, board, state, { detail: why.join(' '), by: process.env.VEYRO_RUN ? `run ${process.env.VEYRO_RUN}` : 'rahul' })));
+    }
+    if (action === 'check') {
+      return print(withDb((db) => startUiRun(db, 'logins', { boards: rest })));
+    }
+    if (action && action !== 'status') throw new Error('usage: veyro login status | set <board> in|out ["why"] | check [board ...]');
+    const states = withDb((db) => logins(db, boards.map((c) => c.id)));
+    print(boards.map((c) => ({ id: c.id, label: c.label, loginUrl: c.loginUrl, ...states[c.id] })));
+  },
+
+
+  // veyro agent start <find|research|apply|reachout> '<json params>' | stop <run id> | reap
+  agent() {
+    const [action, a, b] = argv;
+    withDb((db) => {
+      if (action === 'start') print(startUiRun(db, a, b ? payload(b) : {}));
+      else if (action === 'stop') print(stopUiRun(db, a));
+      else if (action === 'reap') reapDeadRuns(db);
+      else throw new Error('usage: veyro agent start <pipeline> <json> | stop <run id> | reap');
+    });
+  },
+});

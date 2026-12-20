@@ -1,0 +1,99 @@
+// Apply runs and their gates: run, claim, confirm, kill switch, budgets, board preferences, backup.
+import { startRun, finishRun } from '../../db/index.mjs';
+import { loadConnectors } from '../../connectors/registry.mjs';
+import { loadMe } from '../../domain/profile/index.mjs';
+import { boardPrefs, setBoardPref } from '../../domain/screening/prefs.mjs';
+import { claim, confirm, pending, stop, go, backup, dailyBackup, startApplyRun, setSetting } from '../../domain/applications/gates.mjs';
+import { BUDGETS, CHANNELS, listBudgets, resolveBudget, setBudget, describeBudget } from '../../domain/budgets/index.mjs';
+import { flags, payload, print, withDb } from '../helpers.mjs';
+
+export default (argv) => ({
+  // veyro board get <board> | board set <board> min_lpa <n|''> | board set <board> apply_all <1|0>
+  board() {
+    const [action, board, key, value] = argv;
+    if (action === 'get' && board) return print(withDb((db) => boardPrefs(db, loadMe(), board)));
+    if (action === 'set' && board && key) {
+      withDb((db) => setBoardPref(db, board, key, value ?? ''));
+      return print(withDb((db) => boardPrefs(db, loadMe(), board)));
+    }
+    throw new Error("usage: veyro board get <board> | board set <board> min_lpa <n> | board set <board> apply_all <1|0>");
+  },
+
+
+  // veyro run start apply [--cap N] [--cap-<board> N] [--dry-run]   (other pipelines: veyro run start <pipeline> [connector])
+  // veyro run finish <id> <ok|partial|failed> [json]
+  run() {
+    const [action, a, b, c] = argv;
+    withDb((db) => {
+      if (action === 'start' && a === 'apply') {
+        const f = flags(argv.slice(2));
+        const caps = {};
+        if (f.cap) caps.default = Number(f.cap);
+        for (const [k, v] of Object.entries(f)) if (k.startsWith('cap-')) caps[k.slice(4)] = Number(v);
+        const saved = dailyBackup(db);
+        print({ run: startApplyRun(db, { caps, dryRun: Boolean(f['dry-run']) }), dry_run: Boolean(f['dry-run']), backup: saved, pending: pending(db) });
+      } else if (action === 'start') print({ run: startRun(db, a, b ?? null) });
+      else if (action === 'finish') finishRun(db, Number(a), b, c ? payload(c) : null);
+      else if (action === 'pid') db.prepare(`UPDATE runs SET pid = ? WHERE id = ? AND status = 'running'`).run(Number(b), Number(a)); // a windowed run's own process, for Stop
+      else throw new Error('usage: veyro run start <pipeline> [...] | veyro run finish <id> <status> [json] | veyro run pid <id> <pid>');
+    });
+  },
+
+
+  // veyro claim '<json>'  -> reserve one submit; exit 3 = refused, 4 = wait (pacing)
+  claim() {
+    const r = withDb((db) => claim(db, payload(argv[0])));
+    print(r);
+    if (!r.ok) process.exitCode = r.retry_after_seconds ? 4 : 3;
+  },
+
+
+  // veyro confirm <application id> '<json>'  -> what actually happened after the click
+  confirm() {
+    print(withDb((db) => confirm(db, argv[0], payload(argv[1]))));
+  },
+
+
+  // kill switch: veyro stop "<reason>" blocks every claim until veyro go
+  stop() {
+    withDb((db) => stop(db, argv.join(' ') || undefined));
+    console.log('stopped: no claims will be granted until "veyro go"');
+  },
+
+  go() {
+    withDb((db) => go(db));
+    console.log('kill switch cleared');
+  },
+
+
+  // veyro budgets [--json]                                   every limit with its value and where it comes from
+  // veyro budgets set <key> <value> [--board <id> | --channel email|linkedin_invite|linkedin_dm]
+  //   value "off" = no limit, "" = back to veyro.config.yml / defaults.  Keys: veyro budgets keys
+  async budgets() {
+    const [action, key, value] = argv;
+    const f = flags(argv);
+    if (action === 'keys') return print(Object.fromEntries(Object.entries(BUDGETS).map(([k, d]) => [k, { scope: d.scope, default: d.default, label: d.label }])));
+    if (action === 'set') {
+      if (!key) throw new Error('usage: veyro budgets set <key> <value> [--board <id> | --channel <channel>]');
+      const scope = f.board ?? f.channel ?? null;
+      withDb((db) => setBudget(db, key, value === undefined || value?.startsWith?.('--') ? '' : value, scope));
+      return console.log(withDb((db) => describeBudget(resolveBudget(db, key, BUDGETS[key].scope === 'board' && !scope ? '__all__' : scope))));
+    }
+    const boards = [...(await loadConnectors()).values()].filter((c) => c.steps.includes('apply')).map((c) => c.id);
+    const rows = withDb((db) => listBudgets(db, { boards }));
+    if (f.json) return print({ channels: CHANNELS, budgets: rows });
+    for (const r of rows) console.log(`${r.key.padEnd(30)} ${String(r.scope).padEnd(16)} ${String(r.value ?? 'no limit').padEnd(12)} ${r.source}`);
+  },
+
+
+  // veyro set <key> <value>   raw setting; prefer "veyro budgets set" for limits
+  set() {
+    withDb((db) => setSetting(db, argv[0], argv[1]));
+    console.log(`${argv[0]} = ${argv[1]}`);
+  },
+
+
+  backup() {
+    console.log(withDb((db) => backup(db)));
+  },
+});

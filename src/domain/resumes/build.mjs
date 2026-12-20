@@ -2,9 +2,9 @@
 // PDF (Chromium) -> ATS score, stored in resume_variants. Zero model tokens.
 import { readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { spawnSync } from 'node:child_process';
 import { now, sha256 } from '../../db/index.mjs';
-import { ENGINE_DIR, PROFILE_DIR, EXPORTS_DIR } from '../../config/paths.mjs';
+import { PROFILE_DIR, EXPORTS_DIR } from '../../config/paths.mjs';
+import { ENGINE_DIR, runEngine } from '../../libs/platform-engine/index.mjs';
 import { variantToPayload } from './parse.mjs';
 import { loadMe } from '../profile/index.mjs';
 
@@ -18,10 +18,10 @@ function templatePath() {
 }
 
 function engine(args, { json = false } = {}) {
-  const r = spawnSync('node', args, { cwd: ENGINE_DIR, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-  if (json) return { status: r.status, out: r.stdout, err: r.stderr };
-  if (r.status !== 0) throw new Error(`${args[0]} failed:\n${r.stderr || r.stdout}`);
-  return r.stdout;
+  const r = runEngine(args);
+  if (json) return r;
+  if (r.status !== 0) throw new Error(`${args[0]} failed:\n${r.err || r.out}`);
+  return r.out;
 }
 
 export function variantFiles() {

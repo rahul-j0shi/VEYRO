@@ -2,15 +2,14 @@
 // The only way to an 'Applied' row is claim() -> click -> confirm().
 // Every limit comes from the budgets resolver (src/domain/budgets): settings, then
 // veyro.config.yml, then the connector's own limits, then system defaults.
-import { mkdirSync, readdirSync, rmSync, statSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { now, putDocument } from '../../db/index.mjs';
 import { check, canonicalUrl } from './tracker.mjs';
-import { REPO_ROOT } from '../../config/paths.mjs';
 import { getSetting, setSetting } from '../../db/settings.mjs';
 import { BUDGETS, resolveBudget } from '../budgets/index.mjs';
 
 export { getSetting, setSetting };
+export { backup, dailyBackup } from '../../db/backup.mjs';
 
 // Kept for callers that read the old constants; the values live in BUDGETS now.
 export const DEFAULTS = Object.freeze({
@@ -146,21 +145,3 @@ export const pending = (db) =>
   db.prepare(`SELECT a.id, a.run_id AS run, a.connector, a.company_name AS company, a.role, l.url, a.created_at
     FROM applications a LEFT JOIN listings l ON l.id = a.listing_id WHERE a.status = 'Submitting' ORDER BY a.created_at`).all();
 
-const BACKUP_DIR = join(REPO_ROOT, 'data', 'backups');
-
-export function backup(db, { keep = 14 } = {}) {
-  mkdirSync(BACKUP_DIR, { recursive: true });
-  const file = join(BACKUP_DIR, `veyro-${new Date().toISOString().replace(/[:.]/g, '-')}.db`);
-  db.exec(`VACUUM INTO '${file.replace(/'/g, "''")}'`);
-  const old = readdirSync(BACKUP_DIR).filter((f) => f.endsWith('.db')).sort().reverse().slice(keep);
-  for (const f of old) rmSync(join(BACKUP_DIR, f));
-  return file;
-}
-
-// At most one automatic backup per day, taken before an apply run.
-export function dailyBackup(db) {
-  mkdirSync(BACKUP_DIR, { recursive: true });
-  const latest = readdirSync(BACKUP_DIR).filter((f) => f.endsWith('.db')).sort().pop();
-  if (latest && Date.now() - statSync(join(BACKUP_DIR, latest)).mtimeMs < 86_400_000) return null;
-  return backup(db);
-}

@@ -1,9 +1,14 @@
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, readdirSync, mkdirSync } from 'node:fs';
-import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { REPO_ROOT } from '../config/paths.mjs';
+import { now } from '../utils/time.mjs';
+import { sha256 } from '../utils/hash.mjs';
+import { normalizeCompany } from '../utils/text.mjs';
+
+// Re-exported: many modules take these from the db module.
+export { now, sha256, normalizeCompany };
 
 export const DEFAULT_DB_PATH = process.env.VEYRO_DB || join(REPO_ROOT, 'data', 'veyro.db');
 const DB_DIR = dirname(fileURLToPath(import.meta.url));
@@ -49,20 +54,6 @@ function migrate(db) {
       throw new Error(`migration ${m.file}: ${err.message}`);
     }
   }
-}
-
-export const now = () => new Date().toISOString();
-
-export const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
-
-export function normalizeCompany(name) {
-  return String(name ?? '')
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/\b(inc|llc|ltd|pvt|private|limited|corp|co|gmbh)\b\.?/g, '')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
 }
 
 let savepointSeq = 0;
