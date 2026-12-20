@@ -20,9 +20,10 @@ endorsed by career-ops.
 
 ## What it does
 
-- **Find:** scans company career pages (Greenhouse, Lever, Ashby and more), the YC
-  directory and job boards, screens every listing against your profile for free,
-  and triages the borderline ones with a small model.
+- **Find:** fetches the newest jobs for your target roles from company career pages
+  (Greenhouse, Lever, Ashby and more), public job feeds, the YC directory and job boards,
+  screens and scores each one against your profile for free, researches the company,
+  and has a small model triage each board's best new jobs, within a fetch budget per board.
 - **Apply:** fills and submits applications on the boards you're signed in to, or
   on company ATS forms, using whichever of your resumes fits each job best.
 - **Reach out:** finds the right people at a company, drafts cold emails and
@@ -85,6 +86,8 @@ you can change globally, per board or per channel:
 | Applications per day, per board | 30 |
 | Applications per run, per board | 10 |
 | Applications per week | no limit (YC: 5) |
+| New jobs per board sent on to the queue in one fetch | 20 |
+| Companies researched per day | 30 |
 | New email drafts per day | 50 |
 | Emails per day / per hour | 20 / 8 |
 | Gap between emails | 45 s, plus up to 30 s jitter |
@@ -105,17 +108,24 @@ shows the scores.
 
 ## Connectors
 
-| Connector | Kind | Status | Flows |
-|---|---|---|---|
-| Company ATS (Greenhouse, Lever, Ashby, ...) | ATS | stable | find (API), apply (Playwright) |
-| YC (Work at a Startup) | directory | stable | research, find, apply |
-| LinkedIn | board | stable | find, apply, people, send |
-| Naukri, Instahyre, Wellfound, Indeed, Hirist, hackajob, Cutshort, Shine | board | stable | find, apply |
-| Foundit, Glassdoor, Uplers, Arc.dev, Google Jobs | board | beta | find, apply |
-| Gmail | channel | stable | draft, send |
+| Connector | How it reads | Status | Flows | Default |
+|---|---|---|---|---|
+| Company ATS (Greenhouse, Lever, Ashby, ...) | public APIs, as code | stable | find, apply (Playwright) | on |
+| Public feeds: Remotive, RemoteOK, Himalayas, HN "Who is hiring", We Work Remotely | public APIs and feeds, as code | beta | find | on |
+| YC (Work at a Startup) | public pages, as code | stable | research, find, apply | on |
+| Instahyre, Wellfound, Hirist, hackajob, Cutshort, Shine | your Chrome | stable | find, apply | on |
+| Foundit, Glassdoor, Uplers, Arc.dev, Google Jobs | your Chrome | beta | find, apply | on |
+| LinkedIn | your Chrome | stable | find, apply, people, send | **off**: its terms ban automation |
+| Naukri | your Chrome | stable | find, apply | **off**: its terms ban automation |
+| Indeed | your Chrome | stable | find only | **off**: its terms ban automating Indeed Apply |
+| Gmail | your app password | stable | draft, send | on once `.env` has it |
 
-`veyro connectors --all` lists them with their state on your machine. Turn one
-off with `connectors: { <id>: { enabled: false } }` in `veyro.config.yml`.
+Each board has an on/off switch in **Settings → Connectors** (or `veyro connectors on|off <id>`).
+LinkedIn, Naukri and Indeed are off until you turn them on, because their terms forbid automated
+use and they restrict accounts they catch; turning one on means accepting that risk. When on,
+LinkedIn and Naukri keep to a human pace (10 applications a day, 60 seconds apart). VEYRO never
+applies on Indeed. Most jobs on those boards are also on the company's own careers page, which
+VEYRO reads as code: every company board it sees in a listing is added to its scan.
 
 ## Get started
 
@@ -128,8 +138,8 @@ off with `connectors: { <id>: { enabled: false } }` in `veyro.config.yml`.
 - [ ] Your **job boards**, signed in to in Chrome by you
 - [ ] Optional: a **Gmail app password**, once you want VEYRO to send email
 
-You can skip Chrome and the boards at first: company career pages and YC run as code,
-without a browser.
+You can skip Chrome and the boards at first: company career pages, public job feeds and YC
+run as code, without a browser.
 
 ### Quick start: from clone to your first dry run
 
@@ -161,8 +171,9 @@ npm run ui
 5. Open **http://localhost:4317** and go to **Settings → Setup**. It checks each piece in
    order (Claude Code and its sign-in, Chrome and the extension, your profile and resumes,
    board sign-ins, Gmail) and tells you the one fix for anything that isn't green.
-6. On **Runs**, press **Run find**. It reads company career pages and YC, screens what it
-   finds against your profile, and fills **Inbox → Ready to apply**.
+6. On **Runs**, press **Run find**. It reads company career pages, public job feeds and YC,
+   screens and scores what it finds against your profile, researches the companies, and fills
+   **Inbox → Ready to apply**, best score first.
 7. On **Runs**, start **Scan & Apply** with **Dry run** ticked (it is by default). It fills
    every form but never presses the final Submit. The first time it uses Chrome, it asks for
    your yes in the **Inbox**. Check the answers on each application, then run it for real.
@@ -197,6 +208,9 @@ you. **Settings → Setup** shows which sign-in Claude Code is using.
 | Save a run you repeat | type a name in **Save as preset** on any run form; it then starts from **Runs → Presets** in one click |
 | Change how VEYRO works on a board | the board's page → **How VEYRO works on …** → **Customise**; **Reset to default** undoes it |
 | Change a limit | **Settings → Budgets**, `veyro budgets set <key> <value>`, or `veyro.config.yml` |
+| Turn a board on or off | **Settings → Connectors**, or `veyro connectors on <id>` / `off <id>` |
+| Change which titles are kept | edit `targets` in your profile; fine-tune in `profile/targeting.yml`; `veyro targeting --title "..."` shows the verdict |
+| Find what you want in the lists | Discover, the Inbox and Applications filter by board, dates (fetched, posted, applied), company, status and score |
 | Stop everything now | **Stop everything** on the Dashboard, or `node bin/veyro.mjs stop "reason"` (`go` clears it) |
 | Send email | put `GMAIL_USER` and `GMAIL_APP_PASSWORD` in `.env` (`cp .env.example .env`; [app passwords](https://myaccount.google.com/apppasswords)), check with `node bin/veyro.mjs email test` |
 | Upload a resume to a board | `node bin/veyro.mjs resume export <variant>` prints the PDF; after uploading, `node bin/veyro.mjs resume synced <board> <variant>` |
@@ -255,6 +269,8 @@ effect. See [docs/configuration.md](docs/configuration.md).
 | Chrome still won't connect to background runs | set `runs.launcher: terminal` in `veyro.config.yml`: runs open a Claude Code window you approve in |
 | A run waits and nothing happens | look in the **Inbox**: it's waiting for an answer or your yes. No answer within `runs.approval-timeout-minutes` counts as a no |
 | A board is greyed out on Runs | you're not signed in to it: sign in in Chrome, then **I've signed in** on Settings → Connectors |
+| LinkedIn, Naukri or Indeed is missing | they're off by default (their terms forbid automation): turn one on in Settings → Connectors if you accept the risk |
+| Good jobs are skipped with "not one of your target roles" | add the role to `targets.roles` in your profile, or a keep word in `profile/targeting.yml` |
 | "cap reached" in a run | that board's daily budget is used up; see **Settings → Budgets** |
 | Nothing applies at all | the kill switch may be on: **Resume** on the Dashboard |
 | Cold-email import errors | add your voice in `profile/outreach/cold-email.yml` (see `profile.example/outreach/`) |
