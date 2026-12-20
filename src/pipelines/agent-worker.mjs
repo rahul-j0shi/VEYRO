@@ -76,13 +76,13 @@ async function cliRun() {
 }
 
 // ---- agent runs: a background Claude session running a skill ----
-const RUN_RULES = (id) => `This session was opened from the VEYRO web UI as run ${id}. Rahul may be watching the UI rather than this window, so route everything through VEYRO:
+const RUN_RULES = (id) => `This session was opened from the VEYRO web UI as run ${id}. The user may be watching the UI rather than this window, so route everything through VEYRO:
 - Report progress after each board, each application and each skip: node bin/veyro.mjs log "<one line>"
-- When you need Rahul (signed out of a board, a CAPTCHA, a required consent tick, a required question the answer bank does not cover, a value that is ASK in his profile), pause with:
+- When you need the user (signed out of a board, a CAPTCHA, a required consent tick, a required question the answer bank does not cover, a value that is ASK in their profile), pause with:
   node bin/veyro.mjs ask '{"kind":"action"|"question","text":"<what to do or answer>","connector":"<board>","url":"<page>","save_to":"bank" or "me:<dotted.path>"}' --wait 600
   Exit 0: use the printed answer (or continue after an action). Exit 3: skip that item and move on.
 - Never use a blanket workaround for a gate, cap, kill switch, CAPTCHA or consent tick.
-- When done: node bin/veyro.mjs run finish ${id} ok '<json summary>', end with a short report, and tell Rahul he can close this window (/exit).`;
+- When done: node bin/veyro.mjs run finish ${id} ok '<json summary>', end with a short report, and tell the user they can close this window (/exit).`;
 
 async function agentPrompt(id) {
   if (run.pipeline === 'logins') {
@@ -102,7 +102,7 @@ This apply run already exists: run id ${id}, cap ${params.cap} per board, dry ru
 Do NOT call "veyro run start"; use run ${id} in every claim.
 Boards, in this order: ${params.boards.join(', ')}.
 For each board, first check you are signed in (Step 0, "Signed in?"): record it with "veyro login set <board> in|out", and when
-signed out ask Rahul to sign in (kind "action") before moving on. Then do Step 2's one pass:
+signed out ask the user to sign in (kind "action") before moving on. Then do Step 2's one pass:
 queued fits first, filtered search, cards read by script, cheap screening, full JD only for likely fits,
 record every card, apply to fits until the cap.`;
   }
@@ -138,7 +138,7 @@ async function sitesFor() {
   return [...new Set(sites)];
 }
 
-const permissionsFirst = (sites) => `Step 0, before anything else: permissions up front. Rahul is at the window now and won't be later.
+const permissionsFirst = (sites) => `Step 0, before anything else: permissions up front. The user is at the window now and won't be later.
 Open ONE tab and visit each of these sites in turn, waiting a few seconds on each, without doing anything there,
 so every Claude in Chrome approval comes up now, together:
 ${sites.map((s) => `- ${s}`).join('\n')}

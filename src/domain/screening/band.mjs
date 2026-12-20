@@ -1,8 +1,8 @@
-// Rahul's experience band (profile/me.yml -> targets.experience_band, default 2-3 years).
+// The user's experience band (profile/me.yml -> targets.experience_band, default 2-3 years).
 // A posting fits when the range it asks for overlaps the band:
 //   asks 1+, 2+, 3+, 2-5, "any"  -> in band
 //   asks 4+, 5+                  -> above band
-//   asks 0-1, fresher            -> below band, unless the pay beats Rahul's current CTC
+//   asks 0-1, fresher            -> below band, unless the pay beats the current CTC
 //                                   (experience_band.below_ok_if_pays_above_current in me.yml)
 // experience_band.strict_min: true -> the posting's own minimum must be at least band.min
 //   (1+, 1-3 are out too), and above band.max stays out as before.

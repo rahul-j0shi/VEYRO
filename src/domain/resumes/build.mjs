@@ -78,7 +78,7 @@ export function exportVariant(db, slug, dir = EXPORTS_DIR) {
   if (!v?.content_pdf) throw new Error(`no built variant "${slug}": run "veyro resume build"`);
   const name = String(loadMe().identity?.full_name ?? 'Resume').replace(/\s+/g, '-');
   mkdirSync(dir, { recursive: true });
-  // A recruiter-readable file name: Rahul-Joshi-Resume-Data-AI.pdf
+  // A recruiter-readable file name: Your-Name-Resume-Data-AI.pdf
   const file = join(dir, `${name}-Resume-${v.label.replace(/[^A-Za-z0-9]+/g, '-').replace(/-+$/, '')}.pdf`);
   writeFileSync(file, v.content_pdf);
   return file;

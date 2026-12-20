@@ -1,0 +1,23 @@
+# Your voice in cold emails (veyro cold import). Copy to profile/outreach/cold-email.yml.
+# Every claim here must be true and backed by your cv.md / article digest.
+
+# One line on how people describe working with you (optional).
+feedback: 'The feedback I keep getting: "they figure things out when information is sparse." I pick up whatever hat is missing.'
+
+# The "Quick context:" lead-in. Wins below are appended to it.
+context: "2+ yrs at Example Co (fintech SaaS) across backend and data"
+
+# Proof points: [key, text]. A win whose key the email already mentions is left out.
+wins:
+  - ["first customer", "a billing platform taken to its first customer"]
+  - ["10M events", "data pipelines at ~10M events/day"]
+
+# Things you build on your own, with links (optional).
+side: |
+  Stuff I build on my own:
+  - Example Project, what it is in a few words: https://example.com
+
+# Sign-off lines.
+signature: |
+  Your Name
+  example.com · github.com/your-handle

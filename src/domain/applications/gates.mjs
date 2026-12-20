@@ -22,7 +22,7 @@ export const WEEKLY_CAPS = Object.freeze({ yc: 5 });
 // Statuses that hold a slot against caps (a claimed-but-unconfirmed submit counts).
 const COUNTS = `('Submitting','Applied','DryRun')`;
 
-export const stop = (db, reason = 'stopped by Rahul') => setSetting(db, 'kill', reason);
+export const stop = (db, reason = 'stopped by you') => setSetting(db, 'kill', reason);
 export const go = (db) => db.prepare(`DELETE FROM settings WHERE key = 'kill'`).run();
 
 // caps: { default: 10, naukri: 20, ... }

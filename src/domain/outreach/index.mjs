@@ -160,7 +160,7 @@ export function markReplied(db, address, at = now()) {
 export const companyKey = normalizeCompany;
 
 // Emails sent `days`+ ago with no reply and no follow-up yet become one follow-up lead each.
-// Rahul's rule: one follow-up, 5-7 days later, same thread.
+// One follow-up, followup.after-days later (default 7), same thread.
 export function createDueFollowups(db, days = resolveBudget(db, 'followup.after-days').value ?? 7, at = Date.now()) {
   const cutoff = new Date(at - days * DAY).toISOString();
   const due = db.prepare(`SELECT o.* FROM outreach o WHERE o.status = 'sent' AND o.kind IN ('email_application','email_referral','email_cold')

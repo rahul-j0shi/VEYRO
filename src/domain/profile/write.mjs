@@ -1,4 +1,4 @@
-// Writes answers Rahul gives back into his profile, so nothing is asked twice.
+// Writes answers the user gives back into their profile, so nothing is asked twice.
 // Line edits, not a YAML re-dump: comments and layout in me.yml survive.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { load as loadYaml } from 'js-yaml';
@@ -47,7 +47,7 @@ export function setMeValue(dotted, value, file = profilePath('me.yml')) {
   return { path: dotted, value: v };
 }
 
-const BANK_HEADER = `\n## Added by VEYRO\n\nAnswers Rahul gave when a form asked something the bank didn't cover.\n\n| Question | Answer |\n|---|---|\n`;
+const BANK_HEADER = `\n## Added by VEYRO\n\nAnswers you gave when a form asked something the bank didn't cover.\n\n| Question | Answer |\n|---|---|\n`;
 
 /** Append a question/answer row to the answer bank's "Added by VEYRO" table. */
 export function appendAnswerBank(question, answer, file = profilePath('answer-bank.md')) {

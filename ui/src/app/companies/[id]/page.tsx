@@ -42,7 +42,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
                 {research.fit_summary && <div className="whitespace-pre-wrap">{research.fit_summary}</div>}
                 {evidence.length > 0 && (
                   <Table>
-                    <THead><TR><TH>The JD asks</TH><TH>Rahul has done</TH><TH>Source</TH></TR></THead>
+                    <THead><TR><TH>The JD asks</TH><TH>You have done</TH><TH>Source</TH></TR></THead>
                     <TBody>{evidence.map((e, i) => <TR key={i}><TD className="text-xs">{e.jd_asks}</TD><TD className="text-xs">{e.rahul_did}</TD><TD className="text-xs text-muted-foreground">{e.source}</TD></TR>)}</TBody>
                   </Table>
                 )}

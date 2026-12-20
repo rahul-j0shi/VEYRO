@@ -22,8 +22,8 @@ skills:
   years_per_skill: ASK
 experience:
   employment:
-    enveu:
-      company: "Enveu"
+    current_co:
+      company: "Acme"
       legal_name: ASK
 education:
   degrees:
@@ -50,7 +50,7 @@ test('setMeValue fills an ASK value and keeps comments and layout', () => {
   assert.match(text, /^# comment stays/);
   assert.match(text, /postal_code: 201301\s+# asked once/);
   assert.match(text, /date_of_birth: "2000-01-31"/);
-  assert.deepEqual(unknowns(loadMe()), ['location.address_line_1', 'skills.years_per_skill', 'experience.employment.enveu.legal_name', 'education.degrees.class_12.score']);
+  assert.deepEqual(unknowns(loadMe()), ['location.address_line_1', 'skills.years_per_skill', 'experience.employment.current_co.legal_name', 'education.degrees.class_12.score']);
 });
 
 test('booleans and numbers keep their YAML type', () => {
@@ -64,12 +64,12 @@ test('booleans and numbers keep their YAML type', () => {
 
 test('nested profile fields (employment, degrees) are written in place', () => {
   reset();
-  setMeValue('experience.employment.enveu.legal_name', 'Example Media Pvt Ltd');
+  setMeValue('experience.employment.current_co.legal_name', 'Example Media Pvt Ltd');
   setMeValue('education.degrees.class_12.score', '88%');
   const me = loadMe();
-  assert.equal(me.experience.employment.enveu.legal_name, 'Example Media Pvt Ltd');
+  assert.equal(me.experience.employment.current_co.legal_name, 'Example Media Pvt Ltd');
   assert.equal(me.education.degrees.class_12.score, '88%');
-  assert.equal(me.experience.employment.enveu.company, 'Enveu');
+  assert.equal(me.experience.employment.current_co.company, 'Acme');
 });
 
 test('setMeValue refuses unknown paths and leaves the file alone', () => {

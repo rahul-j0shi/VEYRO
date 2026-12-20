@@ -1,4 +1,4 @@
-// Run events (the live log the UI shows) and prompts (a run pausing for Rahul).
+// Run events (the live log the UI shows) and prompts (a run pausing for the user).
 import { now } from '../../db/index.mjs';
 import { setMeValue, appendAnswerBank } from '../profile/write.mjs';
 
@@ -17,7 +17,7 @@ export function events(db, runId, afterId = 0, limit = 500) {
 }
 
 /**
- * Open a prompt. kind 'question' wants a typed answer; 'action' wants Rahul to
+ * Open a prompt. kind 'question' wants a typed answer; 'action' wants the user to
  * do something (solve a CAPTCHA, sign in) and press Done.
  * save_to: 'me:<dotted.path>' or 'bank' persists an answer to the profile.
  */
@@ -35,7 +35,7 @@ export function getPrompt(db, id) {
   return db.prepare('SELECT * FROM prompts WHERE id = ?').get(Number(id));
 }
 
-/** Rahul's reply: { answer } for a question, { status: 'done' | 'skipped' } for anything. */
+/** The user's reply: { answer } for a question, { status: 'done' | 'skipped' } for anything. */
 export function answerPrompt(db, id, { answer = null, status = null }) {
   const p = getPrompt(db, id);
   if (!p) throw new Error(`no prompt ${id}`);

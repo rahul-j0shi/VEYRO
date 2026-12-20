@@ -50,7 +50,7 @@ function imap(creds) {
   return new ImapFlow({ host: 'imap.gmail.com', port: 993, secure: true, auth: creds, logger: false });
 }
 
-// A real Gmail draft, attachment included, for Rahul to open and send himself.
+// A real Gmail draft, attachment included, for the user to open and send themselves.
 export async function saveDraft(message, creds = credentials()) {
   const raw = await new MailComposer(message).compile().build();
   const client = imap(creds);

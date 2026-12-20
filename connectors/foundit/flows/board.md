@@ -3,9 +3,9 @@
 **Untested playbook**: written from the board's public layout, not from a real run. After the
 first run, add every quirk you hit to this file (selectors, confirmation text, popups).
 
-- Sign-in: `foundit.in` with Rahul's account; signed out → `veyro ask` (action) in a UI run, else report and move on.
+- Sign-in: `foundit.in` with the user's account; signed out → `veyro ask` (action) in a UI run, else report and move on.
 - Search: `/srp/results?query=<kw>&locations=<city>&experienceRanges=2~3` (if the URL filters are ignored, use the
-  on-page **Experience** filter set to 2–3 years and the **Freshness** filter set to last 7 days).
+  on-page **Experience** filter set to the experience band and the **Freshness** filter set to last 7 days).
   Keywords as in `.claude/skills/veyro-apply/SKILL.md` Step 2.
 - Cards show title, company, `N - M Yrs`, location and an **Apply** / **Quick Apply** button. Keep `N - M Yrs` ranges
   that overlap 2–3. Record every card with `veyro record listings`.
