@@ -13,7 +13,8 @@ import { loadConnectors } from '../connectors/registry.mjs';
 import { checkPrompt } from '../libs/platform-signin/index.mjs';
 import { DATA_DIR, REPO_ROOT } from '../config/paths.mjs';
 import { loadConfig } from '../config/index.mjs';
-import { modelId, shq, terminalEnv, openTerminal } from '../libs/platform-agent/index.mjs';
+import { modelId, shq, terminalEnv, openTerminal, claudeArgs, claudeEnv } from '../libs/platform-agent/index.mjs';
+import { parseStreamLine, initialState } from './run-stream.mjs';
 
 loadEnv({ path: join(REPO_ROOT, '.env'), quiet: true });
 const runId = Number(process.argv[2]);
@@ -84,6 +85,15 @@ const RUN_RULES = (id) => `This session was opened from the VEYRO web UI as run 
 - Never use a blanket workaround for a gate, cap, kill switch, CAPTCHA or consent tick.
 - When done: node bin/veyro.mjs run finish ${id} ok '<json summary>', end with a short report, and tell the user they can close this window (/exit).`;
 
+// Headless runs: no window, so questions and progress go through VEYRO's MCP tools, and any
+// permission Claude Code needs comes to the Inbox through mcp__veyro__approve.
+const HEADLESS_RULES = (id) => `This session was started from the VEYRO web UI as run ${id}, in the background. Nobody is watching a terminal.
+- Report progress after each board, each application and each skip with the mcp__veyro__log tool (one line).
+- When you need the user (signed out of a board, a CAPTCHA, a required consent tick, a required question the answer bank does not cover, a value that is ASK in their profile), call the mcp__veyro__ask tool: kind "action" for something to do, "question" for an answer, with connector, url and save_to ("bank" or "me:<dotted.path>") when they apply. It waits for the user. "skipped" means skip that item and move on.
+- Permission requests reach the user in VEYRO's Inbox automatically; if one is denied, skip that step and carry on.
+- Never use a blanket workaround for a gate, cap, kill switch, CAPTCHA or consent tick, and never read or print credentials.
+- When done: node bin/veyro.mjs run finish ${id} ok '<json summary>', then end with a short report.`;
+
 async function agentPrompt(id) {
   if (run.pipeline === 'logins') {
     const all = [...(await loadConnectors()).values()].filter((c) => c.requiresLogin);
@@ -122,6 +132,11 @@ const ALLOWED = [
   'mcp__claude-in-chrome',
   'mcp__playwright',
 ];
+// Headless: Claude in Chrome is approved once per run in the Inbox instead of up front,
+// and VEYRO's own log/ask tools need no approval.
+const HEADLESS_ALLOWED = [...ALLOWED.filter((t) => t !== 'mcp__claude-in-chrome'), 'mcp__veyro__log', 'mcp__veyro__ask'];
+// Never, whatever is approved: credentials and Claude Code's own sign-in.
+const DENIED = ['Read(./.env)', 'Read(./.env.*)', 'Read(~/.claude/**)', 'Edit(./.env)', 'Bash(claude auth *)', 'Bash(claude setup-token*)', 'Bash(cat .env*)'];
 
 // Every site this run will drive in Chrome, so all approvals can be asked for at once, up front.
 // A connector lists extra hosts it needs approved in its descriptor (site.approvals).
@@ -178,10 +193,71 @@ sleep 5
 `;
 }
 
+const needsChromeFor = (pipeline) => ['apply', 'reachout', 'find', 'logins'].includes(pipeline);
+
+async function headlessRun(dir, sites) {
+  const cfg = loadConfig().runs;
+  const chrome = needsChromeFor(run.pipeline);
+  const rules = join(dir, 'rules.txt');
+  writeFileSync(rules, HEADLESS_RULES(runId));
+  const mcp = join(dir, 'mcp.json');
+  writeFileSync(mcp, JSON.stringify({
+    mcpServers: { veyro: { type: 'stdio', command: process.execPath, args: [join(REPO_ROOT, 'src', 'pipelines', 'veyro-mcp.mjs')], env: { VEYRO_RUN: String(runId), ...(process.env.VEYRO_DB ? { VEYRO_DB: process.env.VEYRO_DB } : {}) } } },
+  }));
+  db.prepare('UPDATE runs SET launcher = ?, params_json = ? WHERE id = ?').run('headless', JSON.stringify({ ...params, sites }), runId);
+
+  const args = claudeArgs({
+    prompt: params.resume
+      ? `Continue the task where you left off. It continues as run ${runId} (it was run ${params.resumedFrom}): use run ${runId} from now on, in every claim and in "run finish".`
+      : await agentPrompt(runId),
+    model: modelFor(), effort: effortFor(), chrome,
+    rulesFile: rules, mcpConfig: mcp, allowed: HEADLESS_ALLOWED, denied: DENIED,
+    maxTurns: cfg['max-turns'], maxBudgetUsd: cfg['max-budget-usd'], resume: params.resume ?? null,
+  });
+  log('info', `Pre-flight passed; Claude Code is running in the background.${chrome ? ' The first time it uses Chrome, it asks for your yes in the Inbox.' : ''}`);
+  const child = spawn(process.env.VEYRO_CLAUDE_BIN || 'claude', args, { cwd: REPO_ROOT, env: claudeEnv(process.env, { VEYRO_RUN: String(runId) }), stdio: ['ignore', 'pipe', 'pipe'] });
+
+  let state = initialState();
+  let stopping = false;
+  const stopChild = (why) => {
+    if (stopping) return;
+    stopping = true;
+    if (why) log('warn', why);
+    child.kill('SIGINT');
+    setTimeout(() => child.kill('SIGTERM'), 10_000).unref();
+  };
+  process.removeAllListeners('SIGTERM');
+  process.on('SIGINT', () => stopChild());
+  process.on('SIGTERM', () => stopChild());
+
+  child.on('error', (e) => log('error', `Could not start Claude Code (${e.message}). Is it installed and on your PATH?`));
+  const code = await stream(child, (line) => {
+    const r = parseStreamLine(line, state);
+    const wasInit = !state.sessionId && r.state.sessionId;
+    state = r.state;
+    for (const e of r.events) log(e.level, e.text);
+    if (wasInit) {
+      db.prepare('UPDATE runs SET session_id = ? WHERE id = ?').run(state.sessionId, runId);
+      if (chrome && state.chrome !== 'connected') {
+        stopChild(`Claude in Chrome isn't connected (${state.chrome}). It needs Claude Code signed in with a Claude account (not an API key), the Claude in Chrome extension on the same account, and Chrome open. Settings → Setup shows which part is missing; runs.launcher: terminal in veyro.config.yml opens a window instead.`);
+      }
+    }
+  }, 'warn');
+
+  if (state.costUsd != null) db.prepare('UPDATE runs SET cost_usd = ? WHERE id = ?').run(state.costUsd, runId);
+  const summary = { session: state.sessionId, turns: state.turns, cost_usd: state.costUsd, denied: state.denials.length ? state.denials : undefined };
+  const latest = JSON.parse(db.prepare('SELECT params_json FROM runs WHERE id = ?').get(runId)?.params_json ?? '{}');
+  if (latest.pause) return finish('partial', { ...summary, paused: true });
+  if (stopping && !state.ended) return finish('failed', { ...summary, error: 'stopped before Claude Code finished' });
+  if (!state.ended) return finish('failed', { ...summary, error: `Claude Code exited (${code}) without a result` });
+  return finish(state.isError ? 'failed' : 'ok', state.isError ? { ...summary, error: state.result ?? 'Claude Code reported an error' } : summary);
+}
+
 async function agentRun() {
-  const needsChrome = ['apply', 'reachout', 'find', 'logins'].includes(run.pipeline);
+  const needsChrome = needsChromeFor(run.pipeline);
   log('info', 'Pre-flight checks');
-  const pre = doctor(db, { chrome: needsChrome });
+  // VEYRO_TEST_SKIP_PREFLIGHT: the worker tests run without Chrome or Claude Code installed.
+  const pre = process.env.VEYRO_TEST_SKIP_PREFLIGHT ? { checks: [] } : doctor(db, { chrome: needsChrome });
   for (const c of pre.checks.filter((x) => x.level !== 'ok')) log(c.level === 'error' ? 'error' : 'warn', `${c.label}: ${c.detail}${c.fix ? ` → ${c.fix}` : ''}`);
   const needed = run.pipeline === 'logins' ? ['claude', 'chrome', 'extension'] : ['claude', 'chrome', 'extension', 'profile', 'resumes', 'kill'];
   const blocking = pre.checks.filter((c) => c.level === 'error' && needed.includes(c.id));
@@ -190,6 +266,8 @@ async function agentRun() {
   const dir = join(DATA_DIR, 'runs', String(runId));
   mkdirSync(dir, { recursive: true });
   const sites = await sitesFor();
+  if ((params.launcher ?? loadConfig().runs.launcher) === 'headless') return headlessRun(dir, sites);
+  db.prepare('UPDATE runs SET launcher = ? WHERE id = ?').run('terminal', runId);
   writeFileSync(join(dir, 'prompt.txt'), (sites.length ? permissionsFirst(sites) : '') + await agentPrompt(runId));
   writeFileSync(join(dir, 'sites.txt'), sites.join('\n'));
   writeFileSync(join(dir, 'rules.txt'), RUN_RULES(runId));

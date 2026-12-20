@@ -76,17 +76,48 @@ export function startUiRun(db, pipeline, params = {}) {
   return { run: id, kind, pid: worker.pid };
 }
 
+// A headless run gets SIGINT (Claude Code ends its turn cleanly; the worker sends SIGTERM after
+// 10 s if it hasn't); a terminal run's whole process group gets SIGTERM.
+function signalRun(run) {
+  if (!run.pid) return;
+  try {
+    process.kill(-run.pid, run.launcher === 'headless' ? 'SIGINT' : 'SIGTERM'); // the whole group: worker + claude + browser helpers
+  } catch {
+    // already gone
+  }
+}
+
+/** Pause a headless run: it stops at the end of its current step, keeping its session to resume. */
+export function pauseUiRun(db, id) {
+  const run = db.prepare('SELECT * FROM runs WHERE id = ?').get(Number(id));
+  if (!run) throw new Error(`no run ${id}`);
+  if (run.status !== 'running') return { run: run.id, status: run.status };
+  if (run.launcher !== 'headless') throw new Error('only background runs can be paused; stop this one instead');
+  const params = JSON.parse(run.params_json ?? '{}');
+  db.prepare('UPDATE runs SET params_json = ? WHERE id = ?').run(JSON.stringify({ ...params, pause: true }), run.id);
+  db.prepare(`UPDATE prompts SET status = 'expired', answered_at = ? WHERE run_id = ? AND status = 'waiting'`).run(now(), run.id);
+  logEvent(db, run.id, 'warn', 'Pausing: Claude Code stops after its current step');
+  signalRun(run);
+  return { run: run.id, status: 'pausing' };
+}
+
+/** Resume a paused run as a new run that continues the same Claude Code session. */
+export function resumeUiRun(db, id) {
+  const run = db.prepare('SELECT * FROM runs WHERE id = ?').get(Number(id));
+  if (!run) throw new Error(`no run ${id}`);
+  const summary = JSON.parse(run.summary_json ?? '{}');
+  if (!summary.paused || !run.session_id) throw new Error(`run ${run.id} wasn't paused`);
+  const { pause, sites, ...params } = JSON.parse(run.params_json ?? '{}');
+  const next = startUiRun(db, run.pipeline, { ...params, resume: run.session_id, resumedFrom: run.id });
+  logEvent(db, run.id, 'info', `Resumed as run ${next.run}`);
+  return next;
+}
+
 export function stopUiRun(db, id) {
   const run = db.prepare('SELECT * FROM runs WHERE id = ?').get(Number(id));
   if (!run) throw new Error(`no run ${id}`);
   if (run.status !== 'running') return { run: run.id, status: run.status };
-  if (run.pid) {
-    try {
-      process.kill(-run.pid, 'SIGTERM'); // the whole group: worker + claude + browser helpers
-    } catch {
-      // already gone
-    }
-  }
+  signalRun(run);
   db.prepare(`UPDATE prompts SET status = 'expired', answered_at = ? WHERE run_id = ? AND status = 'waiting'`).run(now(), run.id);
   logEvent(db, run.id, 'error', 'Stopped by you');
   finishRun(db, run.id, 'failed', { stopped: true });
