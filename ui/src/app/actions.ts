@@ -167,6 +167,28 @@ export async function writeProfileFile(form: FormData) {
   });
 }
 
+// ---- per-board flows ----
+const FLOW_PART = /^[a-z0-9][a-z0-9-]*$/;
+export async function saveFlow(form: FormData) {
+  const id = str(form, 'connector');
+  const flow = str(form, 'flow');
+  if (!FLOW_PART.test(id) || !FLOW_PART.test(flow)) throw new Error('bad flow');
+  await act(form, async () => {
+    await veyroJson(['flows', 'set', id, flow], String(form.get('content') ?? ''));
+    return 'Saved your version: runs use it from now on';
+  });
+}
+
+export async function resetFlow(form: FormData) {
+  const id = str(form, 'connector');
+  const flow = str(form, 'flow');
+  if (!FLOW_PART.test(id) || !FLOW_PART.test(flow)) throw new Error('bad flow');
+  await act(form, async () => {
+    await veyroJson(['flows', 'reset', id, flow]);
+    return 'Back to the default';
+  });
+}
+
 // ---- budgets ----
 // Inputs "b|<key>|<scope>" with their original value in "o|<key>|<scope>"; only changes are saved.
 // scope: 'global' or 'all boards' (no flag), a channel (--channel), else a board (--board).
