@@ -28,7 +28,8 @@ export default async function Runs({ searchParams }: { searchParams: SearchQ }) 
   const logins = await getLogins();
   const BOARDS = (await runnableBoards()).map((c) => [c.id, c.label, c] as const);
   // ticked by default: runs.default-boards in veyro.config.yml
-  const DEFAULT_BOARDS = new Set((await veyroJson<{ runs: { 'default-boards': string[] } }>(['config'])).runs['default-boards']);
+  const DEFAULT_BOARDS = new Set(q.boards ? q.boards.split(',') : (await veyroJson<{ runs: { 'default-boards': string[] } }>(['config'])).runs['default-boards']);
+  const FIND_SOURCES = (await runnableBoards()).filter((c) => c.steps.find).map((c) => [c.id, c.label, c.steps.find] as const);
   const total = count('SELECT COUNT(*) n FROM runs');
   const pg = paging(q, total);
   const runs = read<Run>(`SELECT id, pipeline, connector, kind, status, started_at, finished_at, dry_run, cost_usd, params_json FROM runs ORDER BY id DESC LIMIT ? OFFSET ?`, pg.size, pg.offset);
@@ -79,8 +80,8 @@ export default async function Runs({ searchParams }: { searchParams: SearchQ }) 
             <form action={startRun} className="space-y-3 text-sm">
               <Back to={back} />
               <input type="hidden" name="pipeline" value="find" />
-              <p className="text-muted-foreground">Scan company career pages and YC for new roles, screen them for free, triage the survivors on Haiku (~$0.01 each), and fill the Inbox's ready-to-apply list.</p>
-              <Select name="connector" aria-label="source" options={[['', 'all sources'], ['ats', 'company career pages'], ['yc', 'YC']]} className="w-full" />
+              <p className="text-muted-foreground">Fetch the newest jobs for your target roles from every source that runs as code (company career pages, public feeds, YC), or from one board. Each job is screened and scored against your profile for free, its company researched, and each board&apos;s best new jobs (up to its fetch budget) are triaged on a small model and fill the Inbox&apos;s ready-to-apply list.</p>
+              <Select name="connector" aria-label="source" options={[['', 'all code sources (fetch all)'], ...FIND_SOURCES.map(([id, label, how]) => [id, `${label}${how === 'code' ? '' : ' (in your Chrome)'}`] as [string, string])]} className="w-full" />
               <label className="flex items-center gap-2"><input type="checkbox" name="triage" defaultChecked /> Triage new roles with Haiku</label>
               <label className="flex items-center gap-2"><input type="checkbox" name="offline" /> Offline (re-read saved pages only)</label>
               <Input name="presetName" aria-label="save as preset" placeholder="Save as preset (optional name)" className="w-full" />
