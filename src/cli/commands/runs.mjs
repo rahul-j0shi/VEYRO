@@ -2,7 +2,7 @@
 import { ask, answerPrompt, getPrompt, expirePrompt, logEvent, events, waitingPrompts, answerQuestion } from '../../domain/inbox/index.mjs';
 import { doctor as doctorChecks } from '../../libs/platform-doctor/index.mjs';
 import { logins, setLogin } from '../../libs/platform-signin/index.mjs';
-import { startUiRun, stopUiRun, reapDeadRuns } from '../../pipelines/agent.mjs';
+import { startUiRun, stopUiRun, pauseUiRun, resumeUiRun, reapDeadRuns } from '../../pipelines/agent.mjs';
 import { loadConnectors, connectorStates } from '../../connectors/registry.mjs';
 import { isAgentStep } from '../../connectors/define.mjs';
 import { flags, payload, print, withDb } from '../helpers.mjs';
@@ -119,14 +119,16 @@ export default (argv) => ({
   },
 
 
-  // veyro agent start <find|research|apply|reachout> '<json params>' | stop <run id> | reap
+  // veyro agent start <find|research|apply|reachout> '<json params>' | stop|pause|resume <run id> | reap
   agent() {
     const [action, a, b] = argv;
     withDb((db) => {
       if (action === 'start') print(startUiRun(db, a, b ? payload(b) : {}));
       else if (action === 'stop') print(stopUiRun(db, a));
+      else if (action === 'pause') print(pauseUiRun(db, a));
+      else if (action === 'resume') print(resumeUiRun(db, a));
       else if (action === 'reap') reapDeadRuns(db);
-      else throw new Error('usage: veyro agent start <pipeline> <json> | stop <run id> | reap');
+      else throw new Error('usage: veyro agent start <pipeline> <json> | stop|pause|resume <run id> | reap');
     });
   },
 });

@@ -1,6 +1,7 @@
-// Starting Claude Code sessions for runs that drive a browser. Claude in Chrome asks for an
-// interactive approval that a background (-p) session can't give, so such a run opens a
-// visible terminal window running the session; progress still flows through the veyro CLI.
+// Starting Claude Code sessions for agent runs. By default a run is headless (claudeArgs below):
+// Claude Code runs in the background, its stream feeds the Runs page and its permission prompts
+// go to the Inbox. runs.launcher: terminal keeps the older way, a visible terminal window
+// (openTerminal), for machines where Claude in Chrome won't connect to a background session.
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { MODELS, modelId } from '../platform-llm/index.mjs';
@@ -28,4 +29,35 @@ export function openTerminal(script, { title = 'VEYRO', env = terminalEnv(), ter
     term.on('error', (e) => { err += e.message; resolve({ code: -1, err }); });
     term.on('close', (code) => resolve({ code, err }));
   });
+}
+
+// ---- headless Claude Code ----
+// VEYRO runs the official, unmodified `claude` binary with whatever sign-in the user set up for it
+// (a Claude account or an API key). It never adds, reads or passes on a credential.
+
+// What the Claude Code process must not inherit: VEYRO's own mail credentials (the veyro CLI reads
+// them from .env itself when a step needs them). The user's Claude Code sign-in is left alone.
+const NOT_FOR_CLAUDE = /^(GMAIL_|VEYRO_SECRET_)/;
+
+/** The environment for a headless Claude Code run: the user's own, minus VEYRO's secrets. */
+export function claudeEnv(env = process.env, extra = {}) {
+  const out = {};
+  for (const [k, v] of Object.entries(env)) if (!NOT_FOR_CLAUDE.test(k)) out[k] = v;
+  return { ...out, ...extra };
+}
+
+/** Arguments for `claude -p` streaming JSON, with VEYRO's MCP server answering permission prompts. */
+export function claudeArgs({ prompt, model, effort, chrome = false, rulesFile, mcpConfig, allowed = [], denied = [], maxTurns, maxBudgetUsd = null, resume = null }) {
+  const a = ['-p', prompt, '--output-format', 'stream-json', '--verbose'];
+  if (resume) a.push('--resume', resume);
+  if (model) a.push('--model', model);
+  if (effort) a.push('--effort', effort);
+  if (chrome) a.push('--chrome');
+  if (rulesFile) a.push('--append-system-prompt-file', rulesFile);
+  if (mcpConfig) a.push('--mcp-config', mcpConfig, '--permission-prompt-tool', 'mcp__veyro__approve');
+  if (allowed.length) a.push('--allowedTools', ...allowed);
+  if (denied.length) a.push('--disallowedTools', ...denied);
+  if (maxTurns) a.push('--max-turns', String(maxTurns));
+  if (maxBudgetUsd) a.push('--max-budget-usd', String(maxBudgetUsd));
+  return a;
 }
