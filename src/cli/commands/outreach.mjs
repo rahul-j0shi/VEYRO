@@ -184,7 +184,7 @@ export default (argv) => ({
     if (action === 'send') {
       const db = openDb();
       try {
-        const r = await gmail.reachout({ db, outreachId: id, draftOnly: Boolean(f.draft) });
+        const r = await (f.draft ? gmail.draft : gmail.send)({ db, outreachId: id });
         print(r);
         if (!r.ok) process.exitCode = r.retry_after_seconds ? 4 : 3;
       } finally {
@@ -216,10 +216,10 @@ export default (argv) => ({
         const ids = db.prepare(`SELECT id FROM outreach WHERE kind = ? AND status = 'drafted' ORDER BY id`).all(kind).map((r) => r.id).slice(0, limit);
         let sent = 0;
         for (const oid of ids) {
-          let r = await gmail.reachout({ db, outreachId: oid });
+          let r = await gmail.send({ db, outreachId: oid });
           while (!r.ok && r.retry_after_seconds) {
             await new Promise((res) => setTimeout(res, r.retry_after_seconds * 1000 + 500));
-            r = await gmail.reachout({ db, outreachId: oid });
+            r = await gmail.send({ db, outreachId: oid });
           }
           console.log(JSON.stringify({ id: oid, ok: r.ok, to: r.target_address ?? undefined, reasons: r.reasons }));
           if (r.ok) sent++;

@@ -1,7 +1,7 @@
 // Run the code steps of a pipeline across connectors. Agent steps are listed,
 // not run: those belong to a skill session (Claude in Chrome / Playwright).
 import { startRun, finishRun } from '../db/index.mjs';
-import { connectorsFor, getConnector } from '../connectors/registry.mjs';
+import { connectorsFor, getConnector, urlRouter } from '../connectors/registry.mjs';
 import { isAgentStep } from '../connectors/define.mjs';
 import { screenNew, screenBand } from '../domain/screening/screen.mjs';
 import { bandOf } from '../domain/screening/band.mjs';
@@ -12,6 +12,7 @@ export async function runStep(db, step, { connector, offline = false, args = [],
   const targets = connector ? [await getConnector(connector)] : await connectorsFor(step);
   const results = {};
   const agentOnly = [];
+  const route = await urlRouter();
   for (const c of targets) {
     const impl = c[step];
     if (!impl) throw new Error(`${c.id} has no ${step} step`);
@@ -22,7 +23,7 @@ export async function runStep(db, step, { connector, offline = false, args = [],
     const runId = startRun(db, step === 'find' ? 'find' : step, c.id);
     log(`${step}: ${c.id}`);
     try {
-      results[c.id] = await impl({ db, runId, offline, args });
+      results[c.id] = await impl({ db, runId, offline, args, route });
       finishRun(db, runId, 'ok', results[c.id]);
     } catch (err) {
       finishRun(db, runId, 'failed', { error: String(err.message ?? err) });

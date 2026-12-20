@@ -115,3 +115,20 @@ export async function findBounces(since, creds = credentials()) {
   }
   return [...out.values()];
 }
+
+/**
+ * Kernel plugin: provides the "mail" service only when Gmail credentials are set, so the
+ * connectors that inject it (gmail) stay inactive, with a clear reason, until they are.
+ * The service holds the address only; the password is read from the environment at send time.
+ */
+export const mailPlugin = Object.freeze({
+  name: 'platform-mail',
+  apply(ctx) {
+    const user = process.env.GMAIL_USER?.trim();
+    const pass = process.env.GMAIL_APP_PASSWORD?.trim();
+    if (user && pass) ctx.set('mail', Object.freeze({ provider: 'gmail', user }));
+  },
+});
+
+/** Why "mail" is missing, in words the user can act on. */
+export const MAIL_MISSING = 'Gmail is not set up: put GMAIL_USER and GMAIL_APP_PASSWORD in .env (see .env.example)';

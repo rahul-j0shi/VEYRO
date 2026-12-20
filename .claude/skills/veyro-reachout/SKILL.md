@@ -51,7 +51,7 @@ node bin/veyro.mjs email send <id> --draft    # saves a real Gmail draft (attach
 
 Send by default. Use `--draft` when Rahul asks to review first, when the address is a personal Gmail/Yahoo one from a post with a thin JD (low confidence), and for cold emails whose company line you couldn't make specific. Exit 3 = a gate refused (reasons printed: leave it); exit 4 = wait `retry_after_seconds` and run it again. If Gmail isn't set up (`veyro email test` fails), say so once, leave the drafts in the DB and list them with their text.
 
-**LinkedIn** (`connect_note`, `dm_draft`): follow `linkedin.md` in this folder. Claim first (`veyro outreach claim <id>`), act, then `veyro outreach confirm <id> '{"status": "invite_sent" | "sent" | "dm_drafted" | "skipped" | "needs_you", "error": "..."}'`.
+**LinkedIn** (`connect_note`, `dm_draft`): follow `connectors/linkedin/flows/send.md`. Claim first (`veyro outreach claim <id>`), act, then `veyro outreach confirm <id> '{"status": "invite_sent" | "sent" | "dm_drafted" | "skipped" | "needs_you", "error": "..."}'`.
 
 ## Gates (code, not advice)
 

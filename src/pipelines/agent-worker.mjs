@@ -91,8 +91,9 @@ async function agentPrompt(id) {
     return `Run id ${id}: a sign-in check. Do not search, apply or message anything.\n\n${checkPrompt(pick.map((c) => ({ id: c.id, url: c.loginCheckUrl ?? c.loginUrl })))}`;
   }
   if (run.pipeline === 'find') {
+    const playbook = (await loadConnectors()).get(params.connector)?.find?.playbook ?? `connectors/${params.connector}/flows/board.md`;
     return `Use the veyro-find skill (.claude/skills/veyro-find/SKILL.md), section "Board scan", for the board "${params.connector}".
-Run id ${id}. Read .claude/skills/veyro-apply/boards/${params.connector === 'linkedin' ? 'linkedin-jobs' : params.connector}.md for how to search it.
+Run id ${id}. Read ${playbook} for how to search it.
 This is a scan: search, read, judge and record. Never apply, claim, message or connect.`;
   }
   if (run.pipeline === 'apply') {
@@ -122,22 +123,18 @@ const ALLOWED = [
   'mcp__playwright',
 ];
 
-// Company career pages apply on these hosts; an apply run over the ATS queue needs them all.
-const ATS_SITES = ['https://boards.greenhouse.io', 'https://jobs.lever.co', 'https://jobs.ashbyhq.com', 'https://apply.workable.com', 'https://myworkdayjobs.com'];
-
 // Every site this run will drive in Chrome, so all approvals can be asked for at once, up front.
+// A connector lists extra hosts it needs approved in its descriptor (site.approvals).
 async function sitesFor() {
   const all = await loadConnectors();
   const url = (id) => all.get(id)?.loginCheckUrl ?? all.get(id)?.loginUrl;
   let ids = [];
   if (run.pipeline === 'apply') ids = params.boards ?? [];
   else if (run.pipeline === 'find') ids = [params.connector];
-  else if (run.pipeline === 'reachout') ids = ['linkedin'];
+  else if (run.pipeline === 'reachout') ids = [...all.values()].filter((c) => c.steps.includes('send') && c.kind !== 'channel').map((c) => c.id);
   else if (run.pipeline === 'logins') ids = params.boards?.length ? params.boards : [...all.values()].filter((c) => c.requiresLogin).map((c) => c.id);
-  const sites = ids.filter((id) => id !== 'ats').map(url).filter(Boolean);
-  // YC queue entries link to ycombinator.com job pages; Apply then continues on workatastartup.com.
-  if (ids.includes('yc')) sites.push('https://www.ycombinator.com/jobs');
-  if (ids.includes('ats')) sites.push(...ATS_SITES);
+  const sites = ids.map(url).filter(Boolean);
+  for (const id of ids) sites.push(...(all.get(id)?.descriptor.site.approvals ?? []));
   return [...new Set(sites)];
 }
 

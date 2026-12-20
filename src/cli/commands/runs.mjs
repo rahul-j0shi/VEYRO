@@ -3,25 +3,28 @@ import { ask, answerPrompt, getPrompt, expirePrompt, logEvent, events, waitingPr
 import { doctor as doctorChecks } from '../../libs/platform-doctor/index.mjs';
 import { logins, setLogin } from '../../libs/platform-signin/index.mjs';
 import { startUiRun, stopUiRun, reapDeadRuns } from '../../pipelines/agent.mjs';
-import { loadConnectors } from '../../connectors/registry.mjs';
+import { loadConnectors, connectorStates } from '../../connectors/registry.mjs';
 import { isAgentStep } from '../../connectors/define.mjs';
 import { flags, payload, print, withDb } from '../helpers.mjs';
 
 export default (argv) => ({
-  // veyro connectors [--json]
+  // veyro connectors [--json] [--all]   active connectors; --all adds inactive and turned-off ones with the reason
   async connectors() {
-    if (flags(argv).json) {
-      return print([...(await loadConnectors()).values()].map((c) => ({
-        id: c.id, label: c.label, resumeMode: c.resumeMode, requiresLogin: c.requiresLogin, loginUrl: c.loginUrl, loginCheckUrl: c.loginCheckUrl,
+    const f = flags(argv);
+    const states = (await connectorStates()).filter((s) => f.all || s.state === 'active');
+    if (f.json) {
+      return print(states.map(({ connector: c, state, reason }) => ({
+        id: c.id, label: c.label, kind: c.kind, status: c.status, state, reason,
+        resumeMode: c.resumeMode, requiresLogin: c.requiresLogin, loginUrl: c.loginUrl, loginCheckUrl: c.loginCheckUrl,
         steps: Object.fromEntries(c.steps.map((s) => [s, isAgentStep(c[s]) ? c[s].actor : 'code'])),
+        playbooks: Object.fromEntries(c.steps.filter((s) => isAgentStep(c[s])).map((s) => [s, c[s].playbook])),
       })));
     }
-    for (const c of (await loadConnectors()).values()) {
+    for (const { connector: c, state, reason } of states) {
       const steps = c.steps.map((s) => (isAgentStep(c[s]) ? `${s}:${c[s].actor}` : `${s}:code`)).join('  ');
-      console.log(`${c.id.padEnd(12)} resume=${c.resumeMode.padEnd(15)} ${steps}`);
+      console.log(`${c.id.padEnd(12)} ${c.kind.padEnd(9)} ${c.status.padEnd(6)} resume=${c.resumeMode.padEnd(15)} ${steps}${state === 'active' ? '' : `   [${state}: ${reason}]`}`);
     }
   },
-
 
   // Inside a UI-started run (VEYRO_RUN set): pause until Rahul answers in the UI.
   // veyro ask '{"kind": "question"|"action", "text", "connector", "url", "save_to": "bank"|"me:<path>"}' [--wait 600]
