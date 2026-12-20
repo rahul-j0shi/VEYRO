@@ -1,71 +1,70 @@
 # Codebase structure
 
 ```
-bin/veyro.mjs              CLI (run with no arguments for the full list)
-core/                      shared foundation, no source-specific code
-  schema.sql               every table (records + artifacts as TEXT/BLOB)
-  db.mjs                   open/migrate, upserts, documents, runs
-  connector.mjs            the adapter contract: defineConnector(), agent()
-  registry.mjs             loads connectors/*/connector.mjs
-  profile.mjs              reads profile/me.yml, computes experience
-  listing-utils.mjs        region, min-years, URL -> connector
-  tracker.mjs              cooldown check, record application/outreach/question, queue, set-status
-  gates.mjs                claim/confirm for submits, caps, pacing, kill switch, dry run, backups
-  outreach.mjs             lead -> draft -> claim -> sent; outreach caps, follow-ups, replies
-  screen.mjs               zero-token prefilter of new listings
-  migrations/              numbered schema changes (schema.sql is version 1, frozen)
-  paths.mjs                repo / profile / engine / exports paths
-connectors/<id>/           one folder per source; connector.mjs is the adapter
-  yc/                      YC directory, founders, Work at a Startup (py/ = harvest scripts)
-  ats/                     company career pages: Greenhouse, Lever, Ashby, Workable, Workday, ...
-  linkedin/ naukri/ indeed/ hirist/ hackajob/ instahyre/ cutshort/ wellfound/ shine/
-  foundit/ glassdoor/ uplers/ arc/ google-jobs/   (newer, untested playbooks)
-                           signed-in job boards, driven by Claude in Chrome
-  gmail/                   reach-out channel: drafts and sends with the resume attached
-pipelines/                 run.mjs (code steps across connectors), triage.mjs (lean Haiku triage)
-resume/                    parse.mjs (md -> payload), build.mjs (HTML, PDF, ATS score -> DB), pick.mjs (variant per JD)
-.claude/skills/            the flows, as Claude Code skills
-  veyro-apply/             SKILL.md + boards/<id>.md (one playbook per board)
-  veyro-reachout/          SKILL.md + linkedin.md
-  veyro-find/ veyro-research/ veyro-resume/ veyro-evaluate/ veyro-interview/ veyro-track/
-.mcp.json                  Playwright MCP (company ATS forms)
-scripts/                   one-off jobs (import-upstream.mjs)
-ui/                        web UI (Next.js + shadcn, orange/black), port 4317
-tests/                     node --test
-docs/                      architecture.md, spec.md, this file
-CLAUDE.md                  rules every flow follows
-profile.example/           the shape of profile/
-vendor/upstream/         upstream engine, kept unmodified (see below)
+bin/veyro.mjs                 the CLI entry (starts src/cli); skills and the UI call it
+src/
+  kernel/                     Cordis-style plugin runtime: context, fiber, loader, schema
+  config/                     paths, veyro.config.yml loading and validation
+  db/                         open + migrate, upserts, documents, runs, settings, backups
+    schema.sql                version 1, frozen
+    migrations/               NNN-*.sql, applied in order on open
+  domain/                     business rules
+    applications/             gates (claim / confirm), tracker (check, record, queue, status)
+    outreach/                 lead -> draft -> claim -> sent; cold-email rendering
+    screening/                zero-token prefilter, experience band, per-board preferences
+    profile/                  me.yml load, schema (sections, labels), write-back
+    resumes/                  parse, build (HTML, PDF, ATS score), match (variant per job)
+    inbox/                    run events and prompts (a run waiting on the user)
+    budgets/                  every limit, with system defaults and its source
+  libs/
+    platform-signin/          sign-in state per board, the sign-in check prompt
+    platform-mail/            Gmail SMTP/IMAP, credentials from .env, the "mail" service
+    platform-agent/           Claude Code terminal windows for browser runs, model ids
+    platform-llm/             lean one-shot `claude -p` calls (triage, resume tie-break)
+    platform-engine/          running vendor/upstream scripts
+    platform-doctor/          pre-flight checks with fixes
+  utils/                      args, text, time, hash, listing parsing
+  connectors/                 the contract (define.mjs) and the registry (kernel boot)
+  pipelines/                  find / research, triage, contacts, verify-email, YC harvest, runs
+  cli/
+    index.mjs                 merges the command groups and dispatches
+    commands/<group>.mjs      profile, records, apply, outreach, resume, pipelines, runs
+connectors/<id>/              descriptor.mjs, adapter.mjs?, flows/*.md, index.mjs, README.md
+  _template/                  copy this to start a connector (never loaded)
+.claude/skills/veyro-*/       flows that span connectors: apply, find, reachout, resume, ...
+ui/                           Next.js + Tailwind, 127.0.0.1:4317, reads the DB, writes through the CLI
+tests/                        node --test (unit), tests/e2e (against your own data, read-only)
+docs/                         architecture, configuration, connectors, structure, spec
+profile.example/              the shape of profile/ (a template: essentials are ASK)
+veyro.config.example.yml      the shape of veyro.config.yml
+vendor/upstream/            upstream engine, kept unmodified (see below)
 
-profile/  data/  exports/  gitignored: personal data, veyro.db, exported PDFs
+profile/  data/  exports/  veyro.config.yml  .env     gitignored: yours alone
 ```
+
+## Naming
+
+- Files and folders: kebab-case. A folder's public API is its `index.mjs`.
+- Functions `verbNoun` (`claimOutreach`, `resolveBudget`); predicates `isX`; constants `UPPER_SNAKE`.
+- Connector ids and flow names: kebab-case. Budget keys: dotted (`applications.per-day`).
+- Wrappers around a platform or the machine: `src/libs/platform-<thing>`. Pure helpers: `src/utils/<topic>.mjs`.
+- DB tables and columns: snake_case.
 
 ## vendor/upstream
 
 An unmodified copy of upstream's engine. Its scripts find each other and their
-templates by relative path, so they stay in upstream's flat layout; VEYRO code
-reaches them through wrappers in the folders above. The engine reads its data
-from `profile/` via the `.upstream-data` marker.
-
-What's in it, by job:
+templates by relative path, so they stay in upstream's flat layout; VEYRO reaches
+them through `src/libs/platform-engine`. The engine reads its data from
+`profile/` via the `.upstream-data` marker.
 
 | Job | Scripts |
 |---|---|
-| Find: ATS scanning | `scan`, `scan-ats-full`, `providers/*` (Greenhouse, Lever, Ashby, Workable, Workday, SmartRecruiters, Recruitee, BambooHR, ...), `discover-ats`, `discover-new-companies`, `branded-successfactors`, `employers/` (career-site database), `seeds/` (VC portfolios), `scan-hn`, `scan-seek`, `scan-topdev`, `scan-dayforce`, `scan-interamt`, `himalayas-posting` |
-| Find: portal health | `verify-portals`, `audit-portals`, `validate-portals`, `dead-boards`, `empty-boards`, `employers-gap` |
-| Find: JD capture | `fetch-jd`, `browser-extract`, `capture-jd`, `jd-capture`, `capture-server`, `read-known-jd`, `archive-posting`, `check-jd-archive` |
-| Liveness / legitimacy | `check-liveness`, `liveness-core`, `liveness-api`, `liveness-browser`, `confirm-at-employer`, `posting-guard`, `robots-check`, `close-stale`, `closing-soon` |
-| Dedupe | `url-key`, `listing-fingerprint`, `fingerprint-core`, `detect-reposts`, `precheck-duplicate`, `jd-similarity`, `dedup-tracker` |
-| Scoring (zero-token) | `prescore`, `keyword-match`, `jd-skill-gap`, `jd-years`, `role-matcher`, `title-keywords`, `skill-extract`, `classify-tier`, `role-clarity`, `sponsor-check`, `salary-gap`, `company-funded`, `company-history`, `rank-pipeline`, `skip-blockers` |
-| Scoring (LLM) | `gemini-eval`, `batch-evaluate-gemini`, `openai-eval`, `ollama-eval`, `openrouter-runner`, `evaluation-cache`, `calibrate`, `reeval-candidates` |
-| Resume / CV | `build-cv-html`, `generate-pdf`, `cv-templates`, `cv-sections-core`, `cv-experience-order`, `cv-title-check`, `cv-voice`, `cv-sync-check`, `build-cv-latex`, `generate-latex`, `templates/`, `fonts/` |
-| ATS checks | `verify-ats`, `ats-payload`, `ats-vendor`, `verify-cv-structure`, `verify-cv-facts`, `upskill` |
-| Apply | `apply-scope`, `prepare-application`, `application-answers`, `application-artifacts`, `attach-pdf`, `mark-pdf-ready` |
-| Cover letters / tailoring | `generate-cover-letter`, `openai-tailor`, `batch-tailor` |
-| LinkedIn | `linkedin-import`, `linkedin-join`, `linkedin-watch`, `invite-match` |
-| Contacts / outreach | `contacts`, `contact-extract`, `contact-lookup`, `reply-watch`, `reply-matcher`, `paste-reply`, `followup-cadence`, `followup-seed` |
-| Interviews / offers | `interview-jd-terms`, `panelist-roles`, `ics-interview`, `plan-ics`, `match-star`, `story-provenance-check`, `negotiation-roi`, `outcome`, `assessment-log` |
-| Tracker (superseded by veyro.db) | `tracker*`, `merge-tracker`, `set-status`, `add-entry`, `import-tracker`, `normalize-statuses`, `verify-pipeline`, `reconcile-pipeline` |
-| Analytics | `stats`, `analyze-patterns`, `funnel-*`, `rejection-latency`, `discard-analytics`, `weekly-digest`, `process-quality` |
-| Prompts | `modes/` (English only: evaluation, pdf, triage, apply, scan, ...) |
-| Plumbing | `path-resolver`, `lib/`, `utils/`, `scripts/`, `doctor`, `backup`, `pii-workspace`, `privacy-status` |
+| Find: ATS scanning | `scan`, `scan-ats-full`, `providers/*` (Greenhouse, Lever, Ashby, Workable, Workday, SmartRecruiters, Recruitee, BambooHR, ...), `discover-ats`, `discover-new-companies`, `branded-successfactors`, `employers/` (career-site database), `seeds/` (VC portfolios) |
+| Find: JD capture | `fetch-jd`, `browser-extract`, `capture-jd`, `archive-posting` |
+| Liveness / legitimacy | `check-liveness`, `confirm-at-employer`, `posting-guard`, `robots-check`, `close-stale` |
+| Dedupe | `url-key`, `listing-fingerprint`, `detect-reposts`, `jd-similarity` |
+| Scoring (zero-token) | `prescore`, `keyword-match`, `jd-skill-gap`, `jd-years`, `role-matcher`, `classify-tier`, `sponsor-check`, `salary-gap` |
+| Resume / CV | `build-cv-html`, `generate-pdf`, `cv-templates`, `templates/`, `fonts/` |
+| ATS checks | `verify-ats`, `ats-payload`, `verify-cv-structure`, `verify-cv-facts` |
+| Interviews / offers | `interview-jd-terms`, `panelist-roles`, `ics-interview`, `negotiation-roi` |
+| Prompts | `modes/` (evaluation, triage, interview, offer, reply-watch, ...) |

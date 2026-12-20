@@ -1,161 +1,258 @@
 # VEYRO
 
-A personal job-search engine, tailored to one profile (mine). It researches
-companies, finds openings, **applies**, and **sends** outreach, inside gates
-enforced in code, with every record and every generated file kept in one local
-SQLite database.
+A local job-search engine you run on your own machine. It researches companies,
+finds openings that fit your profile, **applies** for you, and **sends** outreach,
+all inside limits enforced in code. Every record and every generated file lives
+in one SQLite file on your disk. Nothing is hosted.
 
-Based on [upstream](https://github.com/upstream-hq/upstream) (MIT): its
-scanners, scoring, ATS checks and CV renderer are vendored under
-`vendor/upstream/` and built on. VEYRO is an independent project, not
-affiliated with or endorsed by upstream.
+[![CI](https://github.com/rahul-j0shi/VEYRO/actions/workflows/ci.yml/badge.svg)](https://github.com/rahul-j0shi/VEYRO/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Node 22.13+](https://img.shields.io/badge/node-22.13%2B-339933)
 
-## How it works
+VEYRO builds on [upstream](https://github.com/upstream-hq/upstream) (MIT):
+its scanners, scoring, ATS checks and CV renderer are vendored unmodified under
+`vendor/upstream/`. VEYRO is an independent project, not affiliated with or
+endorsed by upstream.
 
-| Piece | What it is |
+> **It acts in your name.** VEYRO submits real applications and sends real email
+> from your account. Start with dry runs, keep the default budgets until you trust
+> it, and know where the kill switch is (`veyro stop`, or **Stop everything** in the UI).
+
+## What it does
+
+- **Find:** scans company career pages (Greenhouse, Lever, Ashby and more), the YC
+  directory and job boards, screens every listing against your profile for free,
+  and triages the borderline ones with a small model.
+- **Apply:** fills and submits applications on the boards you're signed in to, or
+  on company ATS forms, using whichever of your resumes fits each job best.
+- **Reach out:** finds the right people at a company, drafts cold emails and
+  LinkedIn notes, sends them at a safe pace, and follows up.
+- **Track:** one tracker for applications, replies, interviews and outcomes, with a
+  local web UI.
+
+## How it's built
+
+```
+bin/veyro.mjs          CLI entry
+src/
+  kernel/              Cordis-style plugin runtime: contexts, services, effects, fibers
+  connectors/          the registry that loads every connector as a plugin
+  domain/              applications, outreach, screening, budgets, resumes, profile, inbox
+  pipelines/           find, research, ingest, run (multi-step flows)
+  libs/platform-*/     mail, llm, agent, engine, signin, doctor
+  utils/               small pure helpers
+  db/                  schema, migrations, settings, backup
+  cli/                 command groups
+connectors/<id>/       one folder per board or channel: descriptor, adapter, flows/*.md
+profile.example/       the shape of a profile (your own, profile/, is gitignored)
+.claude/skills/        the Claude Code flows: /veyro-find, /veyro-apply, /veyro-reachout, ...
+ui/                    Next.js dashboard on 127.0.0.1
+vendor/upstream/     the vendored engine
+```
+
+More detail: [architecture](docs/architecture.md), [folder structure](docs/structure.md),
+[connectors](docs/connectors.md), [configuration](docs/configuration.md), [spec](docs/spec.md).
+
+**Connectors.** Each board or channel is a folder with a **descriptor** (what it
+is: kind, URLs, channels, default budgets, status) and an optional **adapter**
+(code for the flows that can run without a browser). A connector has some of
+these flows: `research`, `find`, `apply`, `people`, `draft`, `send`. A flow is
+either code in the adapter or a playbook (`flows/<flow>.md`) that Claude runs in
+your signed-in Chrome or in Playwright. To add a board, copy `connectors/_template/`.
+
+**The kernel.** VEYRO's runtime follows the Cordis model of spatiotemporal
+composability. Every plugin (each connector, the mail service) runs in its own
+context, and everything it registers (a service, a listener, a budget default) is
+an *effect* with an inverse, so unloading a plugin cleanly undoes it. A plugin can
+`inject` the services it needs and is active only while they exist: the Gmail
+channel stays inactive until you add credentials, then turns on by itself.
+
+**Gates and budgets.** No submit or send happens without a `claim` first. A claim
+checks the kill switch, budgets, company cooldowns, no repeat contact within 30
+days, pacing and dry-run mode. Every limit is a budget with a system default that
+you can change globally, per board or per channel:
+
+| Budget | System default |
 |---|---|
-| **Connectors** (`connectors/<id>/`) | One adapter per source. Each implements some of `research`, `find`, `apply`, `reachout`, as code (YC directory, company ATS APIs, Gmail) or as a playbook Claude runs in Chrome on my signed-in boards (LinkedIn, Naukri, Instahyre, Wellfound, Indeed, Hirist, hackajob, Cutshort, Shine, Foundit, Glassdoor, Uplers, Arc.dev, YC) or in Playwright (company ATS forms, where file upload works). |
-| **Skills** (`.claude/skills/`) | The flows: `/veyro-apply`, `/veyro-find`, `/veyro-research`, `/veyro-reachout`, `/veyro-resume`, `/veyro-evaluate`, `/veyro-interview`, `/veyro-track`. |
-| **CLI** (`bin/veyro.mjs`) | Everything deterministic: scanning, screening, the queue, cooldowns, submit gates, resumes, email, the tracker. The skills call it instead of spending tokens. |
-| **Gates** | A submit or send needs a `claim` first: kill switch, per-run and daily caps per board, company cooldowns, no repeat contact in 30 days, pacing, dry runs. |
-| **Storage** | `data/veyro.db` (gitignored). Markdown as text, PDFs and screenshots as blobs. Schema: `core/schema.sql` + `core/migrations/`. |
-| **Resumes** | Two fixed variants (Data & AI, Backend) in `profile/resume/*.md`, rendered once to a one-page PDF (ATS 99/100) and reused. No per-JD rewriting. |
-| **Profile** | `profile/` (gitignored): CV, facts, targeting, answer bank, outreach templates. `profile.example/` shows the shape. |
-| **UI** (`ui/`) | Dashboard, queue, applications, listings, companies, outreach, resumes, and the kill switch. |
+| Applications per day, all boards together | 60 |
+| Applications per day, per board | 30 |
+| Applications per run, per board | 10 |
+| Applications per week | no limit (YC: 5) |
+| New email drafts per day | 50 |
+| Emails per day / per hour | 20 / 8 |
+| Gap between emails | 45 s, plus up to 30 s jitter |
+| LinkedIn invites / messages per day | 15 / 15 |
+| Quiet hours for outreach | off |
+| Follow-up after | 7 days |
 
-More: [docs/architecture.md](docs/architecture.md), [docs/structure.md](docs/structure.md), [docs/spec.md](docs/spec.md).
+`veyro budgets` shows every value and where it came from. Change one with
+`veyro budgets set <key> <value> [--board <id> | --channel <channel>]`, in
+`veyro.config.yml`, or in **Settings** in the UI.
 
-## Prerequisites
+**Resumes.** Keep as many variants as you like in `profile/resume/*.md`. Each is
+rendered once to a one-page PDF and scored against ATS checks. For each job,
+VEYRO scores every variant on skills, JD keywords, role and company fit, uses the
+best one and keeps the reason. When two variants are close, a small model can
+break the tie (`resumes.ai-tiebreak` in the config). `veyro resume pick --url <job url>`
+shows the scores.
 
-- **Node 22.13+** (uses the built-in `node:sqlite`). Check: `node --version`.
-- **Python 3** with `openpyxl` (the YC harvest scripts): `pip install openpyxl`.
-- **Claude Code**, with the **Claude in Chrome** extension connected, for the apply and LinkedIn flows.
-- **Google Chrome**, signed in to every board you want VEYRO to use (see step 6).
-- A **Gmail app password** for sending email (step 5). Optional until you use `/veyro-reachout`.
+## Connectors
 
-## Run it
+| Connector | Kind | Status | Flows |
+|---|---|---|---|
+| Company ATS (Greenhouse, Lever, Ashby, ...) | ATS | stable | find (API), apply (Playwright) |
+| YC (Work at a Startup) | directory | stable | research, find, apply |
+| LinkedIn | board | stable | find, apply, people, send |
+| Naukri, Instahyre, Wellfound, Indeed, Hirist, hackajob, Cutshort, Shine | board | stable | find, apply |
+| Foundit, Glassdoor, Uplers, Arc.dev, Google Jobs | board | beta | find, apply |
+| Gmail | channel | stable | draft, send |
+
+`veyro connectors --all` lists them with their state on your machine. Turn one
+off with `connectors: { <id>: { enabled: false } }` in `veyro.config.yml`.
+
+## Get started
+
+### Prerequisites
+
+- **Node 22.13+** (VEYRO uses the built-in `node:sqlite`): `node --version`
+- **Python 3** with `openpyxl`, for the YC harvest: `pip install openpyxl`
+- **Claude Code** with the **Claude in Chrome** extension, for the board flows
+- **Google Chrome**, signed in to the boards you want VEYRO to use
+- A **Gmail app password**, only once you want to send email
 
 ### 1. Install
 
 ```bash
-git clone git@github.com:rahul-j0shi/VEYRO.git veyro
+git clone https://github.com/rahul-j0shi/VEYRO.git veyro
 cd veyro
-npm run setup          # root deps, UI deps, and Playwright's Chromium (PDFs + ATS forms)
+npm run setup          # root deps, UI deps, Playwright's Chromium
 ```
 
-### 2. Profile
+### 2. Your profile
 
 ```bash
-cp -r profile.example profile
+node bin/veyro.mjs profile init       # copies profile.example/ to profile/ and asks the essentials
 ```
 
-Fill in `profile/me.yml` (identity, contact, experience start date, comp,
-notice, locations, skills) and `profile/cv.md`, then write your resume variants
-in `profile/resume/*.md` (`profile.example/resume/example.md` shows the format).
-Anything you don't know yet can stay `ASK`: flows skip forms that need it and
-ask you once.
+Then fill in the rest on the UI's **Profile** page, or edit the files in
+`profile/` directly: `me.yml` (who you are, experience, pay, notice, locations,
+skills), your resume variants in `resume/*.md`, and your outreach voice in
+`outreach/cold-email.yml`. Anything you don't know yet can stay `ASK`: flows skip
+forms that need it and ask you once. `veyro profile schema` lists every field and
+what's still missing.
 
-Coming from upstream? Copy its user files into `profile/` instead
-(`cv.md`, `config/profile.yml`, `modes/_profile.md`, `modes/_brief.md`,
-`article-digest.md`, `portals.yml`, `data/`, `reports/`, `jds/`, `output/`).
+Coming from upstream? Copy its user files into `profile/` and run
+`node bin/veyro.mjs import upstream`.
 
-### 3. Database
+### 3. Database and resumes
 
 ```bash
-node bin/veyro.mjs init                    # creates data/veyro.db
-node bin/veyro.mjs import upstream       # optional: loads an existing upstream data folder (reads profile/)
-node bin/veyro.mjs resume build            # renders the resume variants into the DB
-node bin/veyro.mjs status                  # counts, your computed experience, what's still ASK
+node bin/veyro.mjs init               # creates data/veyro.db
+node bin/veyro.mjs resume build       # renders every resume variant
+node bin/veyro.mjs status             # counts, your computed experience, what's still ASK
 ```
 
-### 4. The UI
+### 4. Configuration (optional)
 
 ```bash
-npm run ui             # builds and starts the UI
+cp veyro.config.example.yml veyro.config.yml
 ```
 
-Open **http://localhost:4317**. The port defaults to **4317**; to use another
-one, set it when starting: `VEYRO_PORT=5000 npm run ui`. For development with
-hot reload: `npm run ui:dev`.
+Budgets, which connectors are on, the default boards for a run, the model, and
+the resume tie-break all live here. `veyro config` prints what's in effect.
 
-The UI only listens on this machine (127.0.0.1), and it's where you run VEYRO:
-
-| Page | What you do there |
-|---|---|
-| **Dashboard** | Counts, latest applications, and the kill switch (**Stop everything** / **Resume**) |
-| **Runs** | Start **Find**, **Apply** (pick boards, cap per board, model, dry run) and **Reach out**; pre-flight checks with fixes; history |
-| **Run page** | The live log, a **Stop run** button, and anything the run is waiting on |
-| **Needs you** | Answer what a running run asks (questions, "solve the CAPTCHA then press Done"), fill profile gaps, answer form questions the bank didn't cover |
-| **Queue / Applications / Listings / Companies** | Filter, page through, open details; update an application's status |
-| **Outreach** | Write or edit a message, pick the resume to attach, **Send now** or **Save to Gmail drafts** |
-| **Resumes** | Previews, ATS scores, PDF downloads, which board holds which version |
-| **Profile** | Edit your facts, CV, answer bank, outreach templates and resume variants (saving a variant rebuilds its PDF) |
-| **Settings** | Daily caps and pacing per board and per channel, the kill switch, the Chrome extension check |
-
-Scan & Apply, Reach-out and the sign-in check open a **Claude Code window**
-(GNOME Terminal) running the same skill. Claude in Chrome needs an approval
-that a background `claude -p` session can't give, so you approve Chrome once in
-that window; everything else is pre-allowed: the `veyro` CLI, a few read-only
-engine scripts, Claude in Chrome and Playwright. Before the window opens, the
-run checks Claude Code, Chrome and the extension, and stops with the fix if one
-is missing. Progress lands on the run's page, and when it needs you it asks on
-**Needs you**. **Stop** closes the window's session. Without a desktop terminal
-the run's log prints the command to start it yourself (`bash data/runs/<id>/run.sh`).
-
-**Sign in first.** The Boards page has a sign-in checklist: VEYRO never signs in
-for you. Sign in to each board in Chrome, then press **I've signed in** (or
-**Check all in Chrome**). Signed-out boards are left out of Scan & Apply.
-
-### 5. Gmail (for emails)
+### 5. Gmail (optional, for email)
 
 ```bash
 cp .env.example .env
 ```
 
-Set `GMAIL_USER` and `GMAIL_APP_PASSWORD` (Google Account → Security →
-2-Step Verification → App passwords). Check it with `node bin/veyro.mjs email test`.
+Set `GMAIL_USER` and `GMAIL_APP_PASSWORD` (Google Account → Security → 2-Step
+Verification → App passwords). Check it with `node bin/veyro.mjs email test`.
+The credentials stay in `.env` and only `src/libs/platform-mail` reads them.
 
-### 6. Job boards (once)
+### 6. Boards
 
-1. In Chrome, sign in to the boards you'll use: LinkedIn, Naukri, Instahyre,
-   Wellfound, Indeed, Hirist, hackajob, Cutshort, Shine, Foundit, Glassdoor, Uplers, Arc.dev, YC (Work at a Startup).
-2. Upload a resume to each board's profile: `node bin/veyro.mjs resume export data-ai`
-   (or `backend`) prints the PDF path. Then record it:
-   `node bin/veyro.mjs resume synced naukri backend`.
-   `node bin/veyro.mjs resume boards` shows which boards are missing or stale.
+1. Sign in to each board in Chrome yourself. VEYRO never signs in for you.
+2. Upload a resume to each board's profile: `node bin/veyro.mjs resume export <variant>`
+   prints the PDF path; record it with `node bin/veyro.mjs resume synced <board> <variant>`.
+3. In the UI, **Settings → Connectors** has a sign-in checklist. Signed-out boards
+   are left out of runs.
 
-### 7. Use it
+### 7. Run the UI
+
+```bash
+npm run ui                            # http://localhost:4317 (set VEYRO_PORT to change)
+npm run ui:dev                        # with hot reload
+```
+
+| Page | What you do there |
+|---|---|
+| **Dashboard** | Counts, latest applications, the kill switch |
+| **Inbox** | Everything waiting on you (a run's questions, profile gaps, unanswered form questions) and the jobs ready to apply |
+| **Runs** | Start Find, Apply and Reach out; pre-flight checks; live logs; history |
+| **Applications** | The tracker; update a status |
+| **Outreach** | Write or edit a message, attach a resume, send now or save to Gmail drafts |
+| **Discover** | Listings and companies |
+| **Resumes** | Previews, ATS scores, PDFs, which board holds which version |
+| **Profile** | Your profile by section, with what's left to fill |
+| **Settings** | Budgets, connectors, the kill switch, the Chrome check |
+
+Runs that need a browser open a Claude Code window running the same skill. Claude
+in Chrome needs one approval there; everything else is pre-allowed. When a run
+needs you, it asks in the **Inbox**.
+
+### 8. Use it from Claude Code
 
 Open Claude Code in the repo (`claude`) and ask in plain words, or use a skill:
 
 | Ask | Does |
 |---|---|
-| `/veyro-find` | scan company career pages and YC, screen for free, triage on Haiku, fill the queue |
-| `/veyro-apply` "apply up to 10 per board" | sweep the boards and the queue and submit what fits, within caps |
-| `/veyro-apply` "dry run on Naukri" | fill forms without the final click, to check the answers |
-| `/veyro-reachout` | send the emails and LinkedIn notes the apply sweep collected, plus follow-ups |
-| `/veyro-evaluate <job url>` | a full read of one role before deciding |
+| `/veyro-find` | scan, screen and triage; fill the queue |
+| `/veyro-apply` "up to 10 per board" | apply to what fits, within budgets |
+| `/veyro-apply` "dry run on Naukri" | fill forms without the final click |
+| `/veyro-reachout` | send the emails and LinkedIn notes collected, plus follow-ups |
+| `/veyro-evaluate <job url>` | a full read of one role |
 | `/veyro-track` | status, replies, interviews, outcomes |
-| `/veyro-resume` | change, rebuild or export a resume variant |
+| `/veyro-resume` | change, rebuild or export a resume |
 | `/veyro-research <company>` | company, founders, ATS board |
 | `/veyro-interview` | prep, practice, debrief |
 
-Without Claude, the code parts run on their own:
+Or from the CLI alone:
 
 ```bash
-node bin/veyro.mjs find                 # scan + screen + triage
-node bin/veyro.mjs queue --limit 20     # what's ready to apply
-node bin/veyro.mjs apps                 # the tracker
-node bin/veyro.mjs stop "travelling"    # kill switch on;  node bin/veyro.mjs go  to clear
-node bin/veyro.mjs backup               # snapshot the DB to data/backups/
-node bin/veyro.mjs                      # every command
+node bin/veyro.mjs find               # scan + screen + triage
+node bin/veyro.mjs queue --limit 20   # what's ready to apply
+node bin/veyro.mjs apps               # the tracker
+node bin/veyro.mjs budgets            # every limit and its source
+node bin/veyro.mjs stop "travelling"  # kill switch on; `go` clears it
+node bin/veyro.mjs backup             # snapshot the DB
+node bin/veyro.mjs                    # every command
 ```
+
+## Privacy
+
+Your data leaves your machine only where you send it: applications to the boards
+you chose, email through your Gmail, and prompts to the model you use.
+`profile/`, `data/`, `.env` and `veyro.config.yml` are gitignored. Don't commit
+them, and don't paste them into issues.
 
 ## Tests
 
 ```bash
-npm test             # unit: gates, cooldowns, outreach, screening, resume parsing and picking, connectors
-npm run test:e2e     # end to end on your real data, read-only:
-                     #   CLI flows on a throwaway copy of data/veyro.db (dry-run apply, caps, kill switch, outreach, resumes)
-                     #   the UI in Chromium: every count, filter and page checked against the DB (starts the UI if needed)
+npm test                  # unit tests: kernel, gates, budgets, connectors, resumes, outreach, CLI
+npx tsc --noEmit -p ui    # UI type check
+npm run test:e2e          # end to end on your own data, read-only (needs data/veyro.db)
 ```
+
+## Contributing
+
+Contributions are welcome, new connectors most of all. Read
+[CONTRIBUTING.md](CONTRIBUTING.md) first: it covers setup, where each kind of
+change goes, and the rules that keep VEYRO safe to run. Please follow the
+[Code of Conduct](CODE_OF_CONDUCT.md), and report security issues privately as
+[SECURITY.md](SECURITY.md) describes.
+
+## License
+
+[MIT](LICENSE)
