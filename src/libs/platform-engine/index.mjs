@@ -9,8 +9,8 @@ export { ENGINE_DIR };
  * Run one engine script: runEngine(['verify-ats.mjs', file, '--json']).
  * stdio 'inherit' streams its output (long scans); otherwise it is captured and returned.
  */
-export function runEngine(args, { stdio = 'pipe', timeout, maxBuffer = 64 * 1024 * 1024 } = {}) {
-  const r = spawnSync('node', args, { cwd: ENGINE_DIR, encoding: 'utf8', stdio, timeout, maxBuffer });
+export function runEngine(args, { stdio = 'pipe', timeout, maxBuffer = 64 * 1024 * 1024, env = process.env } = {}) {
+  const r = spawnSync('node', args, { cwd: ENGINE_DIR, encoding: 'utf8', stdio, timeout, maxBuffer, env });
   return { status: r.status, out: r.stdout ?? '', err: r.stderr ?? '' };
 }
 
