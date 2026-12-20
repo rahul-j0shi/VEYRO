@@ -34,33 +34,6 @@ export function parseMinYears(text) {
   return m ? Number(m[1]) : null;
 }
 
-export function connectorForUrl(url) {
-  let host;
-  try {
-    host = new URL(url).hostname.replace(/^www\./, '');
-  } catch {
-    return 'manual';
-  }
-  const table = [
-    [/ycombinator\.com|workatastartup\.com/, 'yc'],
-    [/linkedin\.com/, 'linkedin'],
-    [/naukri\.com/, 'naukri'],
-    [/indeed\./, 'indeed'],
-    [/hirist\./, 'hirist'],
-    [/hackajob\./, 'hackajob'],
-    [/instahyre\.com/, 'instahyre'],
-    [/cutshort\.io/, 'cutshort'],
-    [/wellfound\.com|angel\.co/, 'wellfound'],
-    [/shine\.com/, 'shine'],
-    [/foundit\.in|monsterindia\./, 'foundit'],
-    [/glassdoor\./, 'glassdoor'],
-    [/uplers\.com/, 'uplers'],
-    [/arc\.dev/, 'arc'],
-  ];
-  for (const [re, id] of table) if (re.test(host)) return id;
-  return 'ats';
-}
-
 // "5 months", "about 1 year", "3 days ago", "an hour" -> the date that long before `ref` (YYYY-MM-DD).
 // YC job pages state age, not dates, as of when the page was saved.
 const UNIT_DAYS = { minute: 1 / 1440, hour: 1 / 24, day: 1, week: 7, month: 30.44, year: 365.25 };

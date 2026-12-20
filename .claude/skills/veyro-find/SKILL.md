@@ -29,7 +29,7 @@ this: their scan happens inside Apply's one pass. A scan never applies, claims, 
 Spend tokens the way `/veyro-apply` Step 2 does: filtered search URLs, cards read by a small script as
 compact rows, keyword counts on the job page, the full JD only for likely fits.
 
-1. Sign-in: open the board (its playbook: `.claude/skills/veyro-apply/boards/<board>.md`). Signed out →
+1. Sign-in: open the board (its playbook: `connectors/<board>/flows/board.md`, LinkedIn `connectors/linkedin/flows/jobs.md`). Signed out →
    `veyro ask` (kind "action", "Sign in to <board>, then press Done").
 2. Search the way the playbook says, with its 2–3 year filters, the keywords and places from `/veyro-apply`
    Step 2, newest first. Stop at ~60 candidate cards or when results run out.

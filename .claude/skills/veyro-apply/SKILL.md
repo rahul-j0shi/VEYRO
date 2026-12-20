@@ -7,7 +7,8 @@ description: "Sweep the job boards Rahul is signed in to (LinkedIn, Naukri, Inde
 
 Search the boards Rahul is signed in to, submit the applications that fit him,
 and save everything else (email/DM leads, external-only roles, blocked forms) for
-him or for `/veyro-reachout`. Board-by-board steps live in `boards/<id>.md`; read
+him or for `/veyro-reachout`. Board-by-board steps live in each connector's playbook, `connectors/<id>/flows/board.md`
+(LinkedIn: `connectors/linkedin/flows/jobs.md`; company career pages: `connectors/ats/flows/apply.md`); read
 the file for a board right before working on it, not all of them up front.
 
 Everything personal comes from the profile, never from this file:
@@ -47,7 +48,7 @@ Pass `jd_text` (the JD as read) whenever you have it: the DB archives it.
 ## Ground rules
 
 - **Autonomous by design.** Rahul has authorised VEYRO to submit applications that pass Step 1, without showing him each one. The gates are the fit rules, the caps, `veyro check`, and the stop-and-skip rules. When a rule says skip, skip: never "Apply anyway".
-- **In-platform submits only** on boards: LinkedIn Easy Apply, Naukri Apply, Indeed "Easily apply" / "Apply now", Hirist Apply, hackajob "Apply without leaving hackajob", Instahyre Apply, Cutshort "Apply now" → Send, Wellfound Apply, Shine Apply, YC "Apply" on Work at a Startup. A board job that sends you to a company career site (Workday, iCIMS, Taleo, Oracle, Eightfold, SmartRecruiters, a company-hosted Greenhouse/Lever/Ashby page) is recorded as `External` with its URL: the company-ATS pass (`boards/ats.md`) handles those, not the board pass.
+- **In-platform submits only** on boards: LinkedIn Easy Apply, Naukri Apply, Indeed "Easily apply" / "Apply now", Hirist Apply, hackajob "Apply without leaving hackajob", Instahyre Apply, Cutshort "Apply now" → Send, Wellfound Apply, Shine Apply, YC "Apply" on Work at a Startup. A board job that sends you to a company career site (Workday, iCIMS, Taleo, Oracle, Eightfold, SmartRecruiters, a company-hosted Greenhouse/Lever/Ashby page) is recorded as `External` with its URL: the company-ATS pass (`connectors/ats/flows/apply.md`) handles those, not the board pass.
 - **Never comment on, like, react to, repost or share** anything on LinkedIn, even when a post says "comment interested".
 - **Never enter credentials.** Use the sessions Chrome already has. A board that's signed out: say so in the report and move on.
 - **Never solve a CAPTCHA.** An invisible reCAPTCHA badge is fine; a visible "I'm not a robot" / "Verify you are human" box means stop: leave that tab open, list it, continue in a new tab.
@@ -77,7 +78,7 @@ When the run was started from the UI (the prompt names an existing run id and
 4. **Dry run**: fill every form as usual, but **stop before the final Submit / Send / Apply click**, then `confirm <id> '{"status": "DryRun", "answers": {...}}'` and abandon the form cleanly. The report shows what would have been sent.
 5. Keep searching a board until `claim` reports its cap or the board runs out of fits; report any shortfall and why.
 6. **Board order** (by yield): Naukri → LinkedIn jobs → Instahyre → hackajob → Wellfound → YC → Foundit → Indeed → Glassdoor → Hirist → Cutshort → Shine → Uplers → Arc.dev → company ATS queue → Google Jobs (list only). Cutshort, Shine, Indeed and Hirist usually give 0–3 fits: at most 3 searches each, then move on. Foundit, Glassdoor, Uplers, Arc.dev and Google Jobs have untested playbooks: work carefully and write what you learn into their board files. If Rahul names boards, run only those.
-7. **LinkedIn hiring posts** (`boards/linkedin-posts.md`) are a lead-collection pass for `/veyro-reachout`, not applications. Run it when Rahul asks for "posts" or "leads", or as part of a full sweep after LinkedIn jobs.
+7. **LinkedIn hiring posts** (`connectors/linkedin/flows/posts.md`) are a lead-collection pass for `/veyro-reachout`, not applications. Run it when Rahul asks for "posts" or "leads", or as part of a full sweep after LinkedIn jobs.
 8. **Signed in?** Before searching a board, open its page and check you are signed in (a redirect to a login / sign-up page, or a header with "Log in" and no profile menu, means signed out).
    - Signed in → `node bin/veyro.mjs login set <board> in "<what showed it>"`.
    - Signed out → `node bin/veyro.mjs login set <board> out "<what showed it>"`, then `ask '{"kind":"action","text":"Sign in to <Board> in Chrome, then press Done","connector":"<board>","url":"<login page>"}' --wait 600`.
@@ -139,7 +140,7 @@ every job twice). Spend tokens on the few jobs worth applying to, not on reading
 has a pile in front of you. Every pass works in posting-date order, newest first, and never spends a slot on an
 older role while a fresher fit is waiting.
 
-1. **Fresh search first** (search boards): the board's own filters (`boards/<id>.md`: the 2–3 year filter,
+1. **Fresh search first** (search boards): the board's own filters (`connectors/<id>/flows/board.md`: the 2–3 year filter,
    Easy Apply / in-platform only), **sorted by date**, starting at the narrowest window the board offers
    (past 24 hours → past 3 days → past week). Apply to what fits there before anything older.
 2. **Then the queue, newest first.** `node bin/veyro.mjs queue --connector <board> --limit 50` lists roles already

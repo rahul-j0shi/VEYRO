@@ -4,7 +4,7 @@ import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { join, basename } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { openDb, upsertListing, putDocument, startRun, finishRun, tx, now } from '../src/db/index.mjs';
-import { connectorForUrl } from '../src/utils/listing.mjs';
+import { urlRouter } from '../src/connectors/registry.mjs';
 import { read, TRIAGE_STATUS, addScreening, listingIdByUrl, importPipeline, importScanHistory } from '../connectors/ats/ingest.mjs';
 import { PROFILE_DIR } from '../src/config/paths.mjs';
 import { ingestYc } from '../connectors/yc/ingest.mjs';
@@ -28,12 +28,12 @@ json.dump(out, sys.stdout)`;
 }
 
 
-function importTriage(db, root, stats) {
+function importTriage(db, root, stats, route) {
   const rows = read(join(root, 'data', 'triage', 'results.tsv')).split('\n').slice(1).filter(Boolean);
   for (const row of rows) {
     const [url, verdict, score, company, role, reason, model, at] = row.split('\t');
     let id = listingIdByUrl(db, url);
-    if (!id) id = upsertListing(db, { connector: connectorForUrl(url), url, company_name: company || null, title: role || null }).id;
+    if (!id) id = upsertListing(db, { connector: route(url), url, company_name: company || null, title: role || null }).id;
     addScreening(db, id, {
       stage: 'triage', verdict, score: score ? Number(score) : null, reason: reason || null,
       model: model && model !== '-' ? model : null,
@@ -82,7 +82,7 @@ function importMustApply(db, root, stats) {
 
 const STATUS_MAP = new Set(['Evaluated', 'Speculative', 'Applied', 'Responded', 'Assessment', 'Interview', 'Offer', 'Hired', 'Rejected', 'Discarded', 'SKIP']);
 
-function importTracker(db, root, stats) {
+function importTracker(db, root, stats, route) {
   const reportsDir = join(root, 'reports');
   const outputDir = join(root, 'output');
   const reports = existsSync(reportsDir) ? readdirSync(reportsDir).filter((f) => /^\d{3}-.*\.md$/.test(f) && !f.includes('RESERVED')) : [];
@@ -98,7 +98,7 @@ function importTracker(db, root, stats) {
     const reportText = reportFile ? readFileSync(join(reportsDir, reportFile), 'utf8') : null;
     const url = reportText?.match(/^\*\*URL:\*\*\s*(\S+)/m)?.[1] ?? null;
     let listingId = url ? listingIdByUrl(db, url) : null;
-    if (url && !listingId) listingId = upsertListing(db, { connector: connectorForUrl(url), url, company_name: company, title: role }).id;
+    if (url && !listingId) listingId = upsertListing(db, { connector: route(url), url, company_name: company, title: role }).id;
     const location = notes.match(/Location:\s*(.+)$/)?.[1] ?? null;
 
     let appId = db.prepare('SELECT id FROM applications WHERE legacy_number = ?').get(n)?.id;
@@ -106,7 +106,7 @@ function importTracker(db, root, stats) {
       const t = now();
       appId = Number(db.prepare(`INSERT INTO applications (listing_id, company_name, role, connector, channel, status, score,
           location, notes, legacy_number, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).run(
-        listingId, company, role, url ? connectorForUrl(url) : null, 'manual',
+        listingId, company, role, url ? route(url) : null, 'manual',
         STATUS_MAP.has(status) ? status : 'Evaluated', Number.parseFloat(score) || null, location, notes, n,
         `${date}T00:00:00.000Z`, t).lastInsertRowid);
       db.prepare('INSERT INTO application_events (application_id, status, note, at) VALUES (?,?,?,?)')
@@ -146,17 +146,18 @@ function importJdsAndProfile(db, root, stats) {
 }
 
 export async function importCareerOps(root = PROFILE_DIR) {
+  const route = await urlRouter();
   const db = openDb();
   const runId = startRun(db, 'import', 'career-ops');
   const stats = { pipeline: 0, triage: 0, ycVerdicts: 0, priorities: 0, scanHistory: 0, applications: 0, documents: 0, newListings: 0 };
   const steps = [
     ['yc', () => Object.assign(stats, { yc: ingestYc(db, join(root, 'data', 'yc'), runId) })],
-    ['pipeline', () => importPipeline(db, root, runId, stats)],
-    ['triage', () => importTriage(db, root, stats)],
+    ['pipeline', () => importPipeline(db, root, runId, stats, route)],
+    ['triage', () => importTriage(db, root, stats, route)],
     ['yc verdicts', () => importYcVerdicts(db, root, stats)],
     ['must-apply', () => importMustApply(db, root, stats)],
-    ['scan history', () => importScanHistory(db, root, runId, stats)],
-    ['tracker', () => importTracker(db, root, stats)],
+    ['scan history', () => importScanHistory(db, root, runId, stats, route)],
+    ['tracker', () => importTracker(db, root, stats, route)],
     ['jds + profile', () => importJdsAndProfile(db, root, stats)],
   ];
   try {

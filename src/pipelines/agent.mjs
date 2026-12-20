@@ -9,8 +9,12 @@ import { startApplyRun } from '../domain/applications/gates.mjs';
 import { signedOut } from '../libs/platform-signin/index.mjs';
 import { logEvent } from '../domain/inbox/index.mjs';
 import { REPO_ROOT } from '../config/paths.mjs';
+import { loadConnectors } from '../connectors/registry.mjs';
 
-export const BOARDS = ['naukri', 'linkedin', 'instahyre', 'wellfound', 'yc', 'foundit', 'indeed', 'glassdoor', 'hirist', 'hackajob', 'cutshort', 'shine', 'uplers', 'arc', 'ats', 'google-jobs'];
+// Boards a run can scan or apply on, and the ones whose find flow is code: both come from
+// the connectors' descriptors (every active connector except outreach channels).
+const ACTIVE = [...(await loadConnectors()).values()].filter((c) => c.kind !== 'channel' && (c.steps.includes('find') || c.steps.includes('apply')));
+export const BOARDS = Object.freeze(ACTIVE.map((c) => c.id));
 
 const KINDS = {
   find: 'cli',
@@ -20,8 +24,8 @@ const KINDS = {
   logins: 'agent',
 };
 
-// Sources whose find step is code; every other board is scanned by Claude in Chrome.
-const CODE_FIND = new Set(['ats', 'yc']);
+// Sources whose find flow is code; every other board is scanned by Claude in Chrome.
+const CODE_FIND = new Set(ACTIVE.filter((c) => c.descriptor.flows.find === 'code').map((c) => c.id));
 
 /** cli for code work; agent for a Claude session (apply, reach-out, and scans of Chrome boards). */
 export function kindFor(pipeline, params = {}) {

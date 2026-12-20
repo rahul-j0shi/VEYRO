@@ -4,7 +4,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { upsertListing } from '../../src/db/index.mjs';
-import { regionOf, connectorForUrl, parseYearsRange } from '../../src/utils/listing.mjs';
+import { regionOf, parseYearsRange } from '../../src/utils/listing.mjs';
 
 export const read = (f) => (existsSync(f) ? readFileSync(f, 'utf8').replace(/\r/g, '') : '');
 export const jdHash = (url) => createHash('sha1').update(url).digest('hex').slice(0, 16);
@@ -49,7 +49,9 @@ export function addScreening(db, listingId, s) {
 
 export const listingIdByUrl = (db, url) => db.prepare('SELECT id FROM listings WHERE url = ?').get(url)?.id;
 
-export function importPipeline(db, root, runId, stats) {
+// route: url -> connector id (src/connectors/registry.mjs urlRouter)
+export function importPipeline(db, root, runId, stats, route) {
+  if (typeof route !== 'function') throw new Error('importPipeline needs a url router');
   const jdDir = join(root, 'data', 'triage', 'jd');
   for (const [file, dropped] of [['pipeline.md', false], ['pipeline-dropped.md', true]]) {
     for (const line of read(join(root, 'data', file)).split('\n')) {
@@ -58,7 +60,7 @@ export function importPipeline(db, root, runId, stats) {
       const tri = parseVerdict(p.fields.triage);
       const jdFile = join(jdDir, `${jdHash(p.url)}.md`);
       const { id, isNew } = upsertListing(db, {
-        connector: connectorForUrl(p.url),
+        connector: route(p.url),
         url: p.url,
         company_name: p.company,
         title: p.title,
@@ -85,7 +87,8 @@ export function importPipeline(db, root, runId, stats) {
   }
 }
 
-export function importScanHistory(db, root, runId, stats) {
+export function importScanHistory(db, root, runId, stats, route) {
+  if (typeof route !== 'function') throw new Error('importScanHistory needs a url router');
   const lines = read(join(root, 'data', 'scan-history.tsv')).split('\n');
   const hdr = lines.shift()?.split('\t') ?? [];
   const col = Object.fromEntries(hdr.map((h, i) => [h, i]));
@@ -98,7 +101,7 @@ export function importScanHistory(db, root, runId, stats) {
     if (!url) continue;
     const st = f[col.status];
     const { isNew } = upsertListing(db, {
-      connector: connectorForUrl(url),
+      connector: route(url),
       url,
       company_name: f[col.company] || null,
       title: f[col.title] || null,
