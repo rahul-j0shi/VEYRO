@@ -55,14 +55,22 @@ export function buildVariant(db, file) {
   const pdf = readFileSync(`${base}.pdf`);
   const t = now();
   if (meta.default) db.prepare('UPDATE resume_variants SET is_default = 0').run();
-  db.prepare(`INSERT INTO resume_variants (slug, label, content_md, content_html, content_pdf, pdf_sha256, ats_score, keywords, is_default, created_at, updated_at)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?)
+  db.prepare(`INSERT INTO resume_variants (slug, label, content_md, content_html, content_pdf, pdf_sha256, ats_score, keywords, match_json, is_default, created_at, updated_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
       ON CONFLICT (slug) DO UPDATE SET label = excluded.label, content_md = excluded.content_md, content_html = excluded.content_html,
         content_pdf = excluded.content_pdf, pdf_sha256 = excluded.pdf_sha256, ats_score = excluded.ats_score,
-        keywords = excluded.keywords, is_default = excluded.is_default, updated_at = excluded.updated_at`).run(
+        keywords = excluded.keywords, match_json = excluded.match_json, is_default = excluded.is_default, updated_at = excluded.updated_at`).run(
     meta.slug, meta.label ?? meta.slug, md, html, pdf, sha256(pdf), atsScore, JSON.stringify(meta.keywords ?? []),
-    meta.default ? 1 : 0, t, t);
+    JSON.stringify(matchMeta(meta, payload)), meta.default ? 1 : 0, t, t);
   return { slug: meta.slug, ats: atsScore, issues: atsIssues.length, pdfBytes: pdf.length };
+}
+
+// What the matcher reads: roles / industries from front matter; skills from front matter,
+// else every item of the resume's skills section.
+export function matchMeta(meta, payload) {
+  const list = (v) => (Array.isArray(v) ? v.map(String) : v ? String(v).split(/,\s*/) : []);
+  const fromBody = (payload?.skills ?? []).flatMap((s) => s.items ?? []);
+  return { roles: list(meta.roles), skills: meta.skills ? list(meta.skills) : fromBody.map(String), industries: list(meta.industries) };
 }
 
 export function exportVariant(db, slug, dir = EXPORTS_DIR) {
