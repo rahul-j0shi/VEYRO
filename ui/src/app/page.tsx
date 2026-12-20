@@ -12,7 +12,7 @@ import { resumeAll, stopAll } from './actions';
 import { Back, Flash } from '@/components/flash';
 import type { Search } from '@/components/filters';
 
-const NOT_APPLIED = `NOT EXISTS (SELECT 1 FROM applications a WHERE a.listing_id = l.id AND a.status NOT IN ('Evaluated','NeedsInput','NeedsConsent'))`;
+const NOT_APPLIED = `NOT EXISTS (SELECT 1 FROM applications a WHERE a.listing_id = l.id AND a.status NOT IN ('Evaluated','NeedsInput','NeedsConsent','Failed'))`;
 
 function Stat({ label, value, href, hint }: { label: string; value: number | string; href?: string; hint?: string }) {
   const body = (
@@ -76,10 +76,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
       </Card>
 
       <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label="Ready to apply" value={queue} href="/queue" hint="fit, not applied" />
+        <Stat label="Ready to apply" value={queue} href="/inbox" hint="fit, not applied" />
         <Stat label="Applied" value={applied} href="/applications" hint={`${applied7} in the last 7 days`} />
         <Stat label="Interviewing" value={interviewing} href="/applications?status=Interview" />
-        <Stat label="Needs you" value={needsYou} href="/applications?status=NeedsInput" hint="blocked forms, open questions" />
+        <Stat label="Needs you" value={needsYou} href="/inbox" hint="blocked forms, open questions" />
         <Stat label="Outreach leads" value={leads} href="/outreach?status=needs_you" />
         <Stat label="Outreach sent" value={sent} href="/outreach?status=sent" />
         <Stat label="Listings seen" value={listings.toLocaleString()} href="/listings" />

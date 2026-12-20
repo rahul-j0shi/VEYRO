@@ -6,7 +6,7 @@ import { isAgentStep } from '../connectors/define.mjs';
 import { screenNew, screenBand } from '../domain/screening/screen.mjs';
 import { bandOf } from '../domain/screening/band.mjs';
 import { loadMe } from '../domain/profile/index.mjs';
-import { floorFor } from '../domain/screening/prefs.mjs';
+import { floorFor, globalFloorLpa } from '../domain/screening/prefs.mjs';
 
 export async function runStep(db, step, { connector, offline = false, args = [], log = console.error } = {}) {
   const targets = connector ? [await getConnector(connector)] : await connectorsFor(step);
@@ -37,7 +37,7 @@ export async function find(db, opts = {}) {
   const out = await runStep(db, 'find', opts);
   const me = loadMe();
   const band = bandOf(me);
-  out.screened = screenNew(db, { minimumInr: Number(me.compensation?.minimum_lpa ?? 0) * 100_000, band, floorFor: floorFor(db, me) });
+  out.screened = screenNew(db, { minimumInr: globalFloorLpa(me) * 100_000, band, floorFor: floorFor(db, me) });
   out.band = { [`${band.min}-${band.max} yrs`]: 1, ...screenBand(db, band) };
   if (opts.triage !== false) {
     const { triage } = await import('./triage.mjs');

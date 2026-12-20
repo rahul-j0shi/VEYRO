@@ -1,4 +1,5 @@
-# Shape of profile/me.yml. Copy profile.example/ to profile/ and fill it in.
+# Shape of profile/me.yml. `node bin/veyro.mjs profile init` copies profile.example/ to
+# profile/ and asks the essentials; the Profile page in the UI fills the rest.
 # Gitignored. Values come from cv.md, config/profile.yml, modes/_profile.md,
 # modes/_brief.md, or from you directly.
 #   ASK   = needed and unknown: the flow asks once (Needs you page), then it's written here
@@ -6,10 +7,10 @@
 # Never stored here: PAN, Aadhaar, passport number, bank details, passwords.
 
 identity:
-  full_name: "Your Name"
-  first_name: "Your"
+  full_name: ASK                 # e.g. "Asha Rao"
+  first_name: ASK
   middle_name: null
-  last_name: "Name"
+  last_name: ASK
   preferred_name: "Your"
   headline: "Software Engineer"
   date_of_birth: ASK              # YYYY-MM-DD
@@ -21,14 +22,14 @@ identity:
   father_name: null
 
 contact:
-  email: "you@example.com"
+  email: ASK                     # e.g. you@example.com
   alternate_emails: []
-  phone: "+91 00000 00000"
+  phone: ASK                     # e.g. "+91 98765 43210"
   phone_digits: "0000000000"
   country_code: "+91"
   whatsapp: ASK                   # same as phone, or another number
   alternate_phone: null
-  linkedin: "https://www.linkedin.com/in/your-handle"
+  linkedin: ASK                  # e.g. https://www.linkedin.com/in/your-handle
   github: "https://github.com/your-handle"
   portfolio: "https://example.com"
   flagship_demo: "https://demo.example.com"
@@ -39,9 +40,9 @@ contact:
   blog: null
 
 location:
-  city: "City"
+  city: ASK
   state: "State"
-  country: "India"
+  country: ASK                   # e.g. India
   postal_code: ASK
   address_line_1: ASK             # the skill's rule: always ask, never guess
   address_line_2: null
@@ -64,11 +65,11 @@ work_authorization:
 
 experience:
   # Full-time years are computed at run time from this date (Current Co start).
-  full_time_start: "2024-08-01"
+  full_time_start: ASK           # YYYY-MM-DD, e.g. "2024-08-01"
   # Answer formats, per the sweep skill: integer fields -> whole years,
   # decimal fields -> one decimal, text -> "N years M months".
-  current_employer: "Current Co"
-  current_title: "Software Engineer"
+  current_employer: ASK
+  current_title: ASK             # e.g. Software Engineer
   current_start: "2024-08-01"
   domain: ""
   company_type: "Product-based SaaS (not IT services / staffing)"
@@ -97,7 +98,7 @@ experience:
       reason_for_leaving: ""
 
 education:
-  highest: "MCA"
+  highest: ASK                   # e.g. B.Tech, MCA
   field: "Computer Applications"
   active_backlogs: ASK            # yes / no
   degrees:
@@ -136,9 +137,9 @@ compensation:
   current_fixed_lpa: ASK
   current_variable_lpa: ASK       # 0 if none
   current_in_hand_monthly: null   # left blank on forms unless required
-  minimum_lpa: 15                 # India floor: below this is a comp miss
-  preferred_lpa: 20               # modes/_brief.md: "20 LPA+ preferred; no upper limit"
-  expected_lpa: 20
+  minimum_lpa: ASK               # e.g. 15: roles that pay less are skipped
+  preferred_lpa: null
+  expected_lpa: ASK              # e.g. 20
   expected_text: ""
   expected_confirmed: ASK         # yes, or the number you want forms to use
   abroad: "Local market median for the level, plus sponsorship and relocation"
@@ -147,7 +148,7 @@ compensation:
   offers_in_hand: ASK             # no, or "yes: <CTC>"
 
 notice:
-  contractual_days: 60
+  contractual_days: ASK          # e.g. 60
   text: ""
   immediate_joiner_roles: "Not a blocker: flag them and offer the early-join option"
   serving_notice: false

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Empty, PageTitle } from '@/components/shell';
+import { Empty, PageTitle, SectionTabs, DISCOVER_TABS } from '@/components/shell';
 import { Filters, type Search } from '@/components/filters';
 import { Pager, paging } from '@/components/pager';
 import { Badge } from '@/components/ui/badge';
@@ -29,7 +29,8 @@ export default async function Companies({ searchParams }: { searchParams: Search
 
   return (
     <>
-      <PageTitle title="Companies" sub="The master sheet: YC directory, ATS boards and every employer seen." />
+      <PageTitle title="Discover" sub="The master sheet: YC directory, ATS boards and every employer seen." />
+      <SectionTabs tabs={DISCOVER_TABS} active="/companies" />
       <Filters values={q} fields={[
         { name: 'q', type: 'search', placeholder: 'name, one-liner or tag' },
         { name: 'source', type: 'select', options: ['', 'yc', 'board', 'ats', 'manual'] },

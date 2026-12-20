@@ -27,6 +27,14 @@ export const ConfigSchema = schema({
       'tiebreak-margin': { type: 'number', min: 0, max: 1, default: 0.1 },
     },
   },
+  runs: {
+    type: 'object',
+    default: {},
+    fields: {
+      // boards ticked by default when starting Scan & Apply in the UI
+      'default-boards': { type: 'array', of: 'string', default: ['naukri', 'linkedin', 'instahyre', 'wellfound', 'yc'] },
+    },
+  },
   agent: {
     type: 'object',
     default: {},

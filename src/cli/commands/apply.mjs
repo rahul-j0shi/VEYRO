@@ -1,4 +1,6 @@
 // Apply runs and their gates: run, claim, confirm, kill switch, budgets, board preferences, backup.
+import { existsSync } from 'node:fs';
+import { loadConfig, configPath } from '../../config/index.mjs';
 import { startRun, finishRun } from '../../db/index.mjs';
 import { loadConnectors } from '../../connectors/registry.mjs';
 import { loadMe } from '../../domain/profile/index.mjs';
@@ -8,6 +10,11 @@ import { BUDGETS, CHANNELS, listBudgets, resolveBudget, setBudget, describeBudge
 import { flags, payload, print, withDb } from '../helpers.mjs';
 
 export default (argv) => ({
+  // veyro config   the settings in force from veyro.config.yml (with defaults filled in); never holds secrets
+  config() {
+    print({ path: configPath(), exists: existsSync(configPath()), ...loadConfig() });
+  },
+
   // veyro board get <board> | board set <board> min_lpa <n|''> | board set <board> apply_all <1|0>
   board() {
     const [action, board, key, value] = argv;

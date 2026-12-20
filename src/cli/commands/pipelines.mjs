@@ -3,7 +3,7 @@ import { openDb } from '../../db/index.mjs';
 import { loadMe } from '../../domain/profile/index.mjs';
 import * as screening from '../../domain/screening/screen.mjs';
 import { bandOf } from '../../domain/screening/band.mjs';
-import { floorFor } from '../../domain/screening/prefs.mjs';
+import { floorFor, globalFloorLpa } from '../../domain/screening/prefs.mjs';
 import { flags, print, withDb } from '../helpers.mjs';
 
 export default (argv) => ({
@@ -40,7 +40,7 @@ export default (argv) => ({
     const band = bandOf(me);
     print(withDb((db) => ({
       band: `${band.min}-${band.max} yrs`,
-      screened: screening.screenNew(db, { minimumInr: Number(me.compensation?.minimum_lpa ?? 0) * 100_000, band, floorFor: floorFor(db, me) }),
+      screened: screening.screenNew(db, { minimumInr: globalFloorLpa(me) * 100_000, band, floorFor: floorFor(db, me) }),
       ...screening.screenBand(db, band),
     })));
   },

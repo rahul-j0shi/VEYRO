@@ -1,5 +1,5 @@
 import { ExternalLink } from 'lucide-react';
-import { Empty, PageTitle } from '@/components/shell';
+import { Empty, PageTitle, SectionTabs, DISCOVER_TABS } from '@/components/shell';
 import { Filters, type Search } from '@/components/filters';
 import { Pager, paging } from '@/components/pager';
 import { Badge, StatusBadge } from '@/components/ui/badge';
@@ -26,7 +26,8 @@ export default async function Listings({ searchParams }: { searchParams: Search 
 
   return (
     <>
-      <PageTitle title="Listings" sub="Every posting VEYRO has seen, deduped by URL, newest first." />
+      <PageTitle title="Discover" sub="Every posting VEYRO has seen, deduped by URL, newest first, and every company behind them." />
+      <SectionTabs tabs={DISCOVER_TABS} active="/listings" />
       <Filters values={q} fields={[
         { name: 'q', type: 'search', placeholder: 'title or company' },
         { name: 'status', type: 'select', options: ['', 'new', 'seen', 'fit', 'maybe', 'skip', 'applied', 'stale', 'closed'] },
