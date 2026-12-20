@@ -111,7 +111,7 @@ shows the scores.
 | Connector | How it reads | Status | Flows | Default |
 |---|---|---|---|---|
 | Company ATS (Greenhouse, Lever, Ashby, ...) | public APIs, as code | stable | find, apply (Playwright) | on |
-| Public feeds: Remotive, RemoteOK, Himalayas, HN "Who is hiring", We Work Remotely | public APIs and feeds, as code | beta | find | on |
+| Public feeds: Himalayas, HN "Who is hiring", We Work Remotely | public APIs and feeds, as code | beta | find | on |
 | YC (Work at a Startup) | public pages, as code | stable | research, find, apply | on |
 | Instahyre, Wellfound, Hirist, hackajob, Cutshort, Shine | your Chrome | stable | find, apply | on |
 | Foundit, Glassdoor, Uplers, Arc.dev, Google Jobs | your Chrome | beta | find, apply | on |

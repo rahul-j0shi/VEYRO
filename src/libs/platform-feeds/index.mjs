@@ -1,4 +1,4 @@
-// Public job feeds (Remotive, RemoteOK, Himalayas, HN "Who is hiring", We Work Remotely, ...)
+// Public job feeds (Himalayas, HN "Who is hiring", We Work Remotely, ...)
 // read through the vendored engine's own provider modules, so VEYRO gets their parsing,
 // pacing and SSRF guards for free. Each feed is its own connector (connectors/<feed>/), so it
 // has its own switch, budgets and cursor.
