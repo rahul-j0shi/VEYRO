@@ -1,38 +1,36 @@
 // Hard gates for autonomous submits. A skill can drift; these can't.
 // The only way to an 'Applied' row is claim() -> click -> confirm().
-import { mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
+// Every limit comes from the budgets resolver (src/domain/budgets): settings, then
+// veyro.config.yml, then the connector's own limits, then system defaults.
+import { mkdirSync, readdirSync, rmSync, statSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { now, putDocument } from './db.mjs';
 import { check, canonicalUrl } from './tracker.mjs';
 import { REPO_ROOT } from './paths.mjs';
-import { readFileSync } from 'node:fs';
+import { getSetting, setSetting } from '../src/db/settings.mjs';
+import { BUDGETS, resolveBudget } from '../src/domain/budgets/index.mjs';
 
-export const DEFAULTS = Object.freeze({ capPerRun: 10, capPerDay: 30, minGapSeconds: 15 });
+export { getSetting, setSetting };
 
-// Limits a board enforces on the account itself (Work at a Startup: "limit of 5 applications per week").
-// Override with the setting cap_per_week:<board>.
+// Kept for callers that read the old constants; the values live in BUDGETS now.
+export const DEFAULTS = Object.freeze({
+  capPerRun: BUDGETS['applications.per-run'].default,
+  capPerDay: BUDGETS['applications.per-day'].default,
+  minGapSeconds: BUDGETS['applications.min-gap-seconds'].default,
+});
 export const WEEKLY_CAPS = Object.freeze({ yc: 5 });
 
 // Statuses that hold a slot against caps (a claimed-but-unconfirmed submit counts).
 const COUNTS = `('Submitting','Applied','DryRun')`;
 
-export function getSetting(db, key) {
-  return db.prepare('SELECT value FROM settings WHERE key = ?').get(key)?.value ?? null;
-}
-
-export function setSetting(db, key, value) {
-  db.prepare(`INSERT INTO settings (key, value, updated_at) VALUES (?,?,?)
-    ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`).run(key, value, now());
-}
-
 export const stop = (db, reason = 'stopped by Rahul') => setSetting(db, 'kill', reason);
 export const go = (db) => db.prepare(`DELETE FROM settings WHERE key = 'kill'`).run();
 
 // caps: { default: 10, naukri: 20, ... }
+// caps given here are this run's per-board caps; boards without one use applications.per-run.
 export function startApplyRun(db, { caps = {}, dryRun = false } = {}) {
-  const merged = { default: DEFAULTS.capPerRun, ...caps };
   const r = db.prepare(`INSERT INTO runs (pipeline, started_at, caps_json, dry_run) VALUES ('apply', ?, ?, ?)`)
-    .run(now(), JSON.stringify(merged), dryRun ? 1 : 0);
+    .run(now(), JSON.stringify(caps), dryRun ? 1 : 0);
   return Number(r.lastInsertRowid);
 }
 
@@ -60,28 +58,38 @@ export function claim(db, a, at = Date.now()) {
   const { reasons } = check(db, { company: a.company, title: a.role, url: a.url }, at);
 
   const caps = JSON.parse(run.caps_json ?? '{}');
-  const cap = caps[a.connector] ?? caps.default ?? DEFAULTS.capPerRun;
+  const cap = caps[a.connector] ?? caps.default ?? resolveBudget(db, 'applications.per-run', a.connector).value;
   const inRun = db.prepare(`SELECT COUNT(*) AS n FROM applications WHERE run_id = ? AND connector = ? AND status IN ${COUNTS}`)
     .get(run.id, a.connector).n;
-  if (inRun >= cap) reasons.push(`cap reached for ${a.connector} in this run (${inRun}/${cap})`);
+  if (cap != null && inRun >= cap) reasons.push(`cap reached for ${a.connector} in this run (${inRun}/${cap})`);
 
   const since = new Date(at - 86_400_000).toISOString();
+  const day = resolveBudget(db, 'applications.per-day', a.connector);
   const today = db.prepare(`SELECT COUNT(*) AS n FROM applications WHERE connector = ? AND status IN ('Submitting','Applied') AND created_at >= ?`)
     .get(a.connector, since).n;
-  const dayCap = Number(getSetting(db, `cap_per_day:${a.connector}`) ?? getSetting(db, 'cap_per_day') ?? DEFAULTS.capPerDay);
-  if (today >= dayCap) reasons.push(`${a.connector}: ${today} submits in the last 24h (daily cap ${dayCap})`);
+  if (day.value != null && today >= day.value) reasons.push(`${a.connector}: ${today} submits in the last 24h (daily cap ${day.value}, ${day.source})`);
 
-  const weekCap = getSetting(db, `cap_per_week:${a.connector}`) ?? WEEKLY_CAPS[a.connector];
-  if (weekCap != null) {
+  const week = resolveBudget(db, 'applications.per-week', a.connector);
+  if (week.value != null) {
     const weekSince = new Date(at - 7 * 86_400_000).toISOString();
-    const week = db.prepare(`SELECT COUNT(*) AS n FROM applications WHERE connector = ? AND status IN ('Submitting','Applied') AND created_at >= ?`)
+    const n = db.prepare(`SELECT COUNT(*) AS n FROM applications WHERE connector = ? AND status IN ('Submitting','Applied') AND created_at >= ?`)
       .get(a.connector, weekSince).n;
-    if (week >= Number(weekCap)) reasons.push(`${a.connector}: ${week} submits in the last 7 days (the board allows ${weekCap} a week)`);
+    if (n >= week.value) {
+      reasons.push(week.source === 'connector default'
+        ? `${a.connector}: ${n} submits in the last 7 days (the board allows ${week.value} a week)`
+        : `${a.connector}: ${n} submits in the last 7 days (weekly cap ${week.value}, ${week.source})`);
+    }
+  }
+
+  const total = resolveBudget(db, 'applications.total-per-day');
+  if (total.value != null) {
+    const all = db.prepare(`SELECT COUNT(*) AS n FROM applications WHERE status IN ('Submitting','Applied') AND created_at >= ?`).get(since).n;
+    if (all >= total.value) reasons.push(`${all} submits across all boards in the last 24h (total daily cap ${total.value}, ${total.source})`);
   }
 
   if (reasons.length) return { ok: false, reasons };
 
-  const gap = Number(getSetting(db, 'min_gap_seconds') ?? DEFAULTS.minGapSeconds);
+  const gap = resolveBudget(db, 'applications.min-gap-seconds', a.connector).value ?? 0;
   const last = db.prepare(`SELECT MAX(created_at) AS t FROM applications WHERE connector = ? AND status IN ${COUNTS}`).get(a.connector).t;
   if (last) {
     const wait = Math.ceil(gap - (at - Date.parse(last)) / 1000);

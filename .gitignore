@@ -6,6 +6,7 @@
 *.db-wal
 *.db-shm
 .env
+veyro.config.yml
 .env.*
 !.env.example
 
