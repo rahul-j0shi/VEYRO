@@ -1,0 +1,8 @@
+{"type":"system","subtype":"init","session_id":"s-1","model":"claude-sonnet-5-5","tools":["Bash"],"mcp_servers":[{"name":"claude-in-chrome","status":"connected"},{"name":"veyro","status":"connected"}]}
+{"type":"assistant","message":{"content":[{"type":"text","text":"Checking the Naukri sign-in first."},{"type":"tool_use","id":"t1","name":"mcp__claude-in-chrome__navigate","input":{"url":"https://www.naukri.com/mnjuser/homepage"}}]},"parent_tool_use_id":null}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"ok"}]},"parent_tool_use_id":null}
+{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t2","name":"Bash","input":{"command":"node bin/veyro.mjs claim --board naukri --url https://example.com/job/1"}}]},"parent_tool_use_id":null}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t2","content":[{"type":"text","text":"cap reached for naukri"}],"is_error":true}]},"parent_tool_use_id":null}
+{"type":"system","subtype":"api_retry","attempt":1,"max_retries":10,"retry_delay_ms":500,"error_status":529,"error":"overloaded"}
+{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t3","name":"mcp__veyro__log","input":{"text":"x"}}]},"parent_tool_use_id":null}
+{"type":"result","subtype":"success","is_error":false,"result":"Applied to 0 jobs: the Naukri cap is reached.","total_cost_usd":0.4213,"num_turns":7,"session_id":"s-1","permission_denials":[]}
