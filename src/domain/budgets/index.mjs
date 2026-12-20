@@ -30,11 +30,21 @@ export const BUDGETS = Object.freeze({
   'outreach.jitter-seconds': { scope: 'channel', default: { email: 30, linkedin_invite: 10, linkedin_dm: 10 }, label: 'Random extra seconds added to the gap' },
   'outreach.quiet-hours': { scope: 'channel', default: {}, type: 'window', label: 'Local hours with no sending (e.g. 22:00-08:00)' },
   'followup.after-days': { scope: 'global', default: 7, label: 'Days before one follow-up is drafted' },
+  'fetch.per-run': { scope: 'board', default: 20, label: 'New jobs per board that one fetch sends on to triage and the queue, best and freshest first' },
+  'fetch.pages-per-run': { scope: 'board', default: 5, label: 'Pages or API calls one fetch reads per board' },
+  'research.per-day': { scope: 'global', default: 30, label: 'Companies researched in 24 hours' },
+  'research.browser-per-day': { scope: 'global', default: 10, label: 'Company or people lookups in your browser (LinkedIn) in 24 hours' },
+  'research.ttl-days': { scope: 'global', default: 30, label: 'Days before a company is researched again' },
 });
 
 // Limits a board puts on the account itself. Connectors add theirs at load time
 // (registerBoardBudgets); this seed keeps them in force when no kernel is running.
-const boardDefaults = new Map([['yc', { 'applications.per-week': 5 }]]);
+const boardDefaults = new Map([
+  ['yc', { 'applications.per-week': 5 }],
+  // boards whose terms ban automation: a human pace when the user turns them on
+  ['linkedin', { 'applications.per-day': 10, 'applications.min-gap-seconds': 60 }],
+  ['naukri', { 'applications.per-day': 10, 'applications.min-gap-seconds': 60 }],
+]);
 
 /** A connector's own budget defaults. Returns a disposer (a kernel effect). */
 export function registerBoardBudgets(board, values) {

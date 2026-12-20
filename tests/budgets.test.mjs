@@ -18,31 +18,31 @@ const noConfig = loadConfig({ fresh: true });
 test('lookup order: setting, legacy setting, config, connector default, global, system default', () => {
   const db = freshDb();
   const cfgFile = join(dir(), 'veyro.config.yml');
-  writeFileSync(cfgFile, 'budgets:\n  global:\n    applications.per-day: 25\n  boards:\n    naukri:\n      applications.per-day: 18\n');
+  writeFileSync(cfgFile, 'budgets:\n  global:\n    applications.per-day: 25\n  boards:\n    hirist:\n      applications.per-day: 18\n');
   const config = loadConfig({ fresh: true, path: cfgFile });
 
-  assert.deepEqual(resolveBudget(db, 'applications.per-day', 'linkedin', { config: noConfig }), { key: 'applications.per-day', scope: 'linkedin', value: 30, source: 'system default' });
-  assert.equal(resolveBudget(db, 'applications.per-day', 'linkedin', { config }).value, 25);
-  assert.equal(resolveBudget(db, 'applications.per-day', 'naukri', { config }).source, 'config');
-  setSetting(db, 'cap_per_day:naukri', '9');
-  assert.equal(resolveBudget(db, 'applications.per-day', 'naukri', { config }).value, 9);
-  setBudget(db, 'applications.per-day', '7', 'naukri');
-  assert.deepEqual(resolveBudget(db, 'applications.per-day', 'naukri', { config }), { key: 'applications.per-day', scope: 'naukri', value: 7, source: 'setting' });
-  setBudget(db, 'applications.per-day', '', 'naukri'); // clears the new and the legacy key
-  assert.equal(resolveBudget(db, 'applications.per-day', 'naukri', { config }).value, 18);
+  assert.deepEqual(resolveBudget(db, 'applications.per-day', 'shine', { config: noConfig }), { key: 'applications.per-day', scope: 'shine', value: 30, source: 'system default' });
+  assert.equal(resolveBudget(db, 'applications.per-day', 'shine', { config }).value, 25);
+  assert.equal(resolveBudget(db, 'applications.per-day', 'hirist', { config }).source, 'config');
+  setSetting(db, 'cap_per_day:hirist', '9');
+  assert.equal(resolveBudget(db, 'applications.per-day', 'hirist', { config }).value, 9);
+  setBudget(db, 'applications.per-day', '7', 'hirist');
+  assert.deepEqual(resolveBudget(db, 'applications.per-day', 'hirist', { config }), { key: 'applications.per-day', scope: 'hirist', value: 7, source: 'setting' });
+  setBudget(db, 'applications.per-day', '', 'hirist'); // clears the new and the legacy key
+  assert.equal(resolveBudget(db, 'applications.per-day', 'hirist', { config }).value, 18);
 });
 
 test('connector limits sit between the board settings and the global value; off means no limit', () => {
   const db = freshDb();
   assert.equal(resolveBudget(db, 'applications.per-week', 'yc', { config: noConfig }).value, 5);
-  assert.equal(resolveBudget(db, 'applications.per-week', 'naukri', { config: noConfig }).value, null);
-  const undo = registerBoardBudgets('naukri', { 'applications.per-week': 40 });
-  assert.equal(resolveBudget(db, 'applications.per-week', 'naukri', { config: noConfig }).source, 'connector default');
+  assert.equal(resolveBudget(db, 'applications.per-week', 'hirist', { config: noConfig }).value, null);
+  const undo = registerBoardBudgets('hirist', { 'applications.per-week': 40 });
+  assert.equal(resolveBudget(db, 'applications.per-week', 'hirist', { config: noConfig }).source, 'connector default');
   undo();
-  assert.equal(resolveBudget(db, 'applications.per-week', 'naukri', { config: noConfig }).value, null);
+  assert.equal(resolveBudget(db, 'applications.per-week', 'hirist', { config: noConfig }).value, null);
   setBudget(db, 'applications.per-week', 'off', 'yc');
   assert.equal(resolveBudget(db, 'applications.per-week', 'yc', { config: noConfig }).value, null);
-  assert.throws(() => setBudget(db, 'applications.per-day', 'lots', 'naukri'), /not a number/);
+  assert.throws(() => setBudget(db, 'applications.per-day', 'lots', 'hirist'), /not a number/);
   assert.throws(() => setBudget(db, 'outreach.per-day', 3), /needs a channel/);
   assert.throws(() => resolveBudget(db, 'nope'), /unknown budget/);
 });
@@ -53,7 +53,7 @@ test('a total daily cap across boards', () => {
   setBudget(db, 'applications.total-per-day', '2');
   const run = startApplyRun(db);
   const job = (n, connector) => ({ run, company: `Co${n}`, role: 'Engineer', connector, url: `https://x.test/${n}` });
-  assert.equal(claim(db, job(1, 'naukri')).ok, true);
+  assert.equal(claim(db, job(1, 'hirist')).ok, true);
   assert.equal(claim(db, job(2, 'linkedin')).ok, true);
   const r = claim(db, job(3, 'indeed'));
   assert.equal(r.ok, false);
@@ -109,7 +109,14 @@ test('drafts.per-day caps new drafts, not rewrites of an existing one', () => {
 
 test('listBudgets shows every key with its source', () => {
   const db = freshDb();
-  const rows = listBudgets(db, { boards: ['naukri'], config: noConfig });
+  const rows = listBudgets(db, { boards: ['hirist'], config: noConfig });
   assert.ok(rows.find((r) => r.key === 'outreach.per-hour' && r.scope === 'email' && r.value === 8));
-  assert.ok(rows.find((r) => r.key === 'applications.per-day' && r.scope === 'naukri' && r.source === 'system default'));
+  assert.ok(rows.find((r) => r.key === 'applications.per-day' && r.scope === 'hirist' && r.source === 'system default'));
+});
+
+test('boards whose terms ban automation default to a human pace', () => {
+  const db = freshDb();
+  assert.deepEqual(resolveBudget(db, 'applications.per-day', 'linkedin', { config: noConfig }), { key: 'applications.per-day', scope: 'linkedin', value: 10, source: 'connector default' });
+  assert.equal(resolveBudget(db, 'applications.min-gap-seconds', 'naukri', { config: noConfig }).value, 60);
+  assert.equal(resolveBudget(db, 'fetch.per-run', 'remotive', { config: noConfig }).value, 20);
 });

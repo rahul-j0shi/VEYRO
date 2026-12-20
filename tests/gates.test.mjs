@@ -12,7 +12,7 @@ const freshDb = () => {
   setSetting(db, 'min_gap_seconds', '0');
   return db;
 };
-const job = (run, n, extra = {}) => ({ run, company: `Co${n}`, role: 'Backend Engineer', connector: 'naukri', url: `https://x.test/${n}`, ...extra });
+const job = (run, n, extra = {}) => ({ run, company: `Co${n}`, role: 'Backend Engineer', connector: 'hirist', url: `https://x.test/${n}`, ...extra });
 
 test('claim -> confirm is the only path to Applied for flows', () => {
   const db = freshDb();
@@ -46,14 +46,14 @@ test('per-run cap per board', () => {
   assert.equal(claim(db, job(run, 2)).ok, true);
   const third = claim(db, job(run, 3));
   assert.equal(third.ok, false);
-  assert.match(third.reasons.join(), /cap reached for naukri/);
+  assert.match(third.reasons.join(), /cap reached for hirist/);
   assert.equal(claim(db, job(run, 4, { connector: 'linkedin' })).ok, true);
   assert.equal(claim(db, job(run, 5, { connector: 'linkedin' })).ok, false);
 });
 
 test('daily cap holds across runs', () => {
   const db = freshDb();
-  setSetting(db, 'cap_per_day:naukri', '2');
+  setSetting(db, 'cap_per_day:hirist', '2');
   assert.equal(claim(db, job(startApplyRun(db), 1)).ok, true);
   assert.equal(claim(db, job(startApplyRun(db), 2)).ok, true);
   const r = claim(db, job(startApplyRun(db), 3));

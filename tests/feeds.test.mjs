@@ -1,0 +1,50 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { openDb } from '../src/db/index.mjs';
+import { fetchFeed, toListing } from '../src/libs/platform-feeds/index.mjs';
+import { getCursor, setCursor } from '../src/domain/fetch/cursors.mjs';
+
+const freshDb = () => openDb(join(mkdtempSync(join(tmpdir(), 'veyro-')), 'test.db'));
+const day = (n) => Date.parse('2026-12-20T00:00:00Z') - n * 86_400_000;
+const job = (i, age, extra = {}) => ({ title: "Backend Engineer", url: `https://feed.example/jobs/${i}`, company: `Acme ${i}`, location: 'Remote', postedAt: day(age), description: 'We need 2+ years of Python and PostgreSQL. '.repeat(10), ...extra });
+
+test('an engine job becomes a listing with years, region and the JD', () => {
+  const l = toListing('remotive', job(1, 0, { salary: { min: 100000, max: 150000, currency: 'USD', period: 'year' } }));
+  assert.equal(l.connector, 'remotive');
+  assert.equal(l.min_years, 2);
+  assert.equal(l.region, 'remote');
+  assert.equal(l.posted_at, '2026-12-20T00:00:00.000Z');
+  assert.match(l.salary_text, /100,000-150,000 USD\/year/);
+  assert.ok(l.jd_text.length > 200);
+});
+
+test('a feed stores what is new and the next fetch reads only what came after', async () => {
+  const db = freshDb();
+  const cursor = { get: () => getCursor(db, 'remotive'), set: (v) => setCursor(db, 'remotive', '', v) };
+  const first = await fetchFeed({ db, runId: null, connector: 'remotive', providerId: 'remotive', cursor, fetchJobs: async () => [job(1, 3), job(2, 1)] });
+  assert.deepEqual(first, { read: 2, newListings: 2, seenBefore: 0 });
+  assert.equal(getCursor(db, 'remotive').lastPostedAt, new Date(day(1)).toISOString());
+  const second = await fetchFeed({ db, runId: null, connector: 'remotive', providerId: 'remotive', cursor, fetchJobs: async () => [job(1, 3), job(2, 1), job(3, 0)] });
+  assert.deepEqual(second, { read: 3, newListings: 1, seenBefore: 0 });
+  assert.equal(db.prepare(`SELECT COUNT(*) n FROM listings WHERE connector = 'remotive'`).get().n, 3);
+});
+
+test('the same job on two boards is one job, and the company ATS link becomes the apply link', async () => {
+  const { upsertListing } = await import('../src/db/index.mjs');
+  const { dedupeListings, normTitle } = await import('../src/domain/fetch/dedupe.mjs');
+  const db = freshDb();
+  const a = upsertListing(db, { connector: 'naukri', url: 'https://www.naukri.com/job/1', company_name: 'Acme Pvt Ltd', title: 'Backend Engineer - Bengaluru' }).id;
+  const b = upsertListing(db, { connector: 'ats:greenhouse', url: 'https://boards.greenhouse.io/acme/jobs/9', company_name: 'Acme', title: 'Backend Engineer' }).id;
+  const c = upsertListing(db, { connector: 'remotive', url: 'https://remotive.com/x', company_name: 'Other Co', title: 'Backend Engineer' }).id;
+  const r = dedupeListings(db);
+  assert.deepEqual(r, { fingerprinted: 3, duplicates: 1, atsLinks: 1 });
+  const row = (id) => db.prepare('SELECT status, skip_reason, apply_url FROM listings WHERE id = ?').get(id);
+  assert.equal(row(b).status, 'skip');
+  assert.match(row(b).skip_reason, new RegExp(`duplicate of #${a} on naukri`));
+  assert.equal(row(a).apply_url, 'https://boards.greenhouse.io/acme/jobs/9');
+  assert.equal(row(c).status, 'new');
+  assert.equal(normTitle('Sr. Data Engineer (Remote) | Pune'), 'senior data engineer');
+});

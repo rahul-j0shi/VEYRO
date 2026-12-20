@@ -7,9 +7,13 @@ import { screenNew, screenBand } from '../domain/screening/screen.mjs';
 import { bandOf } from '../domain/screening/band.mjs';
 import { loadMe } from '../domain/profile/index.mjs';
 import { floorFor, globalFloorLpa } from '../domain/screening/prefs.mjs';
-import { targetingFrom } from '../domain/targeting/index.mjs';
+import { targetingFrom, searchTerms, experienceQuery } from '../domain/targeting/index.mjs';
+import { scoreListings } from '../domain/scoring/index.mjs';
+import { resolveBudget } from '../domain/budgets/index.mjs';
+import { getCursor, setCursor } from '../domain/fetch/cursors.mjs';
+import { dedupeListings } from '../domain/fetch/dedupe.mjs';
 
-export async function runStep(db, step, { connector, offline = false, args = [], log = console.error } = {}) {
+export async function runStep(db, step, { connector, offline = false, args = [], log = console.error, query = null } = {}) {
   const targets = connector ? [await getConnector(connector)] : await connectorsFor(step);
   const results = {};
   const agentOnly = [];
@@ -24,7 +28,12 @@ export async function runStep(db, step, { connector, offline = false, args = [],
     const runId = startRun(db, step === 'find' ? 'find' : step, c.id);
     log(`${step}: ${c.id}`);
     try {
-      results[c.id] = await impl({ db, runId, offline, args, route });
+      // query: what to search for, from the profile; pages: this board's fetch budget; cursor: where its last fetch stopped
+      const pages = budgetOr(db, 'fetch.pages-per-run', c.id);
+      results[c.id] = await impl({
+        db, runId, offline, args, route, query, pages, log, connectorId: c.id,
+        cursor: { get: (q = '') => getCursor(db, c.id, q), set: (v, q = '') => setCursor(db, c.id, q, v) },
+      });
       finishRun(db, runId, 'ok', results[c.id]);
     } catch (err) {
       finishRun(db, runId, 'failed', { error: String(err.message ?? err) });
@@ -34,15 +43,41 @@ export async function runStep(db, step, { connector, offline = false, args = [],
   return { results, agentOnly };
 }
 
+const budgetOr = (db, key, board) => {
+  try {
+    return resolveBudget(db, key, board).value;
+  } catch {
+    return null;
+  }
+};
+
+/** What every board's fetch searches for, from the profile. */
+export function profileQuery(me) {
+  const t = targetingFrom(me);
+  return { terms: searchTerms(t), experience: experienceQuery(me, t), roles: t.roles, location: me.location ?? {}, authorizedIn: [].concat(me.work_authorization?.authorized_in ?? []) };
+}
+
 export async function find(db, opts = {}) {
-  const out = await runStep(db, 'find', opts);
   const me = loadMe();
+  const targeting = targetingFrom(me);
+  const out = await runStep(db, 'find', { ...opts, query: profileQuery(me) });
+  out.duplicates = dedupeListings(db);
   const band = bandOf(me);
-  out.screened = screenNew(db, { minimumInr: globalFloorLpa(me) * 100_000, band, floorFor: floorFor(db, me), targeting: targetingFrom(me) });
+  out.screened = screenNew(db, { minimumInr: globalFloorLpa(me) * 100_000, band, floorFor: floorFor(db, me), targeting });
   out.band = { [`${band.min}-${band.max} yrs`]: 1, ...screenBand(db, band) };
+  out.scored = scoreListings(db, { me, targeting, connector: opts.connector ?? null }).scored;
   if (opts.triage !== false) {
+    // Each board sends on its best and freshest new jobs, up to its fetch budget (fetch.per-run).
     const { triage } = await import('./triage.mjs');
-    out.triage = await triage(db, { limit: opts.triageLimit ?? 50, connector: opts.connector ?? null, log: opts.log });
+    const boards = opts.connector ? [opts.connector]
+      : db.prepare(`SELECT DISTINCT connector FROM listings WHERE status = 'seen'`).all().map((r) => r.connector);
+    out.triage = {};
+    for (const b of boards) {
+      const limit = opts.triageLimit ?? budgetOr(db, 'fetch.per-run', b.replace(/^ats:.*/, 'ats')) ?? 20;
+      const r = await triage(db, { limit, connector: b, log: opts.log, me, targeting });
+      if (r.considered) out.triage[b] = r;
+    }
+    out.rescored = scoreListings(db, { me, targeting, connector: opts.connector ?? null }).scored; // JDs read in triage
   }
   return out;
 }
