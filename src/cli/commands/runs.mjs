@@ -8,6 +8,7 @@ import { isAgentStep } from '../../connectors/define.mjs';
 import { readFileSync } from 'node:fs';
 import { flags, payload, print, withDb } from '../helpers.mjs';
 import { listFlows, readFlow, writeFlow, resetFlow } from '../../domain/flows/index.mjs';
+import { savePreset, listPresets, deletePreset, runPreset } from '../../domain/presets/index.mjs';
 
 export default (argv) => ({
   // veyro connectors [--json] [--all]   active connectors; --all adds inactive and turned-off ones with the reason
@@ -26,6 +27,17 @@ export default (argv) => ({
       const steps = c.steps.map((s) => (isAgentStep(c[s]) ? `${s}:${c[s].actor}` : `${s}:code`)).join('  ');
       console.log(`${c.id.padEnd(12)} ${c.kind.padEnd(9)} ${c.status.padEnd(6)} resume=${c.resumeMode.padEnd(15)} ${steps}${state === 'active' ? '' : `   [${state}: ${reason}]`}`);
     }
+  },
+
+  // Saved run settings. veyro presets | save <name> <pipeline> '<json params>' | run <name> | delete <name>
+  presets() {
+    const [a, name, pipeline, json] = argv;
+    withDb((db) => {
+      if (a === 'save') print(savePreset(db, { name, pipeline, params: json ? payload(json) : {} }));
+      else if (a === 'run') print(runPreset(db, name, startUiRun));
+      else if (a === 'delete') print(deletePreset(db, name));
+      else print(listPresets(db));
+    });
   },
 
   // Per-board playbooks, and your own versions of them (profile/flows/<id>/).

@@ -13,7 +13,7 @@ import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
 import { count, read } from '@/lib/db';
 import { doctorChecks } from '@/lib/doctor';
 import { ago } from '@/lib/utils';
-import { startRun } from '../actions';
+import { deletePreset, startPreset, startRun } from '../actions';
 import { getLogins } from '@/lib/logins';
 import { runnableBoards } from '@/lib/connectors';
 import { veyroJson } from '@/lib/cli';
@@ -34,15 +34,42 @@ export default async function Runs({ searchParams }: { searchParams: SearchQ }) 
   const runs = read<Run>(`SELECT id, pipeline, connector, kind, status, started_at, finished_at, dry_run, cost_usd, params_json FROM runs ORDER BY id DESC LIMIT ? OFFSET ?`, pg.size, pg.offset);
   const running = runs.find((r) => r.status === 'running' && r.kind === 'agent');
   const leads = count(`SELECT COUNT(*) n FROM outreach WHERE status IN ('needs_you','drafted')`);
+  const presets = read<{ name: string; pipeline: string; params_json: string; last_run_at: string | null }>('SELECT name, pipeline, params_json, last_run_at FROM run_presets ORDER BY name');
+  const describe = (pipeline: string, json: string) => {
+    const p = JSON.parse(json);
+    if (pipeline === 'apply') return `apply on ${(p.boards ?? []).join(', ')}, cap ${p.cap}${p.dryRun ? ', dry run' : ''}`;
+    if (pipeline === 'find') return `find${p.connector ? ` on ${p.connector}` : ' on all sources'}`;
+    if (pipeline === 'reachout') return p.mode === 'draft' ? 'reach out, drafts only' : 'reach out';
+    return pipeline;
+  };
 
   return (
     <>
-      <PageTitle title="Runs" sub="Start work here and watch it live. Find runs as code. Scan & Apply and Reach-out open a Claude Code window (approve Claude in Chrome there once); their progress and questions show here." />
+      <PageTitle title="Runs" sub="Start work here and watch it live. Find runs as code. Scan & Apply and Reach-out run Claude Code in the background; their steps show here, and anything that needs your yes or an answer waits in the Inbox." />
       <Flash q={q} />
       {running && (
         <Link href={`/runs/${running.id}`} className="mb-4 block rounded-lg border border-primary/50 bg-primary/10 p-3 text-sm text-primary">
           Run {running.id} ({running.pipeline}) is running: watch it →
         </Link>
+      )}
+
+      {presets.length > 0 && (
+        <Card className="mb-4">
+          <CardHeader><CardTitle>Presets</CardTitle></CardHeader>
+          <CardContent>
+            <ul className="divide-y text-sm">
+              {presets.map((p) => (
+                <li key={p.name} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                  <div><span className="font-medium">{p.name}</span> <span className="text-muted-foreground">{describe(p.pipeline, p.params_json)}{p.last_run_at ? ` · last run ${ago(p.last_run_at)}` : ''}</span></div>
+                  <div className="flex gap-2">
+                    <form action={startPreset}><Back to={back} /><input type="hidden" name="name" value={p.name} /><Button size="sm" disabled={Boolean(running) && p.pipeline !== 'find'}><Play className="size-3.5" /> Run</Button></form>
+                    <form action={deletePreset}><Back to={back} /><input type="hidden" name="name" value={p.name} /><Button size="sm" variant="outline">Delete</Button></form>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
       )}
 
       <div className="mb-6 grid gap-4 lg:grid-cols-3">
@@ -56,6 +83,7 @@ export default async function Runs({ searchParams }: { searchParams: SearchQ }) 
               <Select name="connector" aria-label="source" options={[['', 'all sources'], ['ats', 'company career pages'], ['yc', 'YC']]} className="w-full" />
               <label className="flex items-center gap-2"><input type="checkbox" name="triage" defaultChecked /> Triage new roles with Haiku</label>
               <label className="flex items-center gap-2"><input type="checkbox" name="offline" /> Offline (re-read saved pages only)</label>
+              <Input name="presetName" aria-label="save as preset" placeholder="Save as preset (optional name)" className="w-full" />
               <Button type="submit" className="w-full"><Play className="size-4" /> Run find</Button>
             </form>
           </CardContent>
@@ -67,7 +95,7 @@ export default async function Runs({ searchParams }: { searchParams: SearchQ }) 
             <form action={startRun} className="space-y-3 text-sm">
               <Back to={back} />
               <input type="hidden" name="pipeline" value="apply" />
-              <p className="text-muted-foreground">One pass per board, in your signed-in Chrome: search with the board&apos;s filters, keep only roles that fit your rules and 2–3 year band, apply to them. Each job is read once. Every submit passes the gates; when it needs you, it asks in the Inbox.</p>
+              <p className="text-muted-foreground">One pass per board, in your signed-in Chrome: search with the board&apos;s filters, keep only roles that fit your rules and experience band, apply to them. Each job is read once. Every submit passes the gates; when it needs you, it asks in the Inbox.</p>
               <fieldset className="grid grid-cols-2 gap-1">
                 <legend className="mb-1 text-xs text-muted-foreground">Boards</legend>
                 {BOARDS.map(([id, label]) => {
@@ -88,6 +116,7 @@ export default async function Runs({ searchParams }: { searchParams: SearchQ }) 
                 <input type="checkbox" name="dryRun" defaultChecked className="mt-0.5" />
                 <span><b>Dry run</b>: fill every form but never click the final Submit. Check the answers on each application, then run for real.</span>
               </label>
+              <Input name="presetName" aria-label="save as preset" placeholder="Save as preset (optional name)" className="w-full" />
               <Button type="submit" className="w-full" disabled={Boolean(running)}><Play className="size-4" /> Start scan &amp; apply</Button>
               {running && <p className="text-xs text-muted-foreground">Run {running.id} is still going; one Claude run at a time.</p>}
             </form>
@@ -102,6 +131,7 @@ export default async function Runs({ searchParams }: { searchParams: SearchQ }) 
               <input type="hidden" name="pipeline" value="reachout" />
               <p className="text-muted-foreground">Write and send the {leads} waiting leads and drafts (emails with your resume attached, LinkedIn notes), plus due follow-ups. Each one passes the outreach gates.</p>
               <Select name="mode" aria-label="mode" options={[['send', 'Send'], ['draft', 'Save as Gmail drafts only']]} className="w-full" />
+              <Input name="presetName" aria-label="save as preset" placeholder="Save as preset (optional name)" className="w-full" />
               <Button type="submit" className="w-full" disabled={Boolean(running) || leads === 0}><Play className="size-4" /> Start reach-out run</Button>
             </form>
           </CardContent>
