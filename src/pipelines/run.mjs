@@ -66,6 +66,11 @@ export async function find(db, opts = {}) {
   out.screened = screenNew(db, { minimumInr: globalFloorLpa(me) * 100_000, band, floorFor: floorFor(db, me), targeting });
   out.band = { [`${band.min}-${band.max} yrs`]: 1, ...screenBand(db, band) };
   out.scored = scoreListings(db, { me, targeting, connector: opts.connector ?? null }).scored;
+  if (opts.research !== false && !opts.offline) {
+    // research the companies behind the best new jobs, so their scores and outreach can use it
+    const { researchCompanies } = await import('./company-research.mjs');
+    out.research = await researchCompanies(db, { log: opts.log ?? (() => {}) });
+  }
   if (opts.triage !== false) {
     // Each board sends on its best and freshest new jobs, up to its fetch budget (fetch.per-run).
     const { triage } = await import('./triage.mjs');
