@@ -1,7 +1,10 @@
 // Finds every connector in connectors/*/index.mjs and loads it as a kernel plugin.
-// A connector is "active" when it is enabled in veyro.config.yml and the services it
-// injects exist; pipelines and the CLI only ever see active connectors.
+// A connector is "active" when it is on (the switch in Settings → Connectors, else
+// veyro.config.yml, else its own default: off when its terms forbid automated use) and the
+// services it injects exist; pipelines and the CLI only ever see active connectors.
 import { readdirSync, existsSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { DEFAULT_DB_PATH } from '../db/index.mjs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { REPO_ROOT } from '../config/paths.mjs';
@@ -34,6 +37,22 @@ async function discover() {
   return out;
 }
 
+/** The on/off switches set in the UI (settings connector:<id> = on | off), read without migrating. */
+export function connectorToggles(path = process.env.VEYRO_DB || DEFAULT_DB_PATH) {
+  if (!existsSync(path)) return {};
+  let db;
+  try {
+    db = new DatabaseSync(path, { readOnly: true });
+    return Object.fromEntries(db.prepare(`SELECT key, value FROM settings WHERE key LIKE 'connector:%'`).all().map((r) => [r.key.slice('connector:'.length), r.value]));
+  } catch {
+    return {};
+  } finally {
+    db?.close();
+  }
+}
+
+const enabledFor = (c, config, toggles) => connectorConfig(c.id, config, { enabledByDefault: c.descriptor.enabledByDefault, toggles });
+
 /** Boot the kernel once per process: platform services, then every enabled connector. */
 export function boot({ config = loadConfig() } = {}) {
   booting ??= (async () => {
@@ -44,8 +63,9 @@ export function boot({ config = loadConfig() } = {}) {
     ctx.plugin(mailPlugin);
     const all = await discover();
     const loader = new Loader(ctx);
-    await loader.reconcile([...all.values()].map((c) => ({ id: c.id, plugin: c.plugin, ...connectorConfig(c.id, config) })));
-    return { ctx, loader, all, config };
+    const toggles = connectorToggles();
+    await loader.reconcile([...all.values()].map((c) => ({ id: c.id, plugin: c.plugin, ...enabledFor(c, config, toggles) })));
+    return { ctx, loader, all, config, toggles };
   })();
   return booting;
 }
@@ -58,12 +78,18 @@ export async function loadConnectors() {
 
 /** Every connector with its state: active, off (veyro.config.yml), inactive (a missing service) or failed. */
 export async function connectorStates() {
-  const { all, loader, config } = await boot();
+  const { all, loader, config, toggles } = await boot();
   return [...all.values()].map((c) => {
-    if (!connectorConfig(c.id, config).enabled) return { id: c.id, connector: c, state: 'off', reason: 'turned off in veyro.config.yml' };
+    const on = enabledFor(c, config, toggles);
+    if (!on.enabled) {
+      const reason = on.source === 'switch' ? 'turned off in Settings → Connectors'
+        : on.source === 'config' ? 'turned off in veyro.config.yml'
+          : `off by default: ${c.label}'s terms forbid automated use${c.descriptor.terms.source ? ` (${c.descriptor.terms.source})` : ''}. Turn it on in Settings → Connectors if you accept the risk to your account.`;
+      return { id: c.id, connector: c, state: 'off', reason, source: on.source };
+    }
     const f = loader.get(c.id)?.describe();
     const reason = f?.error ?? (f?.missing?.length ? f.missing.map((m) => MISSING[m] ?? `needs the ${m} service`).join('; ') : null);
-    return { id: c.id, connector: c, state: f?.state === 'active' ? 'active' : f?.state ?? 'inactive', reason };
+    return { id: c.id, connector: c, state: f?.state === 'active' ? 'active' : f?.state ?? 'inactive', reason, source: on.source };
   });
 }
 

@@ -16,5 +16,9 @@ export default defineDescriptor({
     find: 'flows/board.md',
     apply: 'flows/board.md',
   },
+  // Naukri's terms ban "automated means to crawl and/or scrape content". Off until you turn it on.
+  // a human pace on a board that bans automation
+  budgets: { 'applications.per-day': 10, 'applications.min-gap-seconds': 60 },
+  terms: { automation: 'forbidden', source: 'https://www.naukri.com/termsconditions', checked: '2026-12-20', note: 'Bans automated means to crawl or scrape, and access except through its own interfaces.' },
   inject: ['signin', 'budgets'],
 });

@@ -3,7 +3,8 @@ import { ask, answerPrompt, getPrompt, expirePrompt, logEvent, events, waitingPr
 import { doctor as doctorChecks } from '../../libs/platform-doctor/index.mjs';
 import { logins, setLogin } from '../../libs/platform-signin/index.mjs';
 import { startUiRun, stopUiRun, pauseUiRun, resumeUiRun, reapDeadRuns } from '../../pipelines/agent.mjs';
-import { loadConnectors, connectorStates } from '../../connectors/registry.mjs';
+import { loadConnectors, connectorStates, boot } from '../../connectors/registry.mjs';
+import { setSetting, deleteSetting } from '../../db/settings.mjs';
 import { isAgentStep } from '../../connectors/define.mjs';
 import { readFileSync } from 'node:fs';
 import { flags, payload, print, withDb } from '../helpers.mjs';
@@ -12,12 +13,25 @@ import { savePreset, listPresets, deletePreset, runPreset } from '../../domain/p
 
 export default (argv) => ({
   // veyro connectors [--json] [--all]   active connectors; --all adds inactive and turned-off ones with the reason
+  // veyro connectors [--all] [--json] | on|off|default <id>
   async connectors() {
+    const [action, id] = argv;
+    if (['on', 'off', 'default'].includes(action)) {
+      const { all } = await boot();
+      if (!all.has(id)) throw new Error(`unknown connector "${id}"`);
+      return withDb((db) => {
+        if (action === 'default') deleteSetting(db, `connector:${id}`);
+        else setSetting(db, `connector:${id}`, action);
+        const c = all.get(id);
+        print({ id, switch: action, terms: c.descriptor.terms.automation, note: action === 'on' && c.descriptor.terms.automation === 'forbidden' ? `${c.label}'s terms forbid automated use: ${c.descriptor.terms.note}` : undefined });
+      });
+    }
     const f = flags(argv);
     const states = (await connectorStates()).filter((s) => f.all || s.state === 'active');
     if (f.json) {
-      return print(states.map(({ connector: c, state, reason }) => ({
-        id: c.id, label: c.label, kind: c.kind, status: c.status, state, reason,
+      return print(states.map(({ connector: c, state, reason, source }) => ({
+        id: c.id, label: c.label, kind: c.kind, status: c.status, state, reason, source,
+        terms: c.descriptor.terms, enabledByDefault: c.descriptor.enabledByDefault,
         resumeMode: c.resumeMode, requiresLogin: c.requiresLogin, loginUrl: c.loginUrl, loginCheckUrl: c.loginCheckUrl,
         steps: Object.fromEntries(c.steps.map((s) => [s, isAgentStep(c[s]) ? c[s].actor : 'code'])),
         playbooks: Object.fromEntries(c.steps.filter((s) => isAgentStep(c[s])).map((s) => [s, c[s].playbook])),

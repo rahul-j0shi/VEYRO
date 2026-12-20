@@ -75,3 +75,20 @@ test('the contract rejects bad descriptors and adapters', () => {
   assert.throws(() => defineConnector({ descriptor: { id: 'extra', label: 'x', flows: { find: 'code' } }, adapter: { find() {}, apply() {} } }), /doesn't list that flow/);
   assert.throws(() => agent({ playbook: 'x.md', actor: 'robot' }), /unknown agent actor/);
 });
+
+test('boards whose terms forbid automation are off by default, and the switch decides over the config', async () => {
+  const { connectorConfig } = await import('../src/config/index.mjs');
+  const { default: linkedin } = await import('../connectors/linkedin/index.mjs');
+  const { default: indeed } = await import('../connectors/indeed/index.mjs');
+  const { default: instahyre } = await import('../connectors/instahyre/index.mjs');
+  assert.equal(linkedin.descriptor.terms.automation, 'forbidden');
+  assert.equal(linkedin.descriptor.enabledByDefault, false);
+  assert.equal(instahyre.descriptor.enabledByDefault, true);
+  assert.ok(!indeed.steps.includes('apply'), 'Indeed has no apply flow');
+  const cfg = { connectors: {} };
+  assert.equal(connectorConfig('linkedin', cfg, { enabledByDefault: false }).enabled, false);
+  assert.equal(connectorConfig('linkedin', { connectors: { linkedin: { enabled: true } } }, { enabledByDefault: false }).enabled, true);
+  const off = connectorConfig('linkedin', { connectors: { linkedin: { enabled: true } } }, { enabledByDefault: false, toggles: { linkedin: 'off' } });
+  assert.deepEqual([off.enabled, off.source], [false, 'switch']);
+  assert.equal(connectorConfig('naukri', cfg, { enabledByDefault: false, toggles: { naukri: 'on' } }).enabled, true);
+});

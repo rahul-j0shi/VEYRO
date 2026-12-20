@@ -12,6 +12,9 @@ import { ago } from '@/lib/utils';
 import { BoardActions } from '@/components/board-actions';
 import { SignInBadge, SignInChecklist } from '@/components/sign-in-checklist';
 import { getLogins } from '@/lib/logins';
+import { Back } from '@/components/flash';
+import { Button } from '@/components/ui/button';
+import { switchConnector } from '../actions';
 
 type Stats = { connector: string; total: number; fit: number; queued: number; skipped: number; applied: number; last_seen: string };
 
@@ -55,6 +58,7 @@ export default async function Boards({ searchParams }: { searchParams: Search })
                 </CardTitle>
                 <div className="flex flex-wrap gap-1">
                   {c.state !== 'active' && <Badge variant="muted">{c.state}</Badge>}
+                  {c.terms.automation === 'forbidden' && <Badge variant="muted" title={c.terms.note}>terms ban automation</Badge>}
                   {c.status === 'beta' && <Badge variant="muted">beta</Badge>}
                   {c.requiresLogin && <SignInBadge login={logins[c.id]} />}
                   {Object.entries(c.steps).map(([step, who]) => <Badge key={step} variant="muted">{step}: {WHO[who] ?? who}</Badge>)}
@@ -81,6 +85,22 @@ export default async function Boards({ searchParams }: { searchParams: Search })
                 </div>
                 {c.steps.find && !c.steps.apply && <p className="text-xs text-muted-foreground">List only: matches go to the queue for the board or company-page pass.</p>}
                 {c.reason && <p className="text-xs text-muted-foreground">{c.reason}</p>}
+                {c.terms.automation === 'forbidden' && (
+                  <p className="text-xs text-muted-foreground">
+                    {c.label}&apos;s terms: {c.terms.note}{' '}
+                    {c.terms.source && <a href={c.terms.source} target="_blank" rel="noreferrer" className="text-primary">Read them</a>}.
+                    {' '}Turning it on means accepting the risk to your account; VEYRO then works only in your browser, at a human pace.
+                  </p>
+                )}
+                <form action={switchConnector} className="flex items-center gap-2 border-t pt-3 text-xs" data-testid={`switch-${c.id}`}>
+                  <Back to={back} />
+                  <input type="hidden" name="connector" value={c.id} />
+                  <span className="text-muted-foreground">{c.state === 'off' ? 'Off' : 'On'}{c.source === 'default' ? ' (default)' : c.source === 'config' ? ' (veyro.config.yml)' : ''}</span>
+                  {c.state === 'off'
+                    ? <Button size="sm" variant="outline" name="to" value="on">Turn on</Button>
+                    : <Button size="sm" variant="outline" name="to" value="off">Turn off</Button>}
+                  {c.source === 'switch' && <Button size="sm" variant="ghost" name="to" value="default">Use default</Button>}
+                </form>
               </CardContent>
             </Card>
           );

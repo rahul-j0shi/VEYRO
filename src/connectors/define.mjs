@@ -30,6 +30,11 @@ export const KINDS = Object.freeze(['board', 'ats', 'directory', 'channel']);
 export const STATUSES = Object.freeze(['stable', 'beta']);
 export const AGENT_ACTORS = Object.freeze(['claude-in-chrome', 'playwright']);
 export const RESUME_MODES = Object.freeze(['profile', 'per-application', 'attachment', 'none']);
+// What a source's own terms say about automated use, as last read (terms.source, terms.checked):
+//   allowed    a published API or feed meant to be read by programs
+//   unclear    not checked, or the terms don't say
+//   forbidden  the terms ban bots or automated access: the connector is off until the user turns it on
+export const TERMS = Object.freeze(['allowed', 'unclear', 'forbidden']);
 //   profile          the board uses the resume already on the user's profile (board_resume_sync)
 //   per-application  each application uploads a file; the resume matcher picks which
 //   attachment       attached to an email by a send flow
@@ -73,7 +78,10 @@ export function defineDescriptor(d) {
   }
   if (!Object.keys(flows).length) throw new Error(`${where}: implements no flow (${FLOWS.join(', ')})`);
   const site = Object.freeze({ home: null, login: null, signedInCheck: null, hosts: [], requiresLogin: false, ...(d.site ?? {}) });
-  const out = Object.freeze({ inject: [], budgets: {}, config: {}, notes: '', ...d, kind, status, resumeMode, flows: Object.freeze(flows), site });
+  const terms = Object.freeze({ automation: 'unclear', source: null, checked: null, note: '', ...(d.terms ?? {}) });
+  if (!TERMS.includes(terms.automation)) throw new Error(`${where}: terms.automation must be one of ${TERMS.join(', ')}`);
+  const enabledByDefault = d.enabledByDefault ?? terms.automation !== 'forbidden';
+  const out = Object.freeze({ inject: [], budgets: {}, config: {}, notes: '', ...d, kind, status, resumeMode, flows: Object.freeze(flows), site, terms, enabledByDefault });
   DEFINED.add(out);
   return out;
 }
@@ -108,6 +116,8 @@ export function defineConnector({ descriptor, adapter = {}, base: baseUrl }) {
     resumeMode: d.resumeMode,
     notes: d.notes,
     requiresLogin: Boolean(d.site.requiresLogin),
+    terms: d.terms,
+    enabledByDefault: d.enabledByDefault,
     loginUrl: d.site.login ?? d.site.home ?? null,
     loginCheckUrl: d.site.signedInCheck ?? null,
     hosts: d.site.hosts,

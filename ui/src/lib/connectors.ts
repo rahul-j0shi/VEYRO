@@ -9,6 +9,9 @@ export type Connector = {
   status: 'stable' | 'beta';
   state: 'active' | 'inactive' | 'off' | 'failed';
   reason: string | null;
+  source: 'switch' | 'config' | 'default' | null;
+  terms: { automation: 'allowed' | 'unclear' | 'forbidden'; source: string | null; checked: string | null; note: string };
+  enabledByDefault: boolean;
   resumeMode: string;
   requiresLogin: boolean;
   loginUrl: string | null;

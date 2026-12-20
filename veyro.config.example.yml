@@ -39,7 +39,7 @@ resumes:
   tiebreak-margin: 0.1
 
 runs:
-  default-boards: [naukri, linkedin, instahyre, wellfound, yc]   # ticked by default in Scan & Apply
+  default-boards: [instahyre, wellfound, yc]   # ticked by default in Scan & Apply
   launcher: headless              # headless (report to the Runs page, approvals in the Inbox) | terminal
   approval-timeout-minutes: 15    # a run takes no answer in the Inbox as a no after this long
   max-turns: 300                  # ceiling on one run's Claude Code turns
