@@ -51,6 +51,9 @@ export default async function Board({ params, searchParams }: { params: Promise<
       COALESCE(l.fit_reason, l.skip_reason) AS why, COALESCE(substr(l.posted_at, 1, 10), substr(l.first_seen_at, 1, 10)) AS seen, l.min_years, l.max_years, l.apply_method
     FROM listings l WHERE ${w} ORDER BY COALESCE(substr(l.posted_at, 1, 10), substr(l.first_seen_at, 1, 10)) DESC, (l.priority = 'must_apply') DESC, l.fit_score DESC, l.id DESC LIMIT ? OFFSET ?`, ...args, pg.size, pg.offset);
   const lastApply = one<{ id: number; status: string; started_at: string }>(`SELECT r.id, r.status, r.started_at FROM runs r WHERE r.pipeline = 'apply' AND r.params_json LIKE ? ORDER BY r.id DESC LIMIT 1`, `%"${id}"%`);
+  const flows = (await veyroJson<{ connector: string; flows: { flow: string; path: string; source: string; default: string }[] }[]>(['flows', id, '--json']))[0]?.flows ?? [];
+  // find and apply often share one playbook file: one row per file
+  const files = [...new Map(flows.map((f) => [f.default, { ...f, flows: flows.filter((g) => g.default === f.default).map((g) => g.flow) }])).values()];
   const lastScan = one<{ id: number; status: string; started_at: string }>(`SELECT id, status, started_at FROM runs WHERE pipeline = 'find' AND connector = ? ORDER BY id DESC LIMIT 1`, id);
 
   return (
@@ -65,6 +68,21 @@ export default async function Board({ params, searchParams }: { params: Promise<
       <Flash q={q} />
       {login && <ul className={cn('mb-4 rounded-lg border px-3 text-sm', login.state === 'out' ? 'border-destructive/50 bg-destructive/5' : '')}><SignInRow login={login} back={back} /></ul>}
       {lastScan?.status === 'running' && <Link href={`/runs/${lastScan.id}`} className="mb-4 block rounded-lg border border-primary/50 bg-primary/10 p-3 text-sm text-primary">A scan of this board is running: watch it →</Link>}
+
+      {files.length > 0 && (
+        <div className="mb-4 rounded-lg border p-3 text-sm" data-testid="board-flows">
+          <div className="mb-1 font-medium">How VEYRO works on {c.label}</div>
+          <ul className="space-y-1">
+            {files.map((f) => (
+              <li key={f.default} className="flex flex-wrap items-center gap-2">
+                <span className="text-muted-foreground">{f.flows.join(' and ')}:</span>
+                <Badge variant={f.source === 'yours' ? 'default' : 'muted'}>{f.source === 'yours' ? 'your version' : 'default'}</Badge>
+                <Link href={`/boards/${id}/flows/${f.flows[0]}`} className="text-primary">{f.source === 'yours' ? 'Edit' : 'Customise'}</Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <nav className="mb-4 flex flex-wrap gap-1 border-b" data-testid="board-views">
         {VIEWS.map(([v, label]) => (

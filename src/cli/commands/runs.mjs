@@ -5,7 +5,9 @@ import { logins, setLogin } from '../../libs/platform-signin/index.mjs';
 import { startUiRun, stopUiRun, pauseUiRun, resumeUiRun, reapDeadRuns } from '../../pipelines/agent.mjs';
 import { loadConnectors, connectorStates } from '../../connectors/registry.mjs';
 import { isAgentStep } from '../../connectors/define.mjs';
+import { readFileSync } from 'node:fs';
 import { flags, payload, print, withDb } from '../helpers.mjs';
+import { listFlows, readFlow, writeFlow, resetFlow } from '../../domain/flows/index.mjs';
 
 export default (argv) => ({
   // veyro connectors [--json] [--all]   active connectors; --all adds inactive and turned-off ones with the reason
@@ -24,6 +26,24 @@ export default (argv) => ({
       const steps = c.steps.map((s) => (isAgentStep(c[s]) ? `${s}:${c[s].actor}` : `${s}:code`)).join('  ');
       console.log(`${c.id.padEnd(12)} ${c.kind.padEnd(9)} ${c.status.padEnd(6)} resume=${c.resumeMode.padEnd(15)} ${steps}${state === 'active' ? '' : `   [${state}: ${reason}]`}`);
     }
+  },
+
+  // Per-board playbooks, and your own versions of them (profile/flows/<id>/).
+  // veyro flows [<connector>] | show <connector> <flow> | set <connector> <flow> < file | reset <connector> <flow>   [--json]
+  async flows() {
+    const [a, b, c] = argv;
+    const all = await loadConnectors();
+    const get = (id) => {
+      const x = all.get(id);
+      if (!x) throw new Error(`unknown connector "${id}"`);
+      return x;
+    };
+    if (a === 'show') return print(readFlow(get(b), c));
+    if (a === 'set') return print(writeFlow(get(b), c, readFileSync(0, 'utf8')));
+    if (a === 'reset') return print(resetFlow(get(b), c));
+    const list = (a ? [get(a)] : [...all.values()]).map((x) => ({ connector: x.id, flows: listFlows(x) })).filter((x) => x.flows.length);
+    if (flags(argv).json) return print(list);
+    for (const x of list) for (const f of x.flows) console.log(`${x.connector.padEnd(12)} ${f.flow.padEnd(8)} ${f.source.padEnd(8)} ${f.path}`);
   },
 
   // Inside a UI-started run (VEYRO_RUN set): pause until the user answers in the UI.

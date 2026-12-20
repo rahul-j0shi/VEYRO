@@ -11,6 +11,7 @@ import { logEvent } from '../domain/inbox/index.mjs';
 import { doctor } from '../libs/platform-doctor/index.mjs';
 import { loadConnectors } from '../connectors/registry.mjs';
 import { checkPrompt } from '../libs/platform-signin/index.mjs';
+import { resolvePlaybook } from '../domain/flows/index.mjs';
 import { DATA_DIR, REPO_ROOT } from '../config/paths.mjs';
 import { loadConfig } from '../config/index.mjs';
 import { modelId, shq, terminalEnv, openTerminal, claudeArgs, claudeEnv } from '../libs/platform-agent/index.mjs';
@@ -94,6 +95,16 @@ const HEADLESS_RULES = (id) => `This session was started from the VEYRO web UI a
 - Never use a blanket workaround for a gate, cap, kill switch, CAPTCHA or consent tick, and never read or print credentials.
 - When done: node bin/veyro.mjs run finish ${id} ok '<json summary>', then end with a short report.`;
 
+// The playbook each board's flow follows this run: the user's own version where there is one.
+async function playbookLines(boards, flow) {
+  const all = await loadConnectors();
+  const lines = boards.map((b) => {
+    const r = all.get(b) && resolvePlaybook(all.get(b), flow);
+    return r ? `- ${b}: ${r.path}${r.source === 'yours' ? " (the user's own version: follow it over the skill's defaults)" : ''}` : null;
+  }).filter(Boolean);
+  return lines.length ? `Playbook per board:\n${lines.join('\n')}` : '';
+}
+
 async function agentPrompt(id) {
   if (run.pipeline === 'logins') {
     const all = [...(await loadConnectors()).values()].filter((c) => c.requiresLogin);
@@ -101,7 +112,8 @@ async function agentPrompt(id) {
     return `Run id ${id}: a sign-in check. Do not search, apply or message anything.\n\n${checkPrompt(pick.map((c) => ({ id: c.id, url: c.loginCheckUrl ?? c.loginUrl })))}`;
   }
   if (run.pipeline === 'find') {
-    const playbook = (await loadConnectors()).get(params.connector)?.find?.playbook ?? `connectors/${params.connector}/flows/board.md`;
+    const c = (await loadConnectors()).get(params.connector);
+    const playbook = (c && resolvePlaybook(c, 'find')?.path) ?? `connectors/${params.connector}/flows/board.md`;
     return `Use the veyro-find skill (.claude/skills/veyro-find/SKILL.md), section "Board scan", for the board "${params.connector}".
 Run id ${id}. Read ${playbook} for how to search it.
 This is a scan: search, read, judge and record. Never apply, claim, message or connect.`;
@@ -111,6 +123,7 @@ This is a scan: search, read, judge and record. Never apply, claim, message or c
 This apply run already exists: run id ${id}, cap ${params.cap} per board, dry run: ${params.dryRun ? 'YES (fill forms, never click the final Submit)' : 'no'}.
 Do NOT call "veyro run start"; use run ${id} in every claim.
 Boards, in this order: ${params.boards.join(', ')}.
+${await playbookLines(params.boards, 'apply')}
 For each board, first check you are signed in (Step 0, "Signed in?"): record it with "veyro login set <board> in|out", and when
 signed out ask the user to sign in (kind "action") before moving on. Then do Step 2's one pass:
 queued fits first, filtered search, cards read by script, cheap screening, full JD only for likely fits,
