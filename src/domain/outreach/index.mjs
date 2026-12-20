@@ -4,10 +4,10 @@
 // contact, one referral ask per company per 30 days, daily caps and pacing.
 // Every limit comes from the budgets resolver (src/domain/budgets): outreach.per-day,
 // outreach.per-hour, outreach.min-gap-seconds (+ jitter), outreach.quiet-hours, drafts.per-day.
-import { now, normalizeCompany } from './db.mjs';
-import { getSetting } from '../src/db/settings.mjs';
-import { BUDGETS, resolveBudget, quietWindow, jitterSeconds } from '../src/domain/budgets/index.mjs';
-import { loadConfig } from '../src/config/index.mjs';
+import { now, normalizeCompany } from '../../db/index.mjs';
+import { getSetting } from '../../db/settings.mjs';
+import { BUDGETS, resolveBudget, quietWindow, jitterSeconds } from '../budgets/index.mjs';
+import { loadConfig } from '../../config/index.mjs';
 
 const DAY = 86_400_000;
 const CHANNEL = {

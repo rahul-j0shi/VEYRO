@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { openDb } from '../core/db.mjs';
-import { claim, confirm, pending, stop, go, startApplyRun, setSetting } from '../core/gates.mjs';
-import { recordApplication } from '../core/tracker.mjs';
+import { openDb } from '../src/db/index.mjs';
+import { claim, confirm, pending, stop, go, startApplyRun, setSetting } from '../src/domain/applications/gates.mjs';
+import { recordApplication } from '../src/domain/applications/tracker.mjs';
 
 const freshDb = () => {
   const db = openDb(join(mkdtempSync(join(tmpdir(), 'veyro-')), 'test.db'));

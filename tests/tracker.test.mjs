@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { openDb } from '../core/db.mjs';
-import { check, similarTitle, recordApplication, recordOutreach, queue } from '../core/tracker.mjs';
-import { experience } from '../core/profile.mjs';
-import { regionOf, parseMinYears } from '../core/listing-utils.mjs';
+import { openDb } from '../src/db/index.mjs';
+import { check, similarTitle, recordApplication, recordOutreach, queue } from '../src/domain/applications/tracker.mjs';
+import { experience } from '../src/domain/profile/index.mjs';
+import { regionOf, parseMinYears } from '../src/utils/listing.mjs';
 
 const freshDb = () => openDb(join(mkdtempSync(join(tmpdir(), 'veyro-')), 'test.db'));
 
@@ -95,7 +95,7 @@ test('a failed submit stays in the queue for a retry', () => {
 });
 
 test('a Work at a Startup link resolves to the YC job already on file', async () => {
-  const { canonicalUrl, recordListings } = await import('../core/tracker.mjs');
+  const { canonicalUrl, recordListings } = await import('../src/domain/applications/tracker.mjs');
   const db = freshDb();
   db.prepare(`INSERT INTO listings (connector, url, external_id, title, status, first_seen_at, last_seen_at)
     VALUES ('yc', 'https://www.ycombinator.com/companies/acme/jobs/abc-backend', '555', 'Backend', 'fit', '2026-12-01', '2026-12-01')`).run();

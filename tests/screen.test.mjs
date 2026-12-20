@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { judge } from '../core/screen.mjs';
+import { judge } from '../src/domain/screening/screen.mjs';
 
 test('drops titles, 5+ years and pay under the floor', () => {
   assert.equal(judge({ title: 'Staff Backend Engineer' }).verdict, 'DROP');
@@ -21,8 +21,8 @@ test('keeps fits, flags stretches', () => {
 });
 
 test('triage takes only the source it was asked for', async () => {
-  const { openDb } = await import('../core/db.mjs');
-  const { eligible } = await import('../pipelines/triage.mjs');
+  const { openDb } = await import('../src/db/index.mjs');
+  const { eligible } = await import('../src/pipelines/triage.mjs');
   const { mkdtempSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');

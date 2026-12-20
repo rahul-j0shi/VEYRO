@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { extractEmails, decodeCfEmail, classify, baseDomain } from '../pipelines/contacts.mjs';
+import { extractEmails, decodeCfEmail, classify, baseDomain } from '../src/pipelines/contacts.mjs';
 
 test('finds mailto, plain and Cloudflare-protected addresses, drops junk', () => {
   const enc = (s, k = 0x42) => k.toString(16).padStart(2, '0') + [...s].map((ch) => (ch.charCodeAt(0) ^ k).toString(16).padStart(2, '0')).join('');
@@ -20,7 +20,7 @@ test('generic vs person, and off-domain addresses are excluded', () => {
 });
 
 test('a mailto with an encoded subject keeps only the address', async () => {
-  const { extractEmails } = await import('../pipelines/contacts.mjs');
+  const { extractEmails } = await import('../src/pipelines/contacts.mjs');
   const found = extractEmails('<a href="mailto:jobs@acme.io%3Fsubject%3DFounding%20Engineer">apply</a>');
   assert.deepEqual([...found.keys()], ['jobs@acme.io']);
 });

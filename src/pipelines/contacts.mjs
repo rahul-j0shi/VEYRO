@@ -10,7 +10,7 @@
 //
 // Off-domain addresses (gmail, etc.) are recorded as 'excluded': personal inboxes stay out of outreach.
 import { spawnSync } from 'node:child_process';
-import { now, tx } from '../core/db.mjs';
+import { now, tx } from '../db/index.mjs';
 
 const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36';
 const EMAIL = /[a-z0-9][a-z0-9._%+-]*@[a-z0-9][a-z0-9.-]*\.[a-z]{2,24}/gi;

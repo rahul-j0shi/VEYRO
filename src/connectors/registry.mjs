@@ -1,7 +1,7 @@
 import { readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { REPO_ROOT } from './paths.mjs';
+import { REPO_ROOT } from '../config/paths.mjs';
 
 const CONNECTORS_DIR = join(REPO_ROOT, 'connectors');
 

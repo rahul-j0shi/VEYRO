@@ -4,11 +4,11 @@
 //   kind 'agent' -> a background Claude session running a skill (apply, reachout)
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
-import { now, startRun, finishRun } from '../core/db.mjs';
-import { startApplyRun } from '../core/gates.mjs';
-import { signedOut } from '../core/logins.mjs';
-import { logEvent } from '../core/prompts.mjs';
-import { REPO_ROOT } from '../core/paths.mjs';
+import { now, startRun, finishRun } from '../db/index.mjs';
+import { startApplyRun } from '../domain/applications/gates.mjs';
+import { signedOut } from '../libs/platform-signin/index.mjs';
+import { logEvent } from '../domain/inbox/index.mjs';
+import { REPO_ROOT } from '../config/paths.mjs';
 
 export const BOARDS = ['naukri', 'linkedin', 'instahyre', 'wellfound', 'yc', 'foundit', 'indeed', 'glassdoor', 'hirist', 'hackajob', 'cutshort', 'shine', 'uplers', 'arc', 'ats', 'google-jobs'];
 
@@ -64,7 +64,7 @@ export function startUiRun(db, pipeline, params = {}) {
   if (params.signedOut?.length) logEvent(db, id, 'warn', `Left out, not signed in: ${params.signedOut.join(', ')}. Sign in to them in Chrome, then press "I've signed in" on Boards.`);
   if (pipeline === 'find' && params.connector) db.prepare('UPDATE runs SET connector = ? WHERE id = ?').run(params.connector, id);
 
-  const worker = spawn(process.execPath, [join(REPO_ROOT, 'pipelines', 'agent-worker.mjs'), String(id)], {
+  const worker = spawn(process.execPath, [join(REPO_ROOT, 'src', 'pipelines', 'agent-worker.mjs'), String(id)], {
     cwd: REPO_ROOT, detached: true, stdio: 'ignore', env: { ...process.env, VEYRO_RUN: String(id) },
   });
   worker.unref();

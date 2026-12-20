@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { inBand, bandOf, payMaxInr, DEFAULT_BAND } from '../core/band.mjs';
-import { parseYearsRange } from '../core/listing-utils.mjs';
-import { judge, screenBand } from '../core/screen.mjs';
-import { openDb } from '../core/db.mjs';
-import { recordListings } from '../core/tracker.mjs';
+import { inBand, bandOf, payMaxInr, DEFAULT_BAND } from '../src/domain/screening/band.mjs';
+import { parseYearsRange } from '../src/utils/listing.mjs';
+import { judge, screenBand } from '../src/domain/screening/screen.mjs';
+import { openDb } from '../src/db/index.mjs';
+import { recordListings } from '../src/domain/applications/tracker.mjs';
 
 test('postings whose range overlaps 2-3 years are in band', () => {
   for (const t of ['1+ years', '2+ years', '3+ years', '2-5 years', '1 to 3 Yrs', 'Any (new grads ok)', 'none stated']) {

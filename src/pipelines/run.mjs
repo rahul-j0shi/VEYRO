@@ -1,12 +1,12 @@
 // Run the code steps of a pipeline across connectors. Agent steps are listed,
 // not run: those belong to a skill session (Claude in Chrome / Playwright).
-import { startRun, finishRun } from '../core/db.mjs';
-import { connectorsFor, getConnector } from '../core/registry.mjs';
-import { isAgentStep } from '../core/connector.mjs';
-import { screenNew, screenBand } from '../core/screen.mjs';
-import { bandOf } from '../core/band.mjs';
-import { loadMe } from '../core/profile.mjs';
-import { floorFor } from '../core/prefs.mjs';
+import { startRun, finishRun } from '../db/index.mjs';
+import { connectorsFor, getConnector } from '../connectors/registry.mjs';
+import { isAgentStep } from '../connectors/define.mjs';
+import { screenNew, screenBand } from '../domain/screening/screen.mjs';
+import { bandOf } from '../domain/screening/band.mjs';
+import { loadMe } from '../domain/profile/index.mjs';
+import { floorFor } from '../domain/screening/prefs.mjs';
 
 export async function runStep(db, step, { connector, offline = false, args = [], log = console.error } = {}) {
   const targets = connector ? [await getConnector(connector)] : await connectorsFor(step);

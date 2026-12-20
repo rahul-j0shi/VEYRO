@@ -1,4 +1,4 @@
-import { defineConnector, agent } from '../../core/connector.mjs';
+import { defineConnector, agent } from '../../src/connectors/define.mjs';
 
 const playbook = '.claude/skills/veyro-apply/boards/indeed.md';
 

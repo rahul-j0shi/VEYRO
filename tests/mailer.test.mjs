@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import nodemailer from 'nodemailer';
-import { buildMessage, credentials } from '../connectors/gmail/mailer.mjs';
+import { buildMessage, credentials } from '../src/libs/platform-mail/index.mjs';
 
 test('a cold email carries the resume PDF and builds as valid MIME', async () => {
   const msg = buildMessage({ from: 'me@example.com', fromName: 'Sam Example', to: 'team@acme.io', subject: 'Hi', text: 'Body → line',

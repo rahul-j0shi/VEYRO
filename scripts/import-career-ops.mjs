@@ -3,10 +3,10 @@
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { join, basename } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { openDb, upsertListing, putDocument, startRun, finishRun, tx, now } from '../core/db.mjs';
-import { connectorForUrl } from '../core/listing-utils.mjs';
+import { openDb, upsertListing, putDocument, startRun, finishRun, tx, now } from '../src/db/index.mjs';
+import { connectorForUrl } from '../src/utils/listing.mjs';
 import { read, TRIAGE_STATUS, addScreening, listingIdByUrl, importPipeline, importScanHistory } from '../connectors/ats/ingest.mjs';
-import { PROFILE_DIR } from '../core/paths.mjs';
+import { PROFILE_DIR } from '../src/config/paths.mjs';
 import { ingestYc } from '../connectors/yc/ingest.mjs';
 
 function dumpXlsx(file, sheets, columns) {

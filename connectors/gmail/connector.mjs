@@ -1,7 +1,7 @@
-import { defineConnector } from '../../core/connector.mjs';
-import { claimOutreach, confirmOutreach, channelOf } from '../../core/outreach.mjs';
-import { loadMe } from '../../core/profile.mjs';
-import { buildMessage, send, saveDraft, credentials } from './mailer.mjs';
+import { defineConnector } from '../../src/connectors/define.mjs';
+import { claimOutreach, confirmOutreach, channelOf } from '../../src/domain/outreach/index.mjs';
+import { loadMe } from '../../src/domain/profile/index.mjs';
+import { buildMessage, send, saveDraft, credentials } from '../../src/libs/platform-mail/index.mjs';
 
 function attachmentFor(db, variantId, fullName) {
   if (!variantId) return null;

@@ -2,7 +2,7 @@
 // Line edits, not a YAML re-dump: comments and layout in me.yml survive.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { load as loadYaml } from 'js-yaml';
-import { profilePath } from './profile.mjs';
+import { profilePath } from './index.mjs';
 
 const indentOf = (line) => line.match(/^ */)[0].length;
 const isContent = (line) => line.trim() !== '' && !line.trim().startsWith('#');

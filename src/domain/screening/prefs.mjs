@@ -2,7 +2,7 @@
 //   min_lpa:<board>    pay floor in LPA for that board (default: compensation.minimum_lpa)
 //   apply_all:<board>  1 = apply to every related role in the experience band, not only strong fits
 // Stored in the settings table, so the UI, the CLI and Scan & Apply runs all read the same values.
-import { getSetting, setSetting } from './gates.mjs';
+import { getSetting, setSetting } from '../applications/gates.mjs';
 
 export function globalFloorLpa(me) {
   return Number(me?.compensation?.minimum_lpa ?? 0);
