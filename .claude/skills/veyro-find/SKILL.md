@@ -1,6 +1,6 @@
 ---
 name: veyro-find
-description: "Find new roles for the user: fetch company career pages (public ATS APIs), public job feeds (Remotive, RemoteOK, Himalayas, HN Who is hiring, We Work Remotely) and YC, screen and score them against the profile for free, research the companies behind the best ones, triage each board's best new jobs on a cheap model, and fill the apply queue. Also captures a single pasted job URL or JD into the DB. Use when the user asks to scan, find jobs, refresh the queue, or see what's new."
+description: "Find new roles for the user: fetch company career pages (public ATS APIs), public job feeds (Himalayas, HN Who is hiring, We Work Remotely) and YC, screen and score them against the profile for free, research the companies behind the best ones, triage each board's best new jobs on a cheap model, and fill the apply queue. Also captures a single pasted job URL or JD into the DB. Use when the user asks to scan, find jobs, refresh the queue, or see what's new."
 ---
 
 # VEYRO find
@@ -12,7 +12,7 @@ Discovery is code. This skill runs it, reads the result, and handles the edges.
 ```bash
 node bin/veyro.mjs find                       # every code source -> dedupe -> screen -> score -> research -> triage
 node bin/veyro.mjs find --connector ats       # only company career pages
-node bin/veyro.mjs find --connector remotive  # one public feed
+node bin/veyro.mjs find --connector himalayas # one public feed
 node bin/veyro.mjs targeting                  # the roles, search terms and experience the fetch uses
 node bin/veyro.mjs find --no-triage           # scan + free screen only (no model calls)
 node bin/veyro.mjs triage --limit 100         # triage more of the screened backlog

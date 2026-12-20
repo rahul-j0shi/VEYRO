@@ -51,7 +51,7 @@ programs: an API, a feed, or the company's own ATS board.
 
 | Connector | Terms | Why |
 |---|---|---|
-| ats, remotive, remoteok, himalayas, hn-hiring, weworkremotely | allowed | public APIs and feeds published to be read |
+| ats, himalayas, hn-hiring, weworkremotely | allowed | public APIs and feeds published to be read |
 | linkedin | forbidden | User Agreement 8.2 bans bots and automated methods |
 | naukri | forbidden | bans automated crawling and scraping |
 | indeed | forbidden (apply) | bans automating Indeed Apply; VEYRO only reads it |

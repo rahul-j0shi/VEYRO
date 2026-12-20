@@ -118,5 +118,5 @@ test('boards whose terms ban automation default to a human pace', () => {
   const db = freshDb();
   assert.deepEqual(resolveBudget(db, 'applications.per-day', 'linkedin', { config: noConfig }), { key: 'applications.per-day', scope: 'linkedin', value: 10, source: 'connector default' });
   assert.equal(resolveBudget(db, 'applications.min-gap-seconds', 'naukri', { config: noConfig }).value, 60);
-  assert.equal(resolveBudget(db, 'fetch.per-run', 'remotive', { config: noConfig }).value, 20);
+  assert.equal(resolveBudget(db, 'fetch.per-run', 'himalayas', { config: noConfig }).value, 20);
 });

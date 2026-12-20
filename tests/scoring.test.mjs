@@ -22,7 +22,7 @@ test('a fresh, in-band backend job with your skills scores high, with reasons', 
 
 test('scores are stored, and redone once the JD arrives', () => {
   const db = openDb(join(mkdtempSync(join(tmpdir(), 'veyro-')), 'test.db'));
-  const id = upsertListing(db, { connector: 'remotive', url: 'https://x.example/1', company_name: 'Acme', title: 'Backend Engineer', status: 'seen' }).id;
+  const id = upsertListing(db, { connector: 'himalayas', url: 'https://x.example/1', company_name: 'Acme', title: 'Backend Engineer', status: 'seen' }).id;
   assert.equal(scoreListings(db, { me, at }).scored, 1);
   assert.equal(scoreListings(db, { me, at }).scored, 0);
   db.prepare('UPDATE listings SET jd_text = ? WHERE id = ?').run(jd, id);

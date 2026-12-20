@@ -50,7 +50,7 @@ the code: unit tests use a throwaway database and the example profile.
 ## Commits and pull requests
 
 - Small, focused commits in [Conventional Commits](https://www.conventionalcommits.org/) style:
-  `feat(connectors): add RemoteOK find flow`, `fix(gates): count dry runs in the per-run cap`.
+  `feat(connectors): add Himalayas find flow`, `fix(gates): count dry runs in the per-run cap`.
 - The message says what changed and why. You, the human contributor, are the
   author; no AI attribution lines.
 - Fill in the pull request template, including its privacy checklist.
