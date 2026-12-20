@@ -75,10 +75,26 @@ export async function startRun(form: FormData) {
   } else if (pipeline === 'reachout') {
     params = { mode: str(form, 'mode') === 'draft' ? 'draft' : 'send', model: str(form, 'model') || 'sonnet' };
   }
+  const preset = str(form, 'presetName');
   await act(form, async () => {
+    if (preset) await veyroJson(['presets', 'save', preset, pipeline, JSON.stringify(params)]);
     const r = await veyroJson<{ run: number }>(['agent', 'start', pipeline, JSON.stringify(params)]);
     return String(r.run);
   }, (run) => (/^\d+$/.test(run) ? `/runs/${run}` : '/runs'));
+}
+
+export async function startPreset(form: FormData) {
+  await act(form, async () => {
+    const r = await veyroJson<{ run: number }>(['presets', 'run', str(form, 'name')]);
+    return String(r.run);
+  }, (run) => (/^\d+$/.test(run) ? `/runs/${run}` : '/runs'));
+}
+
+export async function deletePreset(form: FormData) {
+  await act(form, async () => {
+    await veyroJson(['presets', 'delete', str(form, 'name')]);
+    return 'Preset deleted';
+  });
 }
 
 export async function stopRun(form: FormData) {
