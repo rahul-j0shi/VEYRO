@@ -28,7 +28,7 @@ endorsed by career-ops.
 - **Reach out:** finds the right people at a company, drafts cold emails and
   LinkedIn notes, sends them at a safe pace, and follows up.
 - **Track:** one tracker for applications, replies, interviews and outcomes, with a
-  local web UI.
+  local web UI where you start runs, watch them live and answer what they ask.
 
 ## How it's built
 
@@ -66,6 +66,13 @@ context, and everything it registers (a service, a listener, a budget default) i
 an *effect* with an inverse, so unloading a plugin cleanly undoes it. A plugin can
 `inject` the services it needs and is active only while they exist: the Gmail
 channel stays inactive until you add credentials, then turns on by itself.
+
+**Runs.** A run that needs Claude starts the official Claude Code in the background
+(`claude -p`, streaming its steps as JSON). Each step shows on the run's page as it
+happens. Anything Claude Code would ask permission for goes to VEYRO's own MCP server,
+which puts it in your Inbox as **Allow** / **Say no**: Claude in Chrome once per run,
+anything outside the run's usual steps one step at a time, and never credentials or
+Claude Code's own sign-in. Questions come to the Inbox the same way.
 
 **Gates and budgets.** No submit or send happens without a `claim` first. A claim
 checks the kill switch, budgets, company cooldowns, no repeat contact within 30
@@ -112,97 +119,104 @@ off with `connectors: { <id>: { enabled: false } }` in `veyro.config.yml`.
 
 ## Get started
 
-### Prerequisites
+### Before you start: a checklist
 
-- **Node 22.13+** (VEYRO uses the built-in `node:sqlite`): `node --version`
-- **Python 3** with `openpyxl`, for the YC harvest: `pip install openpyxl`
-- **Claude Code** with the **Claude in Chrome** extension, for the board flows
-- **Google Chrome**, signed in to the boards you want VEYRO to use
-- A **Gmail app password**, only once you want to send email
+- [ ] **Node 22.13 or newer**: `node --version` (VEYRO uses the built-in `node:sqlite`)
+- [ ] **Python 3** with `openpyxl`, for the YC directory: `pip install openpyxl`
+- [ ] **Claude Code**, installed and signed in by you ([install](https://code.claude.com/docs/en/setup), and [sign-in options](#claude-code-sign-in) below)
+- [ ] **Google Chrome** with the **[Claude in Chrome](https://code.claude.com/docs/en/chrome)** extension, signed in to the same Claude account, for the boards that run in your browser
+- [ ] Your **job boards**, signed in to in Chrome by you
+- [ ] Optional: a **Gmail app password**, once you want VEYRO to send email
 
-### 1. Install
+You can skip Chrome and the boards at first: company career pages and YC run as code,
+without a browser.
+
+### Quick start: from clone to your first dry run
+
+Copy and paste these one block at a time.
 
 ```bash
+# 1. Get the code and install everything (root, UI, and Playwright's Chromium)
 git clone https://github.com/rahul-j0shi/VEYRO.git veyro
 cd veyro
-npm run setup          # root deps, UI deps, Playwright's Chromium
+npm run setup
 ```
-
-### 2. Your profile
 
 ```bash
-node bin/veyro.mjs profile init       # copies profile.example/ to profile/ and asks the essentials
+# 2. Create your profile: copies profile.example/ to profile/ and asks the essentials
+node bin/veyro.mjs profile init
 ```
-
-Then fill in the rest on the UI's **Profile** page, or edit the files in
-`profile/` directly: `me.yml` (who you are, experience, pay, notice, locations,
-skills), your resume variants in `resume/*.md`, and your outreach voice in
-`outreach/cold-email.yml`. Anything you don't know yet can stay `ASK`: flows skip
-forms that need it and ask you once. `veyro profile schema` lists every field and
-what's still missing.
-
-Coming from career-ops? Copy its user files into `profile/` and run
-`node bin/veyro.mjs import career-ops`.
-
-### 3. Database and resumes
 
 ```bash
-node bin/veyro.mjs init               # creates data/veyro.db
-node bin/veyro.mjs resume build       # renders every resume variant
-node bin/veyro.mjs status             # counts, your computed experience, what's still ASK
+# 3. Create the database and render your resumes
+node bin/veyro.mjs init
+node bin/veyro.mjs resume build
 ```
-
-### 4. Configuration (optional)
 
 ```bash
-cp veyro.config.example.yml veyro.config.yml
+# 4. Start the UI
+npm run ui
 ```
 
-Budgets, which connectors are on, the default boards for a run, the model, and
-the resume tie-break all live here. `veyro config` prints what's in effect.
+5. Open **http://localhost:4317** and go to **Settings → Setup**. It checks each piece in
+   order (Claude Code and its sign-in, Chrome and the extension, your profile and resumes,
+   board sign-ins, Gmail) and tells you the one fix for anything that isn't green.
+6. On **Runs**, press **Run find**. It reads company career pages and YC, screens what it
+   finds against your profile, and fills **Inbox → Ready to apply**.
+7. On **Runs**, start **Scan & Apply** with **Dry run** ticked (it is by default). It fills
+   every form but never presses the final Submit. The first time it uses Chrome, it asks for
+   your yes in the **Inbox**. Check the answers on each application, then run it for real.
 
-### 5. Gmail (optional, for email)
+That's it. Everything else happens in the UI.
 
-```bash
-cp .env.example .env
-```
+### Claude Code sign-in
 
-Set `GMAIL_USER` and `GMAIL_APP_PASSWORD` (Google Account → Security → 2-Step
-Verification → App passwords). Check it with `node bin/veyro.mjs email test`.
-The credentials stay in `.env` and only `src/libs/platform-mail` reads them.
+VEYRO runs the official, unmodified Claude Code on your machine, with the sign-in you set up
+for Claude Code yourself. VEYRO never asks for, reads or stores that sign-in, and has no
+sign-in of its own. Claude Code offers these options
+([Anthropic's guide](https://code.claude.com/docs/en/authentication)):
 
-### 6. Boards
+| Sign-in | How | What works in VEYRO |
+|---|---|---|
+| A Claude account | `claude auth login` in a terminal | everything, including the board flows in Claude in Chrome |
+| An Anthropic API key | set `ANTHROPIC_API_KEY` in your shell | everything that runs as code (find, research, company-site applications in Playwright, email), but not Claude in Chrome, which [needs a Claude account sign-in](https://code.claude.com/docs/en/chrome#prerequisites) |
 
-1. Sign in to each board in Chrome yourself. VEYRO never signs in for you.
-2. Upload a resume to each board's profile: `node bin/veyro.mjs resume export <variant>`
-   prints the PDF path; record it with `node bin/veyro.mjs resume synced <board> <variant>`.
-3. In the UI, **Settings → Connectors** has a sign-in checklist. Signed-out boards
-   are left out of runs.
+How you use Claude Code is covered by Anthropic's terms
+([Claude Code legal and compliance](https://code.claude.com/docs/en/legal-and-compliance),
+[Consumer Terms](https://www.anthropic.com/legal/consumer-terms)), and following them is up to
+you. **Settings → Setup** shows which sign-in Claude Code is using.
 
-### 7. Run the UI
+### Everyday use
 
-```bash
-npm run ui                            # http://localhost:4317 (set VEYRO_PORT to change)
-npm run ui:dev                        # with hot reload
-```
-
-| Page | What you do there |
+| You want to | Do this |
 |---|---|
-| **Dashboard** | Counts, latest applications, the kill switch |
-| **Inbox** | Everything waiting on you (a run's questions, profile gaps, unanswered form questions) and the jobs ready to apply |
-| **Runs** | Start Find, Apply and Reach out; pre-flight checks; live logs; history |
-| **Applications** | The tracker; update a status |
-| **Outreach** | Write or edit a message, attach a resume, send now or save to Gmail drafts |
-| **Discover** | Listings and companies |
-| **Resumes** | Previews, ATS scores, PDFs, which board holds which version |
-| **Profile** | Your profile by section, with what's left to fill |
-| **Settings** | Budgets, connectors, the kill switch, the Chrome check |
+| Find new jobs | **Runs → Run find** (all sources, or one) |
+| Apply | **Runs → Scan & Apply**: pick boards, a cap per board, dry run or not |
+| Answer what a run asks | **Inbox**: questions, "sign in then press Done", and steps that need your yes (**Allow** / **Say no**) |
+| Watch a run | its page on **Runs**: every step as it happens, with **Pause**, **Resume** and **Stop** |
+| Save a run you repeat | type a name in **Save as preset** on any run form; it then starts from **Runs → Presets** in one click |
+| Change how VEYRO works on a board | the board's page → **How VEYRO works on …** → **Customise**; **Reset to default** undoes it |
+| Change a limit | **Settings → Budgets**, `veyro budgets set <key> <value>`, or `veyro.config.yml` |
+| Stop everything now | **Stop everything** on the Dashboard, or `node bin/veyro.mjs stop "reason"` (`go` clears it) |
+| Send email | put `GMAIL_USER` and `GMAIL_APP_PASSWORD` in `.env` (`cp .env.example .env`; [app passwords](https://myaccount.google.com/apppasswords)), check with `node bin/veyro.mjs email test` |
+| Upload a resume to a board | `node bin/veyro.mjs resume export <variant>` prints the PDF; after uploading, `node bin/veyro.mjs resume synced <board> <variant>` |
+| Come from career-ops | copy its user files into `profile/`, then `node bin/veyro.mjs import career-ops` |
 
-Runs that need a browser open a Claude Code window running the same skill. Claude
-in Chrome needs one approval there; everything else is pre-allowed. When a run
-needs you, it asks in the **Inbox**.
+The UI pages:
 
-### 8. Use it from Claude Code
+| Page | What's there |
+|---|---|
+| **Dashboard** | counts, latest applications, the kill switch |
+| **Inbox** | everything waiting on you, and the jobs ready to apply |
+| **Runs** | start Find, Scan & Apply, Reach out and presets; live logs; history |
+| **Applications** | the tracker; update a status |
+| **Outreach** | write or edit a message, attach a resume, send or save to Gmail drafts |
+| **Discover** | every job and company VEYRO has seen |
+| **Resumes** | previews, ATS scores, PDFs, which board holds which version |
+| **Profile** | your profile by section, with what's left to fill |
+| **Settings** | Setup, budgets, connectors and sign-ins |
+
+### From Claude Code, without the UI
 
 Open Claude Code in the repo (`claude`) and ask in plain words, or use a skill:
 
@@ -218,17 +232,33 @@ Open Claude Code in the repo (`claude`) and ask in plain words, or use a skill:
 | `/veyro-research <company>` | company, founders, ATS board |
 | `/veyro-interview` | prep, practice, debrief |
 
-Or from the CLI alone:
+Or the CLI alone: `node bin/veyro.mjs` lists every command (`find`, `queue`, `apps`,
+`budgets`, `presets`, `flows`, `stop`, `backup`, ...).
+
+### Configuration (optional)
 
 ```bash
-node bin/veyro.mjs find               # scan + screen + triage
-node bin/veyro.mjs queue --limit 20   # what's ready to apply
-node bin/veyro.mjs apps               # the tracker
-node bin/veyro.mjs budgets            # every limit and its source
-node bin/veyro.mjs stop "travelling"  # kill switch on; `go` clears it
-node bin/veyro.mjs backup             # snapshot the DB
-node bin/veyro.mjs                    # every command
+cp veyro.config.example.yml veyro.config.yml
 ```
+
+Budgets, which connectors are on, the boards ticked by default, the model, how runs start
+(`runs.launcher: headless` or `terminal`), how long a run waits for your yes
+(`runs.approval-timeout-minutes`), and the resume tie-break. `veyro config` prints what's in
+effect. See [docs/configuration.md](docs/configuration.md).
+
+## Troubleshooting
+
+| You see | Fix |
+|---|---|
+| Setup says Claude Code isn't signed in | run `claude auth login` in a terminal, or set `ANTHROPIC_API_KEY`; then reload Setup |
+| "Claude in Chrome isn't connected" on a run | Chrome must be open; the extension must be signed in to the **same Claude account** as Claude Code; Claude Code must use a Claude account, not an API key. Run `claude --chrome` once in a terminal, then **Check the extension** on Setup |
+| Chrome still won't connect to background runs | set `runs.launcher: terminal` in `veyro.config.yml`: runs open a Claude Code window you approve in |
+| A run waits and nothing happens | look in the **Inbox**: it's waiting for an answer or your yes. No answer within `runs.approval-timeout-minutes` counts as a no |
+| A board is greyed out on Runs | you're not signed in to it: sign in in Chrome, then **I've signed in** on Settings → Connectors |
+| "cap reached" in a run | that board's daily budget is used up; see **Settings → Budgets** |
+| Nothing applies at all | the kill switch may be on: **Resume** on the Dashboard |
+| Cold-email import errors | add your voice in `profile/outreach/cold-email.yml` (see `profile.example/outreach/`) |
+| A port clash on 4317 | `VEYRO_PORT=5000 npm run ui` |
 
 ## Privacy
 

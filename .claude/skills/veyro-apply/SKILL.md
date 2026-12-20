@@ -237,7 +237,7 @@ The apply sweep only collects leads; `/veyro-reachout` writes and sends.
 `node bin/veyro.mjs run finish <run> ok '<json>'` with per-board totals, then reply with:
 1. **Totals per board**: applied vs cap, already-applied, leads collected, and the reason for any shortfall
 2. **Applied**: role, company, location (mark remote / abroad), board
-3. **Needs you**: consent ticks (tab titles), CAPTCHAs, `NeedsInput` jobs with the exact question, signed-out boards
+3. **Inbox**: consent ticks (tab titles), CAPTCHAs, `NeedsInput` jobs with the exact question, signed-out boards
 4. **External, apply on the company site**: up to 20 fits (role, company, location, link); they're in the DB for the ATS pass
 5. **Leads for /veyro-reachout**: count by kind
 6. **New questions** for the answer bank, verbatim
