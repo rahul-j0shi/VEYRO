@@ -1,7 +1,7 @@
-import { spawnSync } from 'node:child_process';
 import { defineConnector, agent } from '../../src/connectors/define.mjs';
 import { tx } from '../../src/db/index.mjs';
-import { ENGINE_DIR, PROFILE_DIR } from '../../src/config/paths.mjs';
+import { PROFILE_DIR } from '../../src/config/paths.mjs';
+import { runEngine } from '../../src/libs/platform-engine/index.mjs';
 import { importPipeline, importScanHistory } from './ingest.mjs';
 
 // Company career pages on public ATSs (Greenhouse, Lever, Ashby, Workable,
@@ -17,7 +17,7 @@ export default defineConnector({
   find(ctx) {
     if (!ctx.offline) {
       const args = ['scan.mjs', '--quiet', ...(ctx.args ?? [])];
-      const r = spawnSync('node', args, { cwd: ENGINE_DIR, stdio: 'inherit' });
+      const r = runEngine(args, { stdio: 'inherit' });
       if (r.status === 1) throw new Error('scan.mjs: configuration or fatal error');
     }
     const stats = { pipeline: 0, scanHistory: 0, newListings: 0 };

@@ -2,7 +2,7 @@
 // Detached worker for one UI-started run: node pipelines/agent-worker.mjs <run id>
 // Streams progress into run_events and closes the run when done.
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { join } from 'node:path';
 import { config as loadEnv } from 'dotenv';
@@ -12,6 +12,8 @@ import { doctor } from '../libs/platform-doctor/index.mjs';
 import { loadConnectors } from '../connectors/registry.mjs';
 import { checkPrompt } from '../libs/platform-signin/index.mjs';
 import { DATA_DIR, REPO_ROOT } from '../config/paths.mjs';
+import { loadConfig } from '../config/index.mjs';
+import { modelId, shq, terminalEnv, openTerminal } from '../libs/platform-agent/index.mjs';
 
 loadEnv({ path: join(REPO_ROOT, '.env'), quiet: true });
 const runId = Number(process.argv[2]);
@@ -150,14 +152,13 @@ If a site is refused, skip it for this run and say so in the report.
 
 // Pinned models: the UI picks a name, the run gets an exact model and effort.
 // Sonnet 5 at medium effort for applying and outreach (notes need thought; clicking forms doesn't need more).
-const MODELS = { sonnet: 'claude-sonnet-5', opus: 'claude-opus-5-5', haiku: 'claude-haiku-4-5-20251001' };
-const modelFor = () => MODELS[params.model] ?? params.model ?? MODELS.sonnet;
-const effortFor = () => params.effort ?? (run.pipeline === 'logins' ? 'low' : 'medium');
+// The default model and effort come from veyro.config.yml (agent.model, agent.effort).
+const modelFor = () => modelId(params.model ?? loadConfig().agent.model);
+const effortFor = () => params.effort ?? (run.pipeline === 'logins' ? 'low' : loadConfig().agent.effort);
 
 // Claude in Chrome asks for an interactive approval that a background (-p) session can't give,
 // so an agent run opens a visible Claude Code window running the same skill. Progress, questions
 // and gates still go through bin/veyro.mjs, so the UI follows the run as before.
-const shq = (v) => `'${String(v).replace(/'/g, `'\\''`)}'`;
 
 function launcher(dir) {
   const allowed = ALLOWED.map(shq).join(' ');
@@ -180,14 +181,6 @@ sleep 5
 `;
 }
 
-function terminalEnv() {
-  const env = { ...process.env, VEYRO_RUN: String(runId) };
-  env.DISPLAY ??= ':0';
-  const bus = `/run/user/${process.getuid()}/bus`;
-  if (!env.DBUS_SESSION_BUS_ADDRESS && existsSync(bus)) env.DBUS_SESSION_BUS_ADDRESS = `unix:path=${bus}`;
-  return env;
-}
-
 async function agentRun() {
   const needsChrome = ['apply', 'reachout', 'find', 'logins'].includes(run.pipeline);
   log('info', 'Pre-flight checks');
@@ -207,13 +200,7 @@ async function agentRun() {
   writeFileSync(script, launcher(dir), { mode: 0o755 });
 
   log('info', `Pre-flight passed; opening a Claude Code window. It asks for every approval first${sites.length ? ` (Chrome on ${sites.length} site${sites.length > 1 ? 's' : ''})` : ''}: approve them there, then it works on its own and reports here.`);
-  const term = spawn('gnome-terminal', ['--wait', `--title=VEYRO run ${runId}`, '--', 'bash', script], { env: terminalEnv(), stdio: ['ignore', 'ignore', 'pipe'] });
-  let err = '';
-  term.stderr.on('data', (d) => { err += d; });
-  const code = await new Promise((resolve) => {
-    term.on('error', (e) => { err += e.message; resolve(-1); });
-    term.on('close', resolve);
-  });
+  const { code, err } = await openTerminal(script, { title: `VEYRO run ${runId}`, env: terminalEnv({ VEYRO_RUN: String(runId) }) });
   const now = db.prepare('SELECT status, pid FROM runs WHERE id = ?').get(runId);
   if (now.status !== 'running') return log('info', 'Claude Code window closed');
   // The launcher records its own pid first thing; if it never did, the window never started.
