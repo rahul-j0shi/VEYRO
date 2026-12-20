@@ -22,6 +22,8 @@ import { bandOf } from '../core/band.mjs';
 import { normalizeCompany } from '../core/db.mjs';
 import { boardPrefs, setBoardPref, floorFor } from '../core/prefs.mjs';
 import { claim, confirm, pending, stop, go, backup, dailyBackup, startApplyRun, setSetting } from '../core/gates.mjs';
+import { BUDGETS, CHANNELS, listBudgets, resolveBudget, setBudget, describeBudget } from '../src/domain/budgets/index.mjs';
+import { BudgetError } from '../core/outreach.mjs';
 
 loadEnv({ path: join(REPO_ROOT, '.env'), quiet: true });
 
@@ -135,8 +137,15 @@ const commands = {
             updated++;
             continue;
           }
-          const id = recordOutreach(db, { kind: 'email_cold', target: a.email, name: m.target_name, company: c.name,
-            url: r?.target_url ?? undefined, subject: m.subject, body: m.body, resume, status: 'drafted' });
+          let id;
+          try {
+            id = recordOutreach(db, { kind: 'email_cold', target: a.email, name: m.target_name, company: c.name,
+              url: r?.target_url ?? undefined, subject: m.subject, body: m.body, resume, status: 'drafted' });
+          } catch (err) {
+            if (!(err instanceof BudgetError)) throw err;
+            out.push({ company: c.name, addresses: addrs.length, drafts: made, updated, stopped: err.message });
+            return print(out);
+          }
           db.prepare('UPDATE outreach SET company_id = ? WHERE id = ?').run(c.id, id);
           made++;
         }
@@ -167,8 +176,15 @@ const commands = {
         for (const a of addrs) {
           const dup = db.prepare(`SELECT 1 FROM outreach WHERE lower(target_address) = lower(?) AND kind = 'email_cold' AND status IN ('needs_you','drafted','sending','sent')`).get(a.email);
           if (dup) continue;
-          const id = recordOutreach(db, { kind: 'email_cold', target: a.email, name: a.person_name ?? `${c.name} (${a.email.split('@')[0]}@)`, company: c.name,
-            url: r?.target_url ?? undefined, subject: it.subject, body: it.body, resume: it.resume, status: 'drafted' });
+          let id;
+          try {
+            id = recordOutreach(db, { kind: 'email_cold', target: a.email, name: a.person_name ?? `${c.name} (${a.email.split('@')[0]}@)`, company: c.name,
+              url: r?.target_url ?? undefined, subject: it.subject, body: it.body, resume: it.resume, status: 'drafted' });
+          } catch (err) {
+            if (!(err instanceof BudgetError)) throw err;
+            out.push({ company: c.name, addresses: addrs.length, drafts: made, stopped: err.message });
+            return print(out);
+          }
           db.prepare('UPDATE outreach SET company_id = ? WHERE id = ?').run(c.id, id);
           made++;
         }
@@ -303,7 +319,26 @@ const commands = {
     console.log('kill switch cleared');
   },
 
-  // veyro set <key> <value>   e.g. cap_per_day 30, cap_per_day:linkedin 15, min_gap_seconds 20
+  // veyro budgets [--json]                                   every limit with its value and where it comes from
+  // veyro budgets set <key> <value> [--board <id> | --channel email|linkedin_invite|linkedin_dm]
+  //   value "off" = no limit, "" = back to veyro.config.yml / defaults.  Keys: veyro budgets keys
+  async budgets() {
+    const [action, key, value] = argv;
+    const f = flags(argv);
+    if (action === 'keys') return print(Object.fromEntries(Object.entries(BUDGETS).map(([k, d]) => [k, { scope: d.scope, default: d.default, label: d.label }])));
+    if (action === 'set') {
+      if (!key) throw new Error('usage: veyro budgets set <key> <value> [--board <id> | --channel <channel>]');
+      const scope = f.board ?? f.channel ?? null;
+      withDb((db) => setBudget(db, key, value === undefined || value?.startsWith?.('--') ? '' : value, scope));
+      return console.log(withDb((db) => describeBudget(resolveBudget(db, key, BUDGETS[key].scope === 'board' && !scope ? '__all__' : scope))));
+    }
+    const boards = [...(await loadConnectors()).values()].filter((c) => c.steps.includes('apply')).map((c) => c.id);
+    const rows = withDb((db) => listBudgets(db, { boards }));
+    if (f.json) return print({ channels: CHANNELS, budgets: rows });
+    for (const r of rows) console.log(`${r.key.padEnd(30)} ${String(r.scope).padEnd(16)} ${String(r.value ?? 'no limit').padEnd(12)} ${r.source}`);
+  },
+
+  // veyro set <key> <value>   raw setting; prefer "veyro budgets set" for limits
   set() {
     withDb((db) => setSetting(db, argv[0], argv[1]));
     console.log(`${argv[0]} = ${argv[1]}`);
@@ -358,7 +393,7 @@ const commands = {
         if (!r.ok) process.exitCode = r.retry_after_seconds ? 4 : 3;
       } else if (action === 'confirm') print(confirmOutreach(db, id, payload(json)));
       else if (action === 'pending') print(pendingOutreach(db));
-      else if (action === 'followups') print({ created: createDueFollowups(db, Number(f.days ?? 7)) });
+      else if (action === 'followups') print({ created: createDueFollowups(db, Number(f.days ?? resolveBudget(db, 'followup.after-days').value ?? 7)) });
       else throw new Error('usage: veyro outreach list|draft|claim|confirm|pending|followups [--days 7]');
     });
   },

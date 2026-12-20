@@ -1,0 +1,43 @@
+# Copy to veyro.config.yml (gitignored) and change what you need. Every key is optional:
+# anything left out uses the system default (see `node bin/veyro.mjs budgets`).
+# Secrets never go here: Gmail credentials live in .env.
+
+# Your time zone (IANA name). Used for quiet hours. Default: this machine's zone.
+# timezone: Asia/Kolkata
+
+# Turn connectors off, or give them config. Every connector is on by default.
+connectors:
+  # glassdoor:
+  #   enabled: false
+
+# Limits the gates enforce. Values set in the UI (Settings) or with
+# `veyro budgets set` win over these; "off" means no limit.
+budgets:
+  global:
+    applications.total-per-day: 60   # across all boards
+    drafts.per-day: 50               # new outreach drafts
+    followup.after-days: 7
+  boards:
+    # Per board: applications.per-run, applications.per-day, applications.per-week,
+    # applications.min-gap-seconds. Boards with an account limit (YC: 5 a week) set it themselves.
+    # naukri:
+    #   applications.per-day: 20
+  channels:
+    email:
+      outreach.per-day: 20           # Gmail sends in 24 hours
+      outreach.per-hour: 8           # cadence: protects a personal Gmail account
+      outreach.min-gap-seconds: 45
+      outreach.jitter-seconds: 30    # random extra wait per message
+      # outreach.quiet-hours: "22:00-08:00"   # no sending in your local night
+    # linkedin_invite:
+    #   outreach.per-day: 15
+    # linkedin_dm:
+    #   outreach.per-day: 15
+
+resumes:
+  ai-tiebreak: false     # ask a small model when two resumes score within the margin
+  tiebreak-margin: 0.1
+
+agent:
+  model: sonnet          # sonnet | opus | haiku, or a full model id
+  effort: medium

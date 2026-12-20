@@ -1,6 +1,7 @@
 import { now, normalizeCompany, upsertListing, tx } from './db.mjs';
 import { parseYearsRange, regionOf, ageToDate } from './listing-utils.mjs';
 import { inBand, DEFAULT_BAND, payMaxInr } from './band.mjs';
+import { draftBudget, BudgetError } from './outreach.mjs';
 
 const DAY = 86_400_000;
 const STOP = new Set(['senior', 'sr', 'junior', 'jr', 'i', 'ii', 'iii', 'the', 'and', 'of', 'a', 'an', 'for', 'in', 'at', 'remote', 'india', 'hybrid', 'onsite']);
@@ -99,10 +100,15 @@ export function recordOutreach(db, o) {
   const variant = o.resume ? db.prepare('SELECT id FROM resume_variants WHERE slug = ?').get(o.resume)?.id ?? null : null;
   const t = now();
   const personId = o.person_id ?? null;
+  const drafted = o.status !== 'needs_you';
+  if (o.status === 'drafted') {
+    const budget = draftBudget(db);
+    if (!budget.ok) throw new BudgetError(budget.reasons);
+  }
   return Number(db.prepare(`INSERT INTO outreach (kind, company_id, person_id, listing_id, target_name, target_address, subject, body_md,
-      resume_variant_id, status, provider_ref, parent_id, created_at, sent_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+      resume_variant_id, status, provider_ref, parent_id, created_at, sent_at, drafted_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
     o.kind, companyId, personId, listingId, o.name ?? null, o.target, o.subject ?? null, o.body, variant, o.status,
-    o.provider_ref ?? null, o.parent_id ?? null, t, ['sent', 'invite_sent'].includes(o.status) ? t : null).lastInsertRowid);
+    o.provider_ref ?? null, o.parent_id ?? null, t, ['sent', 'invite_sent'].includes(o.status) ? t : null, drafted ? t : null).lastInsertRowid);
 }
 
 export function recordQuestion(db, q) {
