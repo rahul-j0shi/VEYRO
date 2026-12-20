@@ -48,3 +48,25 @@ test('the same job on two boards is one job, and the company ATS link becomes th
   assert.equal(row(c).status, 'new');
   assert.equal(normTitle('Sr. Data Engineer (Remote) | Pune'), 'senior data engineer');
 });
+
+test('company ATS boards found from listings join the scan, without touching your portals.yml', async () => {
+  const { upsertListing } = await import('../src/db/index.mjs');
+  const { atsBoardOf, discoverAtsBoards, mergedPortals } = await import('../src/domain/fetch/ats-discovery.mjs');
+  const { readFileSync, writeFileSync } = await import('node:fs');
+  const { load } = await import('js-yaml');
+  assert.deepEqual(atsBoardOf('https://boards.greenhouse.io/acme/jobs/123'), { provider: 'greenhouse', board: 'https://job-boards.greenhouse.io/acme' });
+  assert.deepEqual(atsBoardOf('https://jobs.lever.co/beta-co/abc'), { provider: 'lever', board: 'https://jobs.lever.co/beta-co' });
+  assert.equal(atsBoardOf('https://www.naukri.com/job/1'), null);
+  const db = freshDb();
+  upsertListing(db, { connector: 'remotive', url: 'https://remotive.com/1', apply_url: 'https://jobs.ashbyhq.com/gamma/xyz', company_name: 'Gamma', title: 'Backend Engineer' });
+  upsertListing(db, { connector: 'naukri', url: 'https://boards.greenhouse.io/acme/jobs/9', company_name: 'Acme', title: 'Data Engineer' });
+  assert.deepEqual(discoverAtsBoards(db), { found: 2 });
+  const dir = mkdtempSync(join(tmpdir(), 'veyro-'));
+  const mine = join(dir, 'portals.yml');
+  writeFileSync(mine, 'tracked_companies:\n  - name: Acme\n    careers_url: https://job-boards.greenhouse.io/acme\n');
+  const r = mergedPortals(db, { mine, out: join(dir, 'merged.yml') });
+  assert.deepEqual([r.mine, r.added], [1, 1]);
+  const merged = load(readFileSync(r.path, 'utf8'));
+  assert.deepEqual(merged.tracked_companies.map((t) => t.name), ['Acme', 'Gamma']);
+  assert.equal(readFileSync(mine, 'utf8').includes('Gamma'), false);
+});
