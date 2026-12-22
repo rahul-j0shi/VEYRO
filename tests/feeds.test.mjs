@@ -70,3 +70,10 @@ test('company ATS boards found from listings join the scan, without touching you
   assert.deepEqual(merged.tracked_companies.map((t) => t.name), ['Acme', 'Gamma']);
   assert.equal(readFileSync(mine, 'utf8').includes('Gamma'), false);
 });
+
+test('an offline fetch reads nothing and leaves the cursor alone', async () => {
+  const db = freshDb();
+  const cursor = { get: () => getCursor(db, 'himalayas'), set: () => assert.fail('cursor moved') };
+  const r = await fetchFeed({ db, runId: null, connector: 'himalayas', providerId: 'himalayas', cursor, offline: true, fetchJobs: async () => assert.fail('fetched') });
+  assert.deepEqual(r, { read: 0, newListings: 0, seenBefore: 0 });
+});

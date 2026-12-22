@@ -57,7 +57,8 @@ export function toListing(connector, job) {
  * @param {{ db, runId, connector: string, providerId: string, entry?: object, pages?: number, cursor?: { get, set }, fetchJobs?: Function }} o
  *   fetchJobs replaces the network call (tests).
  */
-export async function fetchFeed({ db, runId, connector, providerId, entry = {}, pages = 5, cursor, fetchJobs, log = () => {} }) {
+export async function fetchFeed({ db, runId, connector, providerId, entry = {}, pages = 5, cursor, fetchJobs, offline = false, log = () => {} }) {
+  if (offline) return { read: 0, newListings: 0, seenBefore: 0 }; // feeds keep no local copy to re-read
   const since = cursor?.get();
   let jobs;
   if (fetchJobs) jobs = await fetchJobs();

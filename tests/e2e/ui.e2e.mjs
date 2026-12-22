@@ -113,7 +113,7 @@ test('listings: filters narrow the rows and survive paging', async () => {
 
 test('listings: a filter with no match shows the empty state, no pager', async () => {
   await go('/listings?q=zzzz-no-such-role-zzzz');
-  await page.getByText('No listings match.').waitFor();
+  await page.getByText('No jobs match.').waitFor();
   assert.equal(await page.getByTestId('range').count(), 0);
 });
 
@@ -269,7 +269,7 @@ test('inbox: a waiting run is released by Done in the UI', async () => {
   const exited = new Promise((r) => child.on('close', r));
   await until(() => live().prepare(`SELECT id FROM prompts WHERE status = 'waiting' AND text = 'e2e: press Done'`).get());
   await go('/inbox');
-  await page.getByText('A run is waiting for you').waitFor();
+  await page.getByRole('heading', { name: /^A run is waiting for you/ }).waitFor();
   const card = page.getByTestId('prompt').filter({ hasText: 'e2e: press Done' });
   await card.getByRole('button', { name: 'Done, continue' }).click();
   await page.waitForURL(/ok=/);
@@ -335,7 +335,7 @@ test('profile: facts, computed experience and file editors load', async () => {
   const me = JSON.parse(cli('me'));
   await go('/profile');
   await page.getByText(me.computed.experience.text, { exact: true }).waitFor();
-  assert.equal(await page.locator('#identity\\.full_name').inputValue(), me.identity.full_name);
+  assert.equal(await page.getByLabel('identity.full_name', { exact: true }).inputValue(), me.identity.full_name);
   await go('/profile?tab=cv');
   assert.ok((await page.getByLabel('cv.md').inputValue()).length > 200);
   await go('/profile?tab=resumes');

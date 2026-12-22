@@ -20,6 +20,10 @@ All notable changes. Dates are UTC.
 - Vendored scripts, prompts and data VEYRO never used.
 - The Remotive and RemoteOK connectors. Both ask for payment to use their feeds, so VEYRO no longer reads them.
 
+### Fixed
+- `veyro find --offline` no longer fetches the public feeds.
+- `npm run test:e2e` reads your own database again.
+
 ### Changed
 - The engine (scanners, liveness, CV rendering, ATS checks) is part of VEYRO, in `src/engine`, and can be changed like any other code (docs/engine.md).
 - Evaluation, interview, reply and offer guides live next to the skills that use them.

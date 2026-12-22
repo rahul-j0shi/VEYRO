@@ -10,5 +10,6 @@ if (!process.env.VEYRO_CONFIG) {
   process.env.VEYRO_CONFIG = join(tmpdir(), `veyro-test-config-${process.pid}.yml`);
   writeFileSync(process.env.VEYRO_CONFIG, 'connectors:\n  linkedin: { enabled: true }\n  naukri: { enabled: true }\n  indeed: { enabled: true }\n');
 }
-// Tests never read a developer's database, so their switches can't change which connectors load.
-process.env.VEYRO_DB ??= join(tmpdir(), `veyro-test-${process.pid}.db`);
+// Unit tests never read a developer's database, so their switches can't change which connectors
+// load. The end-to-end tests read it on purpose.
+if (!process.argv.some((a) => /[\\/]e2e[\\/]/.test(a))) process.env.VEYRO_DB ??= join(tmpdir(), `veyro-test-${process.pid}.db`);
