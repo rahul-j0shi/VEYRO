@@ -17,7 +17,7 @@ Loads only while these services exist: `budgets`.
 
 ## Notes
 
-Companies and title filters: profile/portals.yml. Career-site database: vendor/upstream/employers/.
+Companies and title filters: profile/portals.yml.
 
 Turn it off in `veyro.config.yml`:
 

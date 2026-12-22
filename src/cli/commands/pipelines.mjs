@@ -68,11 +68,4 @@ export default (argv) => ({
       db.close();
     }
   },
-
-
-  async import(source, ...rest) {
-    if (source !== 'upstream') throw new Error('usage: veyro import upstream [path]');
-    const { importUpstream } = await import('../../../scripts/import-upstream.mjs');
-    await importUpstream(rest[0]);
-  },
 });

@@ -59,7 +59,7 @@ programs: an API, a feed, or the company's own ATS board.
 
 ### A public feed in a few lines
 
-If the vendored engine has a provider for the feed (`vendor/upstream/providers/`), a connector
+If the engine has a provider for the feed (`src/engine/providers/`; [adding one](engine.md#adding-a-provider)), a connector
 is a descriptor with `flows: { find: 'code' }` and this adapter:
 
 ```js

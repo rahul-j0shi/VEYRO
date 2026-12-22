@@ -21,8 +21,9 @@ src/
     platform-mail/            Gmail SMTP/IMAP, credentials from .env, the "mail" service
     platform-agent/           Claude Code terminal windows for browser runs, model ids
     platform-llm/             lean one-shot `claude -p` calls (triage, resume tie-break)
-    platform-engine/          running vendor/upstream scripts
+    platform-engine/          runs src/engine scripts, on the same profile folder
     platform-doctor/          pre-flight checks with fixes
+  engine/                     scanners, providers, liveness, CV rendering, ATS checks (docs/engine.md)
   utils/                      args, text, time, hash, listing parsing
   connectors/                 the contract (define.mjs) and the registry (kernel boot)
   pipelines/                  find / research, triage, contacts, verify-email, YC harvest, runs
@@ -34,10 +35,9 @@ connectors/<id>/              descriptor.mjs, adapter.mjs?, flows/*.md, index.mj
 .claude/skills/veyro-*/       flows that span connectors: apply, find, reachout, resume, ...
 ui/                           Next.js + Tailwind, 127.0.0.1:4317, reads the DB, writes through the CLI
 tests/                        node --test (unit), tests/e2e (against your own data, read-only)
-docs/                         architecture, configuration, connectors, structure, spec
+docs/                         architecture, configuration, connectors, engine, structure, spec
 profile.example/              the shape of profile/ (a template: essentials are ASK)
 veyro.config.example.yml      the shape of veyro.config.yml
-vendor/upstream/            upstream engine, kept unmodified (see below)
 
 profile/  data/  exports/  veyro.config.yml  .env     gitignored: yours alone
 ```
@@ -49,22 +49,3 @@ profile/  data/  exports/  veyro.config.yml  .env     gitignored: yours alone
 - Connector ids and flow names: kebab-case. Budget keys: dotted (`applications.per-day`).
 - Wrappers around a platform or the machine: `src/libs/platform-<thing>`. Pure helpers: `src/utils/<topic>.mjs`.
 - DB tables and columns: snake_case.
-
-## vendor/upstream
-
-An unmodified copy of upstream's engine. Its scripts find each other and their
-templates by relative path, so they stay in upstream's flat layout; VEYRO reaches
-them through `src/libs/platform-engine`. The engine reads its data from
-`profile/` via the `.upstream-data` marker.
-
-| Job | Scripts |
-|---|---|
-| Find: ATS scanning | `scan`, `scan-ats-full`, `providers/*` (Greenhouse, Lever, Ashby, Workable, Workday, SmartRecruiters, Recruitee, BambooHR, ...), `discover-ats`, `discover-new-companies`, `branded-successfactors`, `employers/` (career-site database), `seeds/` (VC portfolios) |
-| Find: JD capture | `fetch-jd`, `browser-extract`, `capture-jd`, `archive-posting` |
-| Liveness / legitimacy | `check-liveness`, `confirm-at-employer`, `posting-guard`, `robots-check`, `close-stale` |
-| Dedupe | `url-key`, `listing-fingerprint`, `detect-reposts`, `jd-similarity` |
-| Scoring (zero-token) | `prescore`, `keyword-match`, `jd-skill-gap`, `jd-years`, `role-matcher`, `classify-tier`, `sponsor-check`, `salary-gap` |
-| Resume / CV | `build-cv-html`, `generate-pdf`, `cv-templates`, `templates/`, `fonts/` |
-| ATS checks | `verify-ats`, `ats-payload`, `verify-cv-structure`, `verify-cv-facts` |
-| Interviews / offers | `interview-jd-terms`, `panelist-roles`, `ics-interview`, `negotiation-roi` |
-| Prompts | `modes/` (evaluation, triage, interview, offer, reply-watch, ...) |

@@ -1,5 +1,5 @@
-// Parse upstream scan outputs (pipeline.md, pipeline-dropped.md, scan-history.tsv)
-// into veyro.db. Used by the ats connector after each scan, and by the importer.
+// Parse the scanner's outputs (pipeline.md, pipeline-dropped.md, scan-history.tsv)
+// into veyro.db. Used by the ats connector after each scan.
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';

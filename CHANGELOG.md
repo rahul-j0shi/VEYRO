@@ -15,9 +15,15 @@ All notable changes. Dates are UTC.
 - Columns and filters (board, dates, company, status, score) on Discover, the Inbox, Applications and Companies.
 
 ### Removed
+- `veyro import`, the one-time import from another tool's data folder.
+- Unused Y Combinator scripts under `connectors/yc/py`.
+- Vendored scripts, prompts and data VEYRO never used.
 - The Remotive and RemoteOK connectors. Both ask for payment to use their feeds, so VEYRO no longer reads them.
 
 ### Changed
+- The engine (scanners, liveness, CV rendering, ATS checks) is part of VEYRO, in `src/engine`, and can be changed like any other code (docs/engine.md).
+- Evaluation, interview, reply and offer guides live next to the skills that use them.
+- Requests identify themselves as `veyro`.
 - Title screening follows the profile's target roles and band (`veyro targeting`), not a fixed list; triage's rules and brief come from the profile too.
 - LinkedIn and Naukri are off by default (their terms ban automation) and keep to a human pace when on. Indeed is read only.
 

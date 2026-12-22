@@ -19,9 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-
-vendor/upstream/ is derived from upstream (https://github.com/upstream-hq/upstream),
-Copyright (c) 2026 Santiago Fernández de Valderrama, MIT License. Its original
-license text is kept at vendor/upstream/LICENSE.

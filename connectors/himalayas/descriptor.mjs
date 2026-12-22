@@ -1,6 +1,6 @@
 import { defineDescriptor } from '../../src/connectors/define.mjs';
 
-// A public job feed, read as code through the vendored engine's "himalayas" provider.
+// A public job feed, read as code through the engine's "himalayas" provider.
 export default defineDescriptor({
   id: 'himalayas',
   label: 'Himalayas',

@@ -9,11 +9,6 @@ in one SQLite file on your disk. Nothing is hosted.
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Node 22.13+](https://img.shields.io/badge/node-22.13%2B-339933)
 
-VEYRO builds on [upstream](https://github.com/upstream-hq/upstream) (MIT):
-its scanners, scoring, ATS checks and CV renderer are vendored unmodified under
-`vendor/upstream/`. VEYRO is an independent project, not affiliated with or
-endorsed by upstream.
-
 > **It acts in your name.** VEYRO submits real applications and sends real email
 > from your account. Start with dry runs, keep the default budgets until you trust
 > it, and know where the kill switch is (`veyro stop`, or **Stop everything** in the UI).
@@ -42,17 +37,17 @@ src/
   pipelines/           find, research, ingest, run (multi-step flows)
   libs/platform-*/     mail, llm, agent, engine, signin, doctor
   utils/               small pure helpers
+  engine/              scanners and job-source providers, liveness, CV rendering, ATS checks
   db/                  schema, migrations, settings, backup
   cli/                 command groups
 connectors/<id>/       one folder per board or channel: descriptor, adapter, flows/*.md
 profile.example/       the shape of a profile (your own, profile/, is gitignored)
 .claude/skills/        the Claude Code flows: /veyro-find, /veyro-apply, /veyro-reachout, ...
 ui/                    Next.js dashboard on 127.0.0.1
-vendor/upstream/     the vendored engine
 ```
 
 More detail: [architecture](docs/architecture.md), [folder structure](docs/structure.md),
-[connectors](docs/connectors.md), [configuration](docs/configuration.md), [spec](docs/spec.md).
+[connectors](docs/connectors.md), [engine](docs/engine.md), [configuration](docs/configuration.md), [spec](docs/spec.md).
 
 **Connectors.** Each board or channel is a folder with a **descriptor** (what it
 is: kind, URLs, channels, default budgets, status) and an optional **adapter**
@@ -214,7 +209,6 @@ you. **Settings → Setup** shows which sign-in Claude Code is using.
 | Stop everything now | **Stop everything** on the Dashboard, or `node bin/veyro.mjs stop "reason"` (`go` clears it) |
 | Send email | put `GMAIL_USER` and `GMAIL_APP_PASSWORD` in `.env` (`cp .env.example .env`; [app passwords](https://myaccount.google.com/apppasswords)), check with `node bin/veyro.mjs email test` |
 | Upload a resume to a board | `node bin/veyro.mjs resume export <variant>` prints the PDF; after uploading, `node bin/veyro.mjs resume synced <board> <variant>` |
-| Come from upstream | copy its user files into `profile/`, then `node bin/veyro.mjs import upstream` |
 
 The UI pages:
 
@@ -301,4 +295,4 @@ change goes, and the rules that keep VEYRO safe to run. Please follow the
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Code and fonts by others: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

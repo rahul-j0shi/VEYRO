@@ -1,4 +1,4 @@
-// A resume variant (cv.md format + YAML front matter) -> upstream's HTML CV payload.
+// A resume variant (cv.md format + YAML front matter) -> the engine's HTML CV payload.
 // Deterministic: no model writes the payload, so a resume costs zero tokens.
 import { load as loadYaml } from 'js-yaml';
 

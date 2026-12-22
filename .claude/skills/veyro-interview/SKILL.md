@@ -5,15 +5,15 @@ description: "Interview prep for the user: company-specific prep docs, a time-bl
 
 # VEYRO interview
 
-Built on upstream's interview prompts; VEYRO supplies the data and stores the results.
+Each part has a short guide in `references/`; the DB supplies the data and stores the results.
 
 | The user wants | Follow |
 |---|---|
-| a prep doc for a company / role | `vendor/upstream/modes/interview-prep.md` |
-| a time-blocked plan until the date | `vendor/upstream/modes/interview/plan.md` |
-| practice, one question at a time | `vendor/upstream/modes/interview/practice.md` |
-| a debrief after the interview | `vendor/upstream/modes/interview/debrief.md` |
-| red flags before joining | `vendor/upstream/modes/interview-redflag.md` |
+| a prep doc for a company / role | [references/prep.md](references/prep.md) |
+| a time-blocked plan until the date | [references/plan.md](references/plan.md) |
+| practice, one question at a time | [references/practice.md](references/practice.md) |
+| a debrief after the interview | [references/debrief.md](references/debrief.md) |
+| red flags before joining | [references/red-flags.md](references/red-flags.md) |
 
 **Inputs:** the application (`node bin/veyro.mjs apps --company "<Company>"`), its JD and
 report (`node bin/veyro.mjs doc list --application <id>`, `doc get <id>`), the company
@@ -22,7 +22,7 @@ research if any, `profile/cv.md`, `profile/article-digest.md`, `profile/stories/
 **Rules:**
 - Stories and numbers come from `cv.md` / `article-digest.md`. A figure only in the story bank is unverified: present it as narrative or ask the user (confirm / correct / narrative-only / don't know).
 - Lead with the stories `profile/modes/_profile.md` → "Lead Stories" names for that kind of loop (system design, backend, AI).
-- JD terms to prepare: `node vendor/upstream/interview-jd-terms.mjs`; panelist roles: `node vendor/upstream/panelist-roles.mjs`; calendar file: `node vendor/upstream/ics-interview.mjs`.
+- JD skills to prepare: `node src/engine/jd-skill-gap.mjs <jd file> --summary`; panelist roles: `node src/engine/panelist-roles.mjs <invite> --summary`; a calendar invite: `node src/engine/ics-interview.mjs <invite.ics> --summary`.
 
 **Store and update:**
 - Prep docs and debriefs: `node bin/veyro.mjs doc put --kind other --title "interview-<company>-<round>.md" --file <file> --application <id>`.

@@ -1,7 +1,8 @@
-// The vendored upstream engine (vendor/upstream, unmodified). Its scripts find each other
-// by relative path, so they always run with the engine folder as the working directory.
+// Runs the engine's scripts (src/engine: scanners, liveness, CV rendering, ATS checks), each in
+// its own process, from the engine folder and on the same profile folder as VEYRO.
 import { spawnSync } from 'node:child_process';
-import { ENGINE_DIR } from '../../config/paths.mjs';
+import { resolve } from 'node:path';
+import { ENGINE_DIR, PROFILE_DIR } from '../../config/paths.mjs';
 
 export { ENGINE_DIR };
 
@@ -10,7 +11,7 @@ export { ENGINE_DIR };
  * stdio 'inherit' streams its output (long scans); otherwise it is captured and returned.
  */
 export function runEngine(args, { stdio = 'pipe', timeout, maxBuffer = 64 * 1024 * 1024, env = process.env } = {}) {
-  const r = spawnSync('node', args, { cwd: ENGINE_DIR, encoding: 'utf8', stdio, timeout, maxBuffer, env });
+  const r = spawnSync('node', args, { cwd: ENGINE_DIR, encoding: 'utf8', stdio, timeout, maxBuffer, env: { ...env, VEYRO_PROFILE: resolve(PROFILE_DIR) } });
   return { status: r.status, out: r.stdout ?? '', err: r.stderr ?? '' };
 }
 

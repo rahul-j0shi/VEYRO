@@ -1,6 +1,6 @@
 import { defineDescriptor } from '../../src/connectors/define.mjs';
 
-// A public job feed, read as code through the vendored engine's "weworkremotely" provider.
+// A public job feed, read as code through the engine's "weworkremotely" provider.
 export default defineDescriptor({
   id: 'weworkremotely',
   label: 'We Work Remotely',

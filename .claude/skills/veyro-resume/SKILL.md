@@ -5,8 +5,8 @@ description: "Build, update, check and export the user's resume variants (any nu
 
 # VEYRO resumes
 
-A few fixed variants, rendered once, reused everywhere: one per real target role. This replaces upstream's
-per-JD CV generation, which was the biggest token cost.
+A few fixed variants, rendered once, reused everywhere: one per real target role. Writing
+a new CV per JD would be the biggest token cost, and nobody would review it.
 
 | File | Purpose |
 |---|---|

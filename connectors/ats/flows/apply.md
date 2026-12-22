@@ -20,7 +20,7 @@ Workable / Recruitee / SmartRecruiters URL belong here too.
 
 ## Before opening a form
 
-1. Liveness: `node vendor/upstream/check-liveness.mjs <url>` (public ATS APIs first). Closed → record `SKIP` with note `closed`. Uncertain is not closed.
+1. Liveness: `node src/engine/check-liveness.mjs <url>` (public ATS APIs first). Closed → record `SKIP` with note `closed`. Uncertain is not closed.
 2. Re-read the JD (Step 1) and `veyro check`.
 3. Pick the resume variant: `data-ai` for Data / AI roles, `backend` for backend / platform / founding-engineer roles. Export it: `node bin/veyro.mjs resume export <variant>` prints the PDF path under `exports/`. (Until the resume engine lands, use the newest matching PDF in `profile/output/`.)
 

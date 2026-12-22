@@ -58,15 +58,15 @@ compact rows, keyword counts on the job page, the full JD only for likely fits.
 
 ## A single job (pasted URL or JD)
 
-1. Liveness: `node vendor/upstream/check-liveness.mjs <url>`. A LinkedIn URL gets one browser attempt (CLAUDE.md); an aggregator listing gets confirmed on the employer's own page and stored under the employer URL.
+1. Liveness: `node src/engine/check-liveness.mjs <url>`. A LinkedIn URL gets one browser attempt (CLAUDE.md); an aggregator listing gets confirmed on the employer's own page and stored under the employer URL.
 2. Record it: `node bin/veyro.mjs record application '{"company", "role", "url", "connector", "status": "Evaluated", "jd_text": "<JD>", "notes": "captured"}'`, or for a quick fit read go straight to `/veyro-evaluate`.
 
 ## Widening the search
 
 When the queue runs thin, suggest (don't silently change) edits to `profile/portals.yml`:
-- companies to add (upstream's `employers/` database and `seeds/` VC portfolios: `node vendor/upstream/discover-new-companies.mjs`, `node vendor/upstream/discover-ats.mjs <company>`)
-- adjacent titles (`node vendor/upstream/title-keywords.mjs`), and the sponsorship search queries for abroad roles
-- board health: `node vendor/upstream/verify-portals.mjs`, `node vendor/upstream/dead-boards.mjs`
+- companies to add (`node src/engine/discover-new-companies.mjs --help` lists employers already seen in scans; `node src/engine/discover-ats.mjs <company>` finds a board and only previews without `--write`)
+- adjacent titles (`node bin/veyro.mjs targeting --title "..."` shows how one is judged), and the sponsorship search queries for abroad roles
+- board health: `node src/engine/verify-portals.mjs`
 
 ## Report
 

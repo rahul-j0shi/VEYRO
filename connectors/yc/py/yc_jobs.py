@@ -13,14 +13,14 @@ Stage 2  prefilter   Free rule pass: role, title seniority, years required,
 Stage 3  details     For KEEP/STRETCH jobs only, read the job page for the full
                      description (cached in data/yc/job_pages/).
 Stage 4  (separate)  Judging "must apply" reads company + JD against the profile;
-                     done in upstream, written back into the Fit columns.
+                     written back into the Fit columns.
 
 
 Usage:
-  python3 outreach/yc_jobs.py --limit 10          # test on 10 companies
-  python3 outreach/yc_jobs.py                     # every company, Active first
-  python3 outreach/yc_jobs.py --active-only
-  python3 outreach/yc_jobs.py --skip-details      # stages 1-2 only
+  python3 connectors/yc/py/yc_jobs.py --limit 10          # test on 10 companies
+  python3 connectors/yc/py/yc_jobs.py                     # every company, Active first
+  python3 connectors/yc/py/yc_jobs.py --active-only
+  python3 connectors/yc/py/yc_jobs.py --skip-details      # stages 1-2 only
 """
 import argparse
 import html
@@ -40,11 +40,10 @@ from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 ROOT = Path(__file__).resolve().parents[3] / "profile"  # VEYRO data root
-CODE = Path(__file__).resolve().parents[3] / "vendor" / "upstream"
 YC = ROOT / "data" / "yc"
 PAGES, JOBS, JOB_PAGES = YC / "pages", YC / "company_pages", YC / "job_pages"
 BASE = "https://www.ycombinator.com"
-UA = "Mozilla/5.0 (X11; Linux x86_64) upstream-yc-jobs/1.0 (personal job search)"
+UA = "Mozilla/5.0 (X11; Linux x86_64) veyro-yc-jobs/1.0 (personal job search)"
 DATA_PAGE = re.compile(r'data-page="([^"]*)"')
 
 # ── profile rules (mirror modes/_brief.md) ─────────────────────────────

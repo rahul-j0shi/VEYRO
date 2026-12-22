@@ -26,6 +26,8 @@ the code: unit tests use a throwaway database and the example profile.
 - Nothing personal is staged: no `profile/`, `data/`, `.env`, `veyro.config.yml`,
   and no real names, phone numbers, emails or addresses in code, tests or docs
   (use `example.com`, "Acme", "Your Name").
+- Code copied or ported from elsewhere has a compatible licence, and its notice is in
+  `THIRD_PARTY_NOTICES.md`.
 - Docs say what changed when users would notice (README, `docs/`, the connector's README).
 
 ## Where to make a change
@@ -38,7 +40,9 @@ the code: unit tests use a throwaway database and the example profile.
 | change what's stored | a new `src/db/migrations/NNN-*.sql` (never edit `schema.sql` or an applied migration) |
 | add a CLI command | `src/cli/commands/<group>.mjs` |
 | change a page | `ui/src/app/...` (reads go to the DB, writes through `ui/src/lib/cli.ts`) |
-| change the vendored engine | don't: it stays unmodified; wrap it in `src/libs/platform-engine` |
+| read a new ATS or job feed | a provider in `src/engine/providers/` ([docs/engine.md](docs/engine.md#adding-a-provider)) |
+| change scanning, liveness, CV rendering or ATS checks | `src/engine/` ([docs/engine.md](docs/engine.md)); run the script's `--self-test` if it has one |
+| change how a skill evaluates, preps or replies | `.claude/skills/veyro-*/SKILL.md` and its `references/` |
 
 ## Rules that are not up for debate
 

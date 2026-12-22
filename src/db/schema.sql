@@ -85,7 +85,7 @@ CREATE TABLE IF NOT EXISTS listings (
   visa_text       TEXT,
   apply_method    TEXT NOT NULL DEFAULT 'unknown' CHECK (apply_method IN ('in_platform','external','email','dm','unknown')),
   posted_at       TEXT,
-  jd_text         TEXT,                     -- archived verbatim JD (upstream JD-archival rule)
+  jd_text         TEXT,                     -- archived verbatim JD
   status          TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','seen','fit','maybe','skip','applied','stale','closed')),
   priority        TEXT CHECK (priority IN ('must_apply','maybe','second_look','unread') OR priority IS NULL),
   fit_score       REAL,
@@ -159,7 +159,7 @@ CREATE TABLE IF NOT EXISTS board_resume_sync (
   filename_on_board  TEXT
 );
 
--- The tracker. Statuses are upstream's canonical states.
+-- The tracker. Statuses are the canonical states.
 CREATE TABLE IF NOT EXISTS applications (
   id                 INTEGER PRIMARY KEY,
   listing_id         INTEGER REFERENCES listings(id) ON DELETE SET NULL,
@@ -176,7 +176,7 @@ CREATE TABLE IF NOT EXISTS applications (
   interview_at       TEXT,
   confirmation_text  TEXT,                  -- the board's own success message
   notes              TEXT,
-  legacy_number      INTEGER,               -- upstream tracker '#'
+  legacy_number      INTEGER,               -- row number in a markdown tracker
   created_at         TEXT NOT NULL,
   updated_at         TEXT NOT NULL
 );

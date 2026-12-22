@@ -1,4 +1,4 @@
-// LLM triage on a cheap model, ported from the original triage_batch.py.
+// LLM triage on a cheap model.
 // One lean `claude -p` call per listing: no tools, no MCP, no settings or hooks,
 // a one-line system prompt, run from a temp dir (so no CLAUDE.md loads), thinking
 // off. Measured ~$0.009 per job on Haiku. Listings screened KEEP/STRETCH and not
@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { now } from '../db/index.mjs';
 import { PROFILE_DIR } from '../config/paths.mjs';
-import { ENGINE_DIR, runEngine } from '../libs/platform-engine/index.mjs';
+import { runEngine } from '../libs/platform-engine/index.mjs';
 import { askLean } from '../libs/platform-llm/index.mjs';
 import { loadMe } from '../domain/profile/index.mjs';
 import { targetingFrom, DEFAULT_TARGETING } from '../domain/targeting/index.mjs';
@@ -19,9 +19,7 @@ const LINE = /TRIAGE:\s*(PASS|MARGINAL|FAIL|SKIP)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|
 const STATUS = { PASS: 'fit', MARGINAL: 'fit', FAIL: 'skip', SKIP: 'skip' };
 
 function rules() {
-  const t = readFileSync(join(ENGINE_DIR, 'modes', 'triage.md'), 'utf8');
-  const i = t.indexOf('### 2. Hard DQ check');
-  return i >= 0 ? t.slice(i) : t;
+  return readFileSync(new URL('./triage-rules.md', import.meta.url), 'utf8');
 }
 
 // The zero-chance reasons, from your profile: band, target roles, where you can work.
@@ -58,7 +56,7 @@ JD>>>
 Reply with exactly one line:
 TRIAGE: <PASS|MARGINAL|FAIL|SKIP> | <Company> | <Role> | <X.X>/5 | <one-sentence reason>`;
 
-// The candidate brief: profile/modes/_brief.md when you have one (upstream users), otherwise
+// The candidate brief: profile/modes/_brief.md when you have one, otherwise
 // one built from me.yml and cv.md, so a new profile works without it.
 export function candidateBrief(me = {}, dir = PROFILE_DIR) {
   const file = join(dir, 'modes', '_brief.md');
@@ -88,7 +86,7 @@ export function eligible(db, limit, connector = null) {
 }
 
 // Plain fetch first; pages that only render in a browser (Wellfound, startup.jobs, ...)
-// go through upstream's headless extractor, like connectors/yc/py/browser_jds.py. Both are free.
+// go through the engine's headless extractor. Both are free.
 function fetchJd(url) {
   const r = runEngine(['fetch-jd.mjs', url], { timeout: 90_000 });
   if (r.status === 0 && r.out.length >= 200) return r.out;

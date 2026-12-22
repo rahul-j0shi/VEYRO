@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """Export every YC company from YC's public company API to XLSX.
 
-Source: https://api.ycombinator.com/v0.1/companies (public, no auth; the same
-API upstream uses in seeds/vc-portfolios.mjs). The API pages server-side
+Source: https://api.ycombinator.com/v0.1/companies (public, no auth).
+The API pages server-side
 (25 per page) and reports totalPages, so we walk until the last page.
 
 Each page is cached under data/yc/pages/ so a re-run resumes instead of
 refetching; pass --fresh to ignore the cache.
 
 Usage:
-  python3 outreach/yc_companies.py --max-pages 5     # test run
-  python3 outreach/yc_companies.py                   # everything
+  python3 connectors/yc/py/yc_companies.py --max-pages 5     # test run
+  python3 connectors/yc/py/yc_companies.py                   # everything
 """
 import argparse
 import json
@@ -26,10 +26,9 @@ from openpyxl.utils import get_column_letter
 
 API = "https://api.ycombinator.com/v0.1/companies?page={}"
 ROOT = Path(__file__).resolve().parents[3] / "profile"  # VEYRO data root
-CODE = Path(__file__).resolve().parents[3] / "vendor" / "upstream"
 OUT_DIR = ROOT / "data" / "yc"
 CACHE = OUT_DIR / "pages"
-UA = "upstream-yc-export/1.0 (personal job search)"
+UA = "veyro-yc-export/1.0 (personal job search)"
 
 COLUMNS = [
     ("id", "YC ID"),

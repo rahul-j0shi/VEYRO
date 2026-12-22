@@ -13,7 +13,7 @@ export default {
       // your portals.yml plus the company boards found from listings on every other source
       discoverAtsBoards(input.db);
       discovered = mergedPortals(input.db, { mine: join(PROFILE_DIR, 'portals.yml'), out: join(DATA_DIR, 'portals.merged.yml') });
-      const r = runEngine(['scan.mjs', '--quiet', ...(input.args ?? [])], { stdio: 'inherit', env: { ...process.env, UPSTREAM_PORTALS: discovered.path } });
+      const r = runEngine(['scan.mjs', '--quiet', ...(input.args ?? [])], { stdio: 'inherit', env: { ...process.env, VEYRO_PORTALS: discovered.path } });
       if (r.status === 1) throw new Error('scan.mjs: configuration or fatal error');
     }
     const stats = { pipeline: 0, scanHistory: 0, newListings: 0 };

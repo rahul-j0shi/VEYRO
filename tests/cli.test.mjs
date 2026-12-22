@@ -14,7 +14,7 @@ const veyro = (...args) => spawnSync(process.execPath, [join(REPO_ROOT, 'bin', '
 test('every command is listed', () => {
   const r = veyro();
   assert.equal(r.status, 0);
-  for (const c of ['init', 'claim', 'confirm', 'budgets', 'outreach', 'email', 'resume', 'find', 'agent', 'doctor', 'import']) assert.match(r.stdout, new RegExp(`\\b${c}\\b`));
+  for (const c of ['init', 'claim', 'confirm', 'budgets', 'outreach', 'email', 'resume', 'find', 'agent', 'doctor']) assert.match(r.stdout, new RegExp(`\\b${c}\\b`));
   assert.equal(veyro('no-such-command').status, 1);
 });
 

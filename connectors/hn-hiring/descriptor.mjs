@@ -1,6 +1,6 @@
 import { defineDescriptor } from '../../src/connectors/define.mjs';
 
-// A public job feed, read as code through the vendored engine's "hackernews" provider.
+// A public job feed, read as code through the engine's "hackernews" provider.
 export default defineDescriptor({
   id: 'hn-hiring',
   label: 'Hacker News: Who is hiring',

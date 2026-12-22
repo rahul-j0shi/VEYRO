@@ -1,13 +1,10 @@
 # Architecture
 
-VEYRO keeps upstream's engine (scanners, liveness, scoring, ATS checks, CV
-renderer) and changes the three things that made it a drafting tool:
+VEYRO is a local engine that acts. Three choices shape it:
 
-| upstream | VEYRO |
-|---|---|
-| Human-in-the-loop: it never submits | It submits and sends, inside gates enforced in code |
-| Files are canonical, SQLite is a derived index | SQLite is canonical; files are imported or exported |
-| Any AI CLI, logic in `modes/*.md` | Claude Code + Claude in Chrome, logic in skills and connector playbooks |
+- **It submits and sends**, inside gates enforced in code.
+- **SQLite is canonical.** Files are imported or exported, never the record.
+- **Claude Code and Claude in Chrome do the browser work**, from skills and connector playbooks.
 
 ## Layers
 
@@ -22,9 +19,10 @@ renderer) and changes the three things that made it a drafting tool:
                      │                     resumes (matching), inbox, budgets
                      ├── src/libs          platform-signin, -mail, -agent, -llm, -engine, -doctor
                      ├── src/pipelines     find, research, triage, contacts, runs
+                     ├── src/engine        scanners, liveness, CV rendering, ATS checks (scripts)
                      ├── src/db            SQLite, migrations, backups
                      └── connectors/<id>   one plugin per source: descriptor + adapter + flows
-                                              ├── code flows ─▶ HTTP / APIs / vendor/upstream
+                                              ├── code flows ─▶ HTTP / APIs / src/engine
                                               └── agent flows ▶ Claude in Chrome / Playwright
  profile/ ── read by every flow; written back only with answers the user gives
 ```
@@ -32,7 +30,7 @@ renderer) and changes the three things that made it a drafting tool:
 **Skills hold judgment, code holds rules.** A skill decides whether a role fits
 and drives the browser. Anything deterministic is a CLI command the skill calls:
 dedupe, budgets, cooldowns, recording, the queue, scoring, resume matching,
-rendering. That split is why VEYRO spends far fewer tokens than upstream did.
+rendering. That split is why VEYRO spends few tokens.
 
 ## The kernel: spatiotemporal composability
 
@@ -141,7 +139,7 @@ comes from. Details: `docs/configuration.md`.
 ## Resumes
 
 Any number of variants in `profile/resume/*.md`, rendered once to HTML with the
-CV template and to PDF with Chromium, ATS-checked with upstream's `verify-ats`,
+CV template and to PDF with Chromium, ATS-checked with the engine's `verify-ats`,
 and stored in `resume_variants`. `src/domain/resumes/match.mjs` picks one per job
 on four signals (required skills covered, keywords, role fit, company fit), with
 reasons; an optional small-model tie-break settles close calls between the top

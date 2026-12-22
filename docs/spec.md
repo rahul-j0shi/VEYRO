@@ -2,10 +2,10 @@
 
 ## Why
 
-upstream did the job but: (1) it burns tokens, (2) it never applies, (3) it
-never sends mail, (4) it rebuilds the resume for every JD, (5) most of its
-features are noise for one person. VEYRO keeps upstream's engine and drops
-the rest, around one profile.
+Most job-search tools draft and stop there. They burn tokens on work code can do,
+never apply, never send mail, and rebuild the resume for every JD. VEYRO does the
+whole loop for one person, around one profile, and spends a model call only where
+judgment is needed.
 
 ## Principles
 
