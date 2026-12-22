@@ -1,0 +1,109 @@
+# Using VEYRO
+
+Day-to-day use, once the [quick start](../README.md#get-started) works. Limits and settings:
+[configuration](configuration.md).
+
+## Everyday use
+
+| You want to | Do this |
+|---|---|
+| Find new jobs | **Runs → Run find** (all sources, or one) |
+| Apply | **Runs → Scan & Apply**: pick boards, a cap per board, dry run or not |
+| Answer what a run asks | **Inbox**: questions, "sign in then press Done", and steps that need your yes (**Allow** / **Say no**) |
+| Watch a run | its page on **Runs**: every step as it happens, with **Pause**, **Resume** and **Stop** |
+| Save a run you repeat | type a name in **Save as preset** on any run form; it then starts from **Runs → Presets** in one click |
+| Change how VEYRO works on a board | the board's page → **How VEYRO works on …** → **Customise**; **Reset to default** undoes it |
+| Change a limit | **Settings → Budgets**, `veyro budgets set <key> <value>`, or `veyro.config.yml` |
+| Turn a board on or off | **Settings → Connectors**, or `veyro connectors on <id>` / `off <id>` |
+| Change which titles are kept | edit `targets` in your profile; fine-tune in `profile/targeting.yml`; `veyro targeting --title "..."` shows the verdict |
+| Find what you want in the lists | Discover, the Inbox and Applications filter by board, dates (fetched, posted, applied), company, status and score |
+| Stop everything now | **Stop everything** on the Dashboard, or `node bin/veyro.mjs stop "reason"` (`go` clears it) |
+| Send email | put `GMAIL_USER` and `GMAIL_APP_PASSWORD` in `.env` (`cp .env.example .env`; [app passwords](https://myaccount.google.com/apppasswords)), check with `node bin/veyro.mjs email test` |
+| Upload a resume to a board | `node bin/veyro.mjs resume export <variant>` prints the PDF; after uploading, `node bin/veyro.mjs resume synced <board> <variant>` |
+
+## The UI pages
+
+| Page | What's there |
+|---|---|
+| **Dashboard** | counts, latest applications, the kill switch |
+| **Inbox** | everything waiting on you, and the jobs ready to apply |
+| **Runs** | start Find, Scan & Apply, Reach out and presets; live logs; history |
+| **Applications** | the tracker; update a status |
+| **Outreach** | write or edit a message, attach a resume, send or save to Gmail drafts |
+| **Discover** | every job and company VEYRO has seen |
+| **Resumes** | previews, ATS scores, PDFs, which board holds which version |
+| **Profile** | your profile by section, with what's left to fill |
+| **Settings** | Setup, budgets, connectors and sign-ins |
+
+## From Claude Code, without the UI
+
+Open Claude Code in the repo (`claude`) and ask in plain words, or use a skill:
+
+| Ask | Does |
+|---|---|
+| `/veyro-find` | scan, screen and triage; fill the queue |
+| `/veyro-apply` "up to 10 per board" | apply to what fits, within budgets |
+| `/veyro-apply` "dry run on Naukri" | fill forms without the final click |
+| `/veyro-reachout` | send the emails and LinkedIn notes collected, plus follow-ups |
+| `/veyro-evaluate <job url>` | a full read of one role |
+| `/veyro-track` | status, replies, interviews, outcomes |
+| `/veyro-resume` | change, rebuild or export a resume |
+| `/veyro-research <company>` | company, founders, ATS board |
+| `/veyro-interview` | prep, practice, debrief |
+
+Or the CLI alone: `node bin/veyro.mjs` lists every command (`find`, `queue`, `apps`,
+`budgets`, `presets`, `flows`, `stop`, `backup`, ...).
+
+## Claude Code sign-in
+
+VEYRO runs the official, unmodified Claude Code on your machine, with the sign-in you set up
+for Claude Code yourself. VEYRO never asks for, reads or stores that sign-in, and has no
+sign-in of its own. Claude Code offers these options
+([Anthropic's guide](https://code.claude.com/docs/en/authentication)):
+
+| Sign-in | How | What works in VEYRO |
+|---|---|---|
+| A Claude account | `claude auth login` in a terminal | everything, including the board flows in Claude in Chrome |
+| An Anthropic API key | set `ANTHROPIC_API_KEY` in your shell | everything that runs as code (find, research, company-site applications in Playwright, email), but not Claude in Chrome, which [needs a Claude account sign-in](https://code.claude.com/docs/en/chrome#prerequisites) |
+
+How you use Claude Code is covered by Anthropic's terms
+([Claude Code legal and compliance](https://code.claude.com/docs/en/legal-and-compliance),
+[Consumer Terms](https://www.anthropic.com/legal/consumer-terms)), and following them is up to
+you. **Settings → Setup** shows which sign-in Claude Code is using.
+
+## Job boards in detail
+
+| Connector | How it reads | Status | Flows | Default |
+|---|---|---|---|---|
+| Company ATS (Greenhouse, Lever, Ashby, ...) | public APIs, as code | stable | find, apply (Playwright) | on |
+| Public feeds: Himalayas, HN "Who is hiring", We Work Remotely | public APIs and feeds, as code | beta | find | on |
+| YC (Work at a Startup) | public pages, as code | stable | research, find, apply | on |
+| Instahyre, Wellfound, Hirist, hackajob, Cutshort, Shine | your Chrome | stable | find, apply | on |
+| Foundit, Glassdoor, Uplers, Arc.dev, Google Jobs | your Chrome | beta | find, apply | on |
+| LinkedIn | your Chrome | stable | find, apply, people, send | **off**: its terms ban automation |
+| Naukri | your Chrome | stable | find, apply | **off**: its terms ban automation |
+| Indeed | your Chrome | stable | find only | **off**: its terms ban automating Indeed Apply |
+| Gmail | your app password | stable | draft, send | on once `.env` has it |
+
+Each board has an on/off switch in **Settings → Connectors** (or `veyro connectors on|off <id>`).
+LinkedIn, Naukri and Indeed are off until you turn them on, because their terms forbid automated
+use and they restrict accounts they catch; turning one on means accepting that risk. When on,
+LinkedIn and Naukri keep to a human pace (10 applications a day, 60 seconds apart). VEYRO never
+applies on Indeed. Most jobs on those boards are also on the company's own careers page, which
+VEYRO reads as code: every company board it sees in a listing is added to its scan.
+
+## Troubleshooting
+
+| You see | Fix |
+|---|---|
+| Setup says Claude Code isn't signed in | run `claude auth login` in a terminal, or set `ANTHROPIC_API_KEY`; then reload Setup |
+| "Claude in Chrome isn't connected" on a run | Chrome must be open; the extension must be signed in to the **same Claude account** as Claude Code; Claude Code must use a Claude account, not an API key. Run `claude --chrome` once in a terminal, then **Check the extension** on Setup |
+| Chrome still won't connect to background runs | set `runs.launcher: terminal` in `veyro.config.yml`: runs open a Claude Code window you approve in |
+| A run waits and nothing happens | look in the **Inbox**: it's waiting for an answer or your yes. No answer within `runs.approval-timeout-minutes` counts as a no |
+| A board is greyed out on Runs | you're not signed in to it: sign in in Chrome, then **I've signed in** on Settings → Connectors |
+| LinkedIn, Naukri or Indeed is missing | they're off by default (their terms forbid automation): turn one on in Settings → Connectors if you accept the risk |
+| Good jobs are skipped with "not one of your target roles" | add the role to `targets.roles` in your profile, or a keep word in `profile/targeting.yml` |
+| "cap reached" in a run | that board's daily budget is used up; see **Settings → Budgets** |
+| Nothing applies at all | the kill switch may be on: **Resume** on the Dashboard |
+| Cold-email import errors | add your voice in `profile/outreach/cold-email.yml` (see `profile.example/outreach/`) |
+| A port clash on 4317 | `VEYRO_PORT=5000 npm run ui` |

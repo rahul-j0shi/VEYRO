@@ -35,7 +35,7 @@ connectors/<id>/              descriptor.mjs, adapter.mjs?, flows/*.md, index.mj
 .claude/skills/veyro-*/       flows that span connectors: apply, find, reachout, resume, ...
 ui/                           Next.js + Tailwind, 127.0.0.1:4317, reads the DB, writes through the CLI
 tests/                        node --test (unit), tests/e2e (against your own data, read-only)
-docs/                         architecture, configuration, connectors, engine, structure, spec
+docs/                         usage, configuration, connectors, architecture, engine, structure, spec
 profile.example/              the shape of profile/ (a template: essentials are ASK)
 veyro.config.example.yml      the shape of veyro.config.yml
 

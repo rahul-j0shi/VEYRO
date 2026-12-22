@@ -121,5 +121,5 @@ end.
 ## 6. Document it
 
 Fill in the connector's `README.md` (what it does, sign-in, resume, limits,
-how to turn it off) and add a row to the connectors table in the root README.
+how to turn it off) and add it to the board tables in the root README and `docs/usage.md`.
 Open a pull request with the PR template's checklist.
