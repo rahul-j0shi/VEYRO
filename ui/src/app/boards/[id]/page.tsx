@@ -74,7 +74,7 @@ export default async function Board({ params, searchParams }: { params: Promise<
         </div>
       </PageTitle>
       <Flash q={q} />
-      {c.state !== 'active' && <p className="mb-4 rounded-lg border p-3 text-sm text-muted-foreground">This source is {c.state}, so runs leave it out. {c.reason} <Link href="/boards" className="text-primary">Connectors &amp; sign-ins</Link></p>}
+      {c.state !== 'active' && <p className="mb-4 rounded-lg border p-3 text-sm text-muted-foreground">This source is {c.state}, so runs leave it out. {c.reason && `${c.reason.charAt(0).toUpperCase()}${c.reason.slice(1)}`} <Link href="/boards" className="text-primary">Connectors &amp; sign-ins</Link></p>}
       {login && <ul className={cn('mb-4 rounded-lg border px-3 text-sm', login.state === 'out' ? 'border-destructive/50 bg-destructive/5' : '')}><SignInRow login={login} back={back} /></ul>}
       {lastScan?.status === 'running' && <Link href={`/runs/${lastScan.id}`} className="mb-4 block rounded-lg border border-primary/50 bg-primary/10 p-3 text-sm text-primary">A scan of this board is running: watch it →</Link>}
 
