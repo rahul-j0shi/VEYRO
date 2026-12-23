@@ -3,7 +3,7 @@
 // roles and experience band), not a fixed list. DROP -> skip; KEEP / STRETCH -> on to triage.
 import { now } from '../../db/index.mjs';
 import { inBand, payMaxInr, paysAboveCurrent, DEFAULT_BAND } from './band.mjs';
-import { regionOf } from '../../utils/listing.mjs';
+import { regionOf, splitLocation } from '../../utils/listing.mjs';
 import { classifyTitle, DEFAULT_TARGETING } from '../targeting/index.mjs';
 
 const FRESHER = /\b(fresher|freshers|trainee|graduate trainee|campus hire|new grad(uate)? program)\b/i;
@@ -36,6 +36,19 @@ export function judge({ title = '', location = '', salary_text = '', min_years =
   else if (REMOTE.test(location)) notes.push('remote');
   else notes.push('abroad: needs sponsorship check');
   return { verdict, reason: notes.join(', ') };
+}
+
+/** Jobs stored with their age or pay inside the location (utils splitLocation) get their own fields. */
+export function tidyLocations(db) {
+  let tidied = 0;
+  const set = db.prepare('UPDATE listings SET location = ?, posted_at = COALESCE(posted_at, ?), salary_text = COALESCE(salary_text, ?) WHERE id = ?');
+  for (const l of db.prepare(`SELECT id, location, first_seen_at FROM listings WHERE location LIKE '%·%'`).all()) {
+    const c = splitLocation(l.location, new Date(l.first_seen_at));
+    if (!c.posted && !c.salary) continue;
+    set.run(c.location, c.posted, c.salary, l.id);
+    tidied++;
+  }
+  return tidied;
 }
 
 /**

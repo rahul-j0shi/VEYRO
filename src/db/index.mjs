@@ -6,6 +6,7 @@ import { REPO_ROOT } from '../config/paths.mjs';
 import { now } from '../utils/time.mjs';
 import { sha256 } from '../utils/hash.mjs';
 import { normalizeCompany } from '../utils/text.mjs';
+import { splitLocation } from '../utils/listing.mjs';
 
 // Re-exported: many modules take these from the db module.
 export { now, sha256, normalizeCompany };
@@ -26,7 +27,7 @@ export const SCHEMA_VERSION = Math.max(1, ...migrations().map((m) => m.version))
 export function openDb(path = DEFAULT_DB_PATH) {
   mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
-  db.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;');
+  db.exec('PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL;'); // the timeout first: switching to WAL needs a lock too
   migrate(db);
   db.exec('PRAGMA foreign_keys = ON;');
   return db;
@@ -36,14 +37,20 @@ function migrate(db) {
   db.exec(readFileSync(join(DB_DIR, 'schema.sql'), 'utf8'));
   let version = db.prepare('SELECT MAX(version) AS v FROM schema_version').get()?.v ?? 0;
   if (!version) {
-    db.prepare('INSERT INTO schema_version (version, applied_at) VALUES (1, ?)').run(now());
+    db.prepare('INSERT OR IGNORE INTO schema_version (version, applied_at) VALUES (1, ?)').run(now());
     version = 1;
   }
   for (const m of migrations().filter((x) => x.version > version)) {
     // Table rebuilds need foreign keys off, and the pragma is a no-op inside a transaction.
     db.exec('PRAGMA foreign_keys = OFF;');
-    db.exec('BEGIN');
+    // Commands start side by side (the UI runs several at once), so take the write lock first, then look
+    // again: whoever waited finds the work done.
+    db.exec('BEGIN IMMEDIATE');
     try {
+      if (db.prepare('SELECT 1 FROM schema_version WHERE version = ?').get(m.version)) {
+        db.exec('COMMIT');
+        continue;
+      }
       db.exec(readFileSync(m.file, 'utf8'));
       const broken = db.prepare('PRAGMA foreign_key_check').all();
       if (broken.length) throw new Error(`migration ${m.version} broke ${broken.length} foreign keys`);
@@ -102,6 +109,8 @@ export function upsertCompany(db, c) {
 // Insert a new listing or refresh last_seen_at on a known one. Returns { id, isNew }.
 export function upsertListing(db, l, runId = null) {
   const t = now();
+  const card = splitLocation(l.location, new Date(l.first_seen_at ?? t));
+  l = { ...l, location: card.location, posted_at: l.posted_at ?? card.posted, salary_text: l.salary_text ?? card.salary };
   const existing = db.prepare('SELECT id FROM listings WHERE url = ?').get(l.url);
   if (existing) {
     db.prepare(`UPDATE listings SET last_seen_at = ?, jd_text = COALESCE(jd_text, ?),

@@ -4,8 +4,9 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { classifyTitle, targetingFrom, searchTerms, familiesOf } from '../src/domain/targeting/index.mjs';
-import { judge, screenTitles } from '../src/domain/screening/screen.mjs';
+import { judge, screenTitles, tidyLocations } from '../src/domain/screening/screen.mjs';
 import { openDb, upsertListing } from '../src/db/index.mjs';
+import { splitLocation } from '../src/utils/listing.mjs';
 
 const none = join(tmpdir(), 'no-targeting.yml');
 const backendDataAi = targetingFrom({ targets: { roles: ['Data Engineer', 'AI Engineer', 'Backend Engineer'], adjacent: ['MLOps', 'Forward Deployed Engineer (heavy coding)'], experience_band: { min: 2, max: 3 } } }, none);
@@ -69,4 +70,21 @@ test('stored jobs follow the title rules of today: old drops come back, unread m
   assert.deepEqual(screenTitles(db), { out: 2, back: 1 });
   assert.deepEqual([mts, sales, other, unread, read, passed, failed].map(status), ['new', 'skip', 'skip', 'skip', 'fit', 'fit', 'skip']);
   assert.deepEqual(screenTitles(db), { out: 0, back: 0 });
+});
+
+test('an age or a pay range inside the location moves to its own field, for new and stored jobs', () => {
+  const seen = new Date('2026-12-14T10:00:00Z');
+  assert.deepEqual(splitLocation('$175K–$300K·Remote - US·5 months ago', seen), { location: 'Remote - US', posted: '2026-07-15', salary: '$175K–$300K' });
+  assert.deepEqual(splitLocation('Munich·19 days ago', seen), { location: 'Munich', posted: '2026-11-25', salary: null });
+  assert.deepEqual(splitLocation('Hybrid · Pune', seen), { location: 'Hybrid · Pune', posted: null, salary: null });
+  assert.deepEqual(splitLocation(null, seen), { location: null, posted: null, salary: null });
+  const db = openDb(join(mkdtempSync(join(tmpdir(), 'veyro-')), 'test.db'));
+  const { id } = upsertListing(db, { connector: 'ats', url: 'https://x.test/a', title: 'Backend Engineer', location: 'Remote·3 days ago', first_seen_at: seen.toISOString() });
+  const row = () => ({ ...db.prepare('SELECT location, posted_at FROM listings WHERE id = ?').get(id) });
+  assert.deepEqual(row(), { location: 'Remote', posted_at: '2026-12-11' });
+  db.prepare(`UPDATE listings SET location = 'Remote·2 months ago', posted_at = NULL WHERE id = ?`).run(id);
+  assert.equal(tidyLocations(db), 1);
+  assert.equal(row().location, 'Remote');
+  assert.ok(row().posted_at < '2026-10-20');
+  assert.equal(tidyLocations(db), 0);
 });

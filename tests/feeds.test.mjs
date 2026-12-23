@@ -79,3 +79,9 @@ test('an offline fetch reads nothing and leaves the cursor alone', async () => {
   const r = await fetchFeed({ db, runId: null, connector: 'himalayas', providerId: 'himalayas', cursor, offline: true, fetchJobs: async () => assert.fail('fetched') });
   assert.deepEqual(r, { read: 0, newListings: 0, seenBefore: 0 });
 });
+
+test('looking for an earlier copy of a job uses the fingerprint index, not a scan of every job', () => {
+  const db = openDb(join(mkdtempSync(join(tmpdir(), 'veyro-')), 'test.db'));
+  const plan = db.prepare('EXPLAIN QUERY PLAN SELECT id FROM listings WHERE fingerprint = ? AND id != ? AND id < ? ORDER BY id LIMIT 1').all('a|b', 1, 1);
+  assert.match(plan.map((p) => p.detail).join(' '), /listings_fingerprint/);
+});

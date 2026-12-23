@@ -3,7 +3,7 @@
 import { startRun, finishRun, tx } from '../db/index.mjs';
 import { boot, connectorsFor, getConnector, urlRouter } from '../connectors/registry.mjs';
 import { isAgentStep } from '../connectors/define.mjs';
-import { screenNew, screenTitles, screenBand } from '../domain/screening/screen.mjs';
+import { screenNew, screenTitles, tidyLocations, screenBand } from '../domain/screening/screen.mjs';
 import { bandOf } from '../domain/screening/band.mjs';
 import { screenJds, jdRules } from '../domain/screening/jd.mjs';
 import { loadMe } from '../domain/profile/index.mjs';
@@ -66,6 +66,7 @@ export async function screenAll(db, me = loadMe(), targeting = targetingFrom(me)
   const route = await urlRouter();
   return tx(db, () => ({ // one transaction: hundreds of small writes otherwise each wait for the disk
     rehomed: rehomeListings(db, { known: [...all.keys()], route }),
+    tidied: tidyLocations(db),
     titles: screenTitles(db, targeting),
     screened: screenNew(db, { minimumInr: globalFloorLpa(me) * 100_000, band, floorFor: floorFor(db, me), targeting }),
     band: { [`${band.min}-${band.max} yrs`]: 1, ...screenBand(db, band) },

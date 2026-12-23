@@ -117,6 +117,7 @@ test('resume pick and export produce a real PDF', () => {
 });
 
 test('find --offline re-reads caches and adds nothing', () => {
+  veyro('find', '--offline', '--no-triage'); // takes in whatever the last scan left behind
   const before = q('SELECT COUNT(*) n FROM listings').n;
   const f = veyro('find', '--offline', '--no-triage');
   assert.equal(f.code, 0, f.err);

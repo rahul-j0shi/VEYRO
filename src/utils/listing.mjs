@@ -55,3 +55,23 @@ export function ageToDate(text, ref = new Date()) {
   if (/^\s*new\s*$|\btoday\b|just (now|posted)|moments? ago/.test(s)) return back(0);
   return null;
 }
+
+const AGE_PART = /^(?:\d+\+?\s+(?:minute|hour|day|week|month|year)s?\s+ago|today|yesterday|just (?:now|posted))$/i;
+const PAY_PART = /^[$€£₹]\s?\d[\d,.]*\s?[KkLMm]?\b/;
+
+/**
+ * Some sources put a whole card line in the location: "$175K–$225K·Remote - US·5 months ago". Take the
+ * age and the pay out of it, so an old job isn't treated as posted the day it was first seen.
+ * @returns {{ location: string|null, posted: string|null, salary: string|null }}
+ */
+export function splitLocation(text, seen = new Date()) {
+  const parts = String(text ?? '').split('·').map((p) => p.trim()).filter(Boolean);
+  if (parts.length < 2) return { location: text ?? null, posted: null, salary: null };
+  const age = parts.find((p) => AGE_PART.test(p));
+  const pay = parts.find((p) => PAY_PART.test(p));
+  return {
+    location: parts.filter((p) => p !== age && p !== pay).join(' · ') || null,
+    posted: age ? ageToDate(age, seen) : null,
+    salary: pay ?? null,
+  };
+}
