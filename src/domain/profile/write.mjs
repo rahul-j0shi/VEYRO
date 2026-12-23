@@ -14,6 +14,20 @@ function scalar(value) {
   return JSON.stringify(s);
 }
 
+// Values the code calculates with. A typo here would quietly fall back to a default (a band of "abc"
+// became 2-3 years), so it is refused instead.
+const NUMERIC = /^(targets\.experience_band\.(min|max)|compensation\.(minimum_lpa|current_ctc_lpa)|notice\.contractual_days)$/;
+const YES_NO = { yes: 'true', no: 'false', true: 'true', false: 'false' };
+
+function checked(dotted, value, current) {
+  const s = String(value).trim();
+  if (NUMERIC.test(dotted) && !/^\d+(\.\d+)?$/.test(s)) throw new Error(`${dotted} needs a number, not "${s}"`);
+  if (typeof current !== 'boolean') return s;
+  const b = YES_NO[s.toLowerCase()];
+  if (!b) throw new Error(`${dotted} needs true or false, not "${s}"`);
+  return b;
+}
+
 /** Replace the value at a dotted path (e.g. "identity.date_of_birth") in me.yml. */
 export function setMeValue(dotted, value, file = profilePath('me.yml')) {
   const keys = dotted.split('.');
@@ -35,6 +49,7 @@ export function setMeValue(dotted, value, file = profilePath('me.yml')) {
       if (isContent(lines[i]) && indentOf(lines[i]) <= depth * 2) { end = i; break; }
     }
   }
+  value = checked(dotted, value, keys.reduce((o, k) => o?.[k], loadYaml(original)));
   const m = lines[hit].match(/^(\s*[^:]+:)\s*([^#]*?)(\s+#.*)?$/);
   lines[hit] = `${m[1]} ${scalar(value)}${m[3] ?? ''}`;
   const next = lines.join('\n');

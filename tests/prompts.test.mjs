@@ -62,6 +62,15 @@ test('booleans and numbers keep their YAML type', () => {
   assert.equal(me.compensation.current_ctc_lpa, 8);
 });
 
+test('a value the code calculates with has to be a number, and a yes/no field stays true or false', () => {
+  reset();
+  assert.throws(() => setMeValue('compensation.current_ctc_lpa', 'eight'), /compensation.current_ctc_lpa needs a number, not "eight"/);
+  assert.throws(() => setMeValue('work_authorization.needs_sponsorship_outside_india', 'maybe'), /needs true or false, not "maybe"/);
+  assert.equal(readFileSync(join(profile, 'me.yml'), 'utf8'), ME);
+  setMeValue('work_authorization.needs_sponsorship_outside_india', 'No');
+  assert.equal(loadMe().work_authorization.needs_sponsorship_outside_india, false);
+});
+
 test('nested profile fields (employment, degrees) are written in place', () => {
   reset();
   setMeValue('experience.employment.current_co.legal_name', 'Example Media Pvt Ltd');
