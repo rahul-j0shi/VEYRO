@@ -173,7 +173,7 @@ export default (argv) => ({
       else if (action === 'stop') print(stopUiRun(db, a));
       else if (action === 'pause') print(pauseUiRun(db, a));
       else if (action === 'resume') print(resumeUiRun(db, a));
-      else if (action === 'reap') reapDeadRuns(db);
+      else if (action === 'reap') print({ closed: reapDeadRuns(db) });
       else throw new Error('usage: veyro agent start <pipeline> <json> | stop|pause|resume <run id> | reap');
     });
   },

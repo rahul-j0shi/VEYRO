@@ -57,6 +57,16 @@ test('denials are collected and non-JSON lines are kept as info', () => {
   assert.deepEqual(parseStreamLine('Warning: something').events, [{ level: 'info', text: 'Warning: something' }]);
 });
 
+test('the final report is logged once, not again from the result event', () => {
+  const report = '**Run 7: done.** Applied to 2 jobs.';
+  const { events } = parseAll([
+    JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: report }] } }),
+    JSON.stringify({ type: 'result', subtype: 'success', result: report, num_turns: 3 }),
+  ]);
+  assert.equal(events.filter((e) => e.text === report).length, 1);
+  assert.equal(events.at(-1).level, 'done');
+});
+
 test('subagent steps are indented and their text is not logged', () => {
   const r = parseStreamLine('{"type":"assistant","parent_tool_use_id":"a1","message":{"content":[{"type":"text","text":"inner"},{"type":"tool_use","name":"Read","input":{"file_path":"x.md"}}]}}');
   assert.deepEqual(r.events, [{ level: 'tool', text: '  read x.md' }]);

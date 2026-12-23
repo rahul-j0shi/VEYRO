@@ -16,7 +16,7 @@ const clip = (s, n = MAX) => {
 export const CHROME_SERVER = 'claude-in-chrome';
 
 export function initialState() {
-  return { sessionId: null, model: null, chrome: null, costUsd: null, turns: null, result: null, isError: false, denials: [], ended: false };
+  return { sessionId: null, model: null, chrome: null, costUsd: null, turns: null, result: null, isError: false, denials: [], ended: false, lastText: null };
 }
 
 /** A short, plain description of one tool call. */
@@ -72,7 +72,10 @@ export function parseStreamLine(line, state = initialState()) {
     events.push({ level: 'warn', text: `Not allowed: ${what}` });
   } else if (msg.type === 'assistant') {
     for (const c of msg.message?.content ?? []) {
-      if (c.type === 'text' && c.text?.trim() && !msg.parent_tool_use_id) events.push({ level: 'progress', text: clip(c.text) });
+      if (c.type === 'text' && c.text?.trim() && !msg.parent_tool_use_id) {
+        s.lastText = c.text.trim();
+        events.push({ level: 'progress', text: clip(c.text, 1000) });
+      }
       if (c.type === 'tool_use') {
         const d = describeTool(c.name, c.input ?? {});
         if (d) events.push({ level: 'tool', text: sub + d });
@@ -96,7 +99,8 @@ export function parseStreamLine(line, state = initialState()) {
       const why = msg.subtype && msg.subtype !== 'success' ? msg.subtype.replace(/_/g, ' ') : clip(msg.result, 200);
       events.push({ level: 'error', text: `Claude Code stopped: ${why}${cost}${turns}` });
     } else {
-      if (msg.result?.trim()) events.push({ level: 'progress', text: clip(msg.result, 1000) });
+      // the result repeats the session's last message, which is already in the log
+      if (msg.result?.trim() && msg.result.trim() !== s.lastText) events.push({ level: 'progress', text: clip(msg.result, 1000) });
       events.push({ level: 'done', text: `Claude Code finished${cost}${turns}` });
     }
   }

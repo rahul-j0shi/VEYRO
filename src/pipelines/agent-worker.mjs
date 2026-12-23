@@ -25,8 +25,13 @@ const params = JSON.parse(run?.params_json ?? '{}');
 const log = (level, text) => logEvent(db, runId, level, text);
 
 function finish(status, summary = {}) {
-  const current = db.prepare('SELECT status FROM runs WHERE id = ?').get(runId)?.status;
-  if (current !== 'running') return;
+  const current = db.prepare('SELECT status, summary_json FROM runs WHERE id = ?').get(runId);
+  if (current?.status !== 'running') {
+    // Closed already (by the session's own "run finish", or by Stop): keep that result, add what only the worker knows.
+    const { error, ...facts } = summary;
+    db.prepare('UPDATE runs SET summary_json = ? WHERE id = ?').run(JSON.stringify({ ...facts, ...JSON.parse(current?.summary_json ?? '{}') }), runId);
+    return;
+  }
   finishRun(db, runId, status, summary);
   log(status === 'ok' ? 'done' : 'error', status === 'ok' ? 'Finished' : `Ended: ${summary.error ?? status}`);
 }

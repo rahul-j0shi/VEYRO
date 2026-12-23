@@ -54,6 +54,7 @@ export function startUiRun(db, pipeline, params = {}) {
     params = { ...params, boards, signedOut: out, cap: Math.max(1, Math.min(50, Number(params.cap ?? 10))), dryRun: params.dryRun !== false };
   }
   if (pipeline === 'logins') params = { boards: (params.boards ?? []).filter((b) => BOARDS.includes(b)), model: 'haiku' };
+  reapDeadRuns(db); // a run that died must not block this one
   const running = db.prepare(`SELECT id FROM runs WHERE kind = 'agent' AND status = 'running'`).get();
   if (kind === 'agent' && running) throw new Error(`run ${running.id} is still going: stop it or wait for it to finish`);
 
@@ -124,20 +125,30 @@ export function stopUiRun(db, id) {
   return { run: run.id, status: 'failed' };
 }
 
-// A worker that died without finishing (machine slept, crash) leaves a 'running' row.
-export function reapDeadRuns(db) {
-  const rows = db.prepare(`SELECT id, pid FROM runs WHERE status = 'running' AND kind IS NOT NULL`).all();
-  for (const r of rows) {
-    let alive = false;
-    try {
-      process.kill(r.pid, 0);
-      alive = true;
-    } catch {
-      alive = false;
-    }
-    if (!alive) {
-      logEvent(db, r.id, 'error', 'The run process ended without finishing');
-      finishRun(db, r.id, 'failed', { lost: true });
-    }
+const isAlive = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e.code === 'EPERM'; // someone else's process, but a live one
   }
+};
+
+// A run whose process died (machine slept, crash, closed terminal) would stay 'running' for good, and
+// an agent run in that state blocks the next one. Runs with a pid close once it's gone. A run opened
+// by a Claude Code session has no pid, so it closes a day after its last sign of life.
+const NO_PID_HOURS = 24;
+export function reapDeadRuns(db, at = Date.now()) {
+  const cutoff = new Date(at - NO_PID_HOURS * 3_600_000).toISOString();
+  const rows = db.prepare(`SELECT id, pid, MAX(started_at,
+      COALESCE((SELECT MAX(e.at) FROM run_events e WHERE e.run_id = runs.id), ''),
+      COALESCE((SELECT MAX(a.updated_at) FROM applications a WHERE a.run_id = runs.id), '')) AS last_seen
+    FROM runs WHERE status = 'running'`).all();
+  const dead = rows.filter((r) => (r.pid ? !isAlive(r.pid) : r.last_seen < cutoff));
+  for (const r of dead) {
+    logEvent(db, r.id, 'error', 'The run process ended without finishing');
+    finishRun(db, r.id, 'failed', { lost: true });
+    db.prepare(`UPDATE prompts SET status = 'expired', answered_at = ? WHERE run_id = ? AND status = 'waiting'`).run(now(), r.id);
+  }
+  return dead.map((r) => r.id);
 }

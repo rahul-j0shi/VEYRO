@@ -41,6 +41,26 @@ test('a run whose process died is closed as failed', () => {
   assert.equal(db.prepare('SELECT status FROM runs WHERE id = ?').get(alive).status, 'running');
 });
 
+test('a run with no process of its own is closed a day after its last sign of life', () => {
+  const db = freshDb();
+  const add = (started) => Number(db.prepare(`INSERT INTO runs (pipeline, started_at, status) VALUES ('apply', ?, 'running')`).run(started).lastInsertRowid);
+  const at = Date.parse('2026-12-23T12:00:00Z');
+  const old = add('2026-12-20T00:00:00.000Z');
+  const busy = add('2026-12-20T00:00:00.000Z');
+  db.prepare(`INSERT INTO run_events (run_id, at, level, text) VALUES (?, '2026-12-23T11:00:00.000Z', 'progress', 'x')`).run(busy);
+  const recent = add('2026-12-23T09:00:00.000Z');
+  assert.deepEqual(reapDeadRuns(db, at), [old]);
+  assert.deepEqual([old, busy, recent].map((id) => db.prepare('SELECT status FROM runs WHERE id = ?').get(id).status), ['failed', 'running', 'running']);
+});
+
+test('starting a run closes dead ones first, so only a live run blocks it', () => {
+  const db = freshDb();
+  const dead = agentRow(db, DEAD_PID);
+  const alive = agentRow(db, process.pid); // keeps the start refused: this test must never spawn a worker
+  assert.throws(() => startUiRun(db, 'reachout', { mode: 'draft' }), new RegExp(`run ${alive} is still going`));
+  assert.equal(db.prepare('SELECT status FROM runs WHERE id = ?').get(dead).status, 'failed');
+});
+
 test('stopping a run expires its waiting prompts', () => {
   const db = freshDb();
   const id = agentRow(db, DEAD_PID);
