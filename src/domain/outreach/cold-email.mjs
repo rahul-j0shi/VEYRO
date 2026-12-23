@@ -12,7 +12,7 @@ const HIRING = /^(careers|career|jobs|hiring|talent|recruit|recruiting|recruitme
 const NOT_A_NAME = /^(contact|hello|hi|hey|info|team|founders|admin|office|ops|tech|dev|engineering|eng|mail|enquiries|inquiries|questions|general|service|complaint|complaints|bugreport)([._+-].*)?$/i;
 
 // inboxes like customerprivacy@, privacyappeals@, arbitration-opt-out@, contato-brasil@ aren't for hiring either
-const OFF_ROUTE_ANY = /privacy|legal|security|support|billing|abuse|compliance|accessibility|arbitration|opt-?out|unsubscribe|dpo|gdpr|^pr$|complain|bugreport|contato|ayuda|ajuda|soporte|suporte/i;
+const OFF_ROUTE_ANY = /privacy|legal|security|support|billing|abuse|compliance|accessibility|arbitration|opt-?out|unsubscribe|optout|dpo|gdpr|^pr$|complain|bugreport|bounty|vulnerab|disclosure|whitehat|infosec|datenschutz|impressum|reclam|grievance|dispute|dmca|copyright|enforcement|fraud|^kyc|contato|ayuda|ajuda|soporte|suporte/i;
 
 export function recipientKind(email, kind) {
   const local = email.split('@')[0];
@@ -21,9 +21,16 @@ export function recipientKind(email, kind) {
   return kind === 'person' && !NOT_A_NAME.test(local) ? 'person' : 'team';
 }
 
+/** Lower-case first names of the people on file: what tells ketaki@ (a person) from work@ (an inbox). */
+export function knownFirstNames(db) {
+  return new Set(db.prepare('SELECT name FROM people WHERE name IS NOT NULL').all()
+    .map((p) => p.name.trim().split(/\s+/)[0].toLowerCase()).filter((n) => /^[a-z]{3,}$/.test(n)));
+}
+
 // A first name only when the evidence gives one: a named commit author / profile, a YC founder
-// whose first name is the mailbox, or a mailbox that is itself a plain first name (ketaki@).
-export function firstName(contact, founders = []) {
+// whose first name is the mailbox, or a mailbox that is itself a known first name (ketaki@). A word that
+// isn't a known name gets no guess: "Hey Datenschutz," is worse than greeting the team.
+export function firstName(contact, founders = [], names = new Set()) {
   const local = contact.email.split('@')[0].toLowerCase();
   const pn = (contact.person_name || '').trim();
   const fromName = pn.split(/\s+/)[0];
@@ -34,10 +41,10 @@ export function firstName(contact, founders = []) {
   // a founder's first name, or their full name run together (arthurbenjamin@)
   const f = founders.find((x) => x.name && [x.name.split(/\s+/)[0], x.name.replace(/[^a-z]/gi, '')].some((n) => n.toLowerCase() === local));
   if (f) return f.name.split(/\s+/)[0];
-  if (/^[a-z]{3,12}$/.test(local) && !NOT_A_NAME.test(local)) return cap(local);
+  if (names.has(local) && !NOT_A_NAME.test(local)) return cap(local);
   // first.last@ gives the first name
   const dotted = local.match(/^([a-z]{3,12})[._]([a-z]{2,20})$/);
-  if (dotted && !NOT_A_NAME.test(dotted[1])) return cap(dotted[1]);
+  if (dotted && names.has(dotted[1]) && !NOT_A_NAME.test(dotted[1])) return cap(dotted[1]);
   return null;
 }
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
@@ -59,9 +66,10 @@ export function loadColdVoice(file = profilePath('outreach', 'cold-email.yml')) 
 
 // core: { role, hook, open, believe?, done, bring: [..], gap?, new_domain?, logistics }
 // attached: whether the email carries a resume PDF; voice: loadColdVoice() (parts it lacks are left out)
-export function renderCold(core, company, contact, founders = [], { attached = true, voice = {} } = {}) {
-  const kind = recipientKind(contact.email, contact.kind);
-  const name = kind === 'person' ? firstName(contact, founders) : null;
+export function renderCold(core, company, contact, founders = [], { attached = true, voice = {}, names } = {}) {
+  const mailbox = recipientKind(contact.email, contact.kind);
+  const name = mailbox === 'person' ? firstName(contact, founders, names) : null;
+  const kind = mailbox === 'person' && !name && !contact.person_name ? 'team' : mailbox; // nobody known behind it
   // sid@ for founder Siddhant counts as the founder
   const isFounder = name && founders.some((f) => f.name?.split(/\s+/)[0].toLowerCase().startsWith(name.toLowerCase()));
   const local = contact.email.split('@')[0];

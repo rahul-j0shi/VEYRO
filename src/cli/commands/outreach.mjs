@@ -17,11 +17,12 @@ export default (argv) => ({
   async cold() {
     const [action, file] = argv;
     if (action !== 'import' || !file) throw new Error('usage: veyro cold import <file.json>');
-    const { renderCold, loadColdVoice } = await import('../../domain/outreach/cold-email.mjs');
+    const { renderCold, loadColdVoice, knownFirstNames } = await import('../../domain/outreach/cold-email.mjs');
     const voice = loadColdVoice();
     const items = JSON.parse(readFileSync(file, 'utf8'));
     withDb((db) => {
       const out = [];
+      const names = knownFirstNames(db);
       for (const it of items) {
         const c = db.prepare('SELECT id, name, extra_json FROM companies WHERE id = ?').get(it.company_id);
         if (!c) { out.push({ company_id: it.company_id, error: 'no company' }); continue; }
@@ -38,7 +39,7 @@ export default (argv) => ({
         const variantId = resume ? db.prepare('SELECT id FROM resume_variants WHERE slug = ?').get(resume)?.id : null;
         if (resume && !variantId) throw new Error(`no resume variant "${resume}"`);
         for (const a of addrs) {
-          const m = renderCold(it.core, c.name, a, founders, { attached: Boolean(variantId), voice });
+          const m = renderCold(it.core, c.name, a, founders, { attached: Boolean(variantId), voice, names });
           const prev = db.prepare(`SELECT id, status FROM outreach WHERE lower(target_address) = lower(?) AND kind = 'email_cold' ORDER BY id DESC LIMIT 1`).get(a.email);
           if (prev && prev.status !== 'drafted' && prev.status !== 'needs_you') continue;
           if (prev) {
@@ -66,7 +67,7 @@ export default (argv) => ({
 
 
   // veyro dossier import <file.json>
-  //   [{company_id, fit, evidence:[{jd_asks,rahul_did,source}], subject, body, resume, tier}] ->
+  //   [{company_id, fit, evidence:[{jd_asks,you_did,source}], subject, body, resume, tier}] ->
   //   company_research updated, and one drafted email_cold per published address of the company.
   dossier() {
     const [action, file] = argv;
