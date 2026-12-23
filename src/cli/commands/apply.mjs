@@ -48,8 +48,11 @@ export default (argv) => ({
         print({ run: startApplyRun(db, { caps, dryRun: Boolean(f['dry-run']) }), dry_run: Boolean(f['dry-run']), backup: saved, pending: pending(db) });
       } else if (action === 'start') print({ run: startRun(db, a, b ?? null) });
       else if (action === 'finish') {
-        const apply = db.prepare('SELECT pipeline FROM runs WHERE id = ?').get(Number(a))?.pipeline === 'apply';
-        const summary = { ...(apply ? runSummary(db, a) : {}), ...(c ? payload(c) : {}) };
+        const run = db.prepare('SELECT pipeline, status FROM runs WHERE id = ?').get(Number(a));
+        if (!run) throw new Error(`no run ${a}`);
+        // stopped, or its process died: a session still going in the background can't turn that into "ok"
+        if (run.status !== 'running') throw new Error(`run ${a} is already closed (${run.status})`);
+        const summary = { ...(run.pipeline === 'apply' ? runSummary(db, a) : {}), ...(c ? payload(c) : {}) };
         finishRun(db, Number(a), b, summary);
         print(summary);
       }

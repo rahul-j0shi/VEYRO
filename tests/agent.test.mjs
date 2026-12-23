@@ -1,8 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { REPO_ROOT } from '../src/config/paths.mjs';
 import { openDb } from '../src/db/index.mjs';
 import { startUiRun, stopUiRun, reapDeadRuns, kindFor } from '../src/pipelines/agent.mjs';
 import { ask } from '../src/domain/inbox/index.mjs';
@@ -51,6 +53,31 @@ test('a run with no process of its own is closed a day after its last sign of li
   const recent = add('2026-12-23T09:00:00.000Z');
   assert.deepEqual(reapDeadRuns(db, at), [old]);
   assert.deepEqual([old, busy, recent].map((id) => db.prepare('SELECT status FROM runs WHERE id = ?').get(id).status), ['failed', 'running', 'running']);
+  assert.equal(db.prepare('SELECT finished_at FROM runs WHERE id = ?').get(old).finished_at, '2026-12-20T00:00:00.000Z', 'it ended when it went quiet');
+});
+
+test('a closed run stays closed: a session that outlived it cannot finish it as ok', () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'veyro-')), 'test.db');
+  const db = openDb(file);
+  const id = agentRow(db, DEAD_PID);
+  reapDeadRuns(db);
+  const finish = (run) => spawnSync(process.execPath, ['bin/veyro.mjs', 'run', 'finish', String(run), 'ok'], { cwd: REPO_ROOT, env: { ...process.env, VEYRO_DB: file }, encoding: 'utf8' });
+  const r = finish(id);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /already closed \(failed\)/);
+  assert.equal(db.prepare('SELECT status FROM runs WHERE id = ?').get(id).status, 'failed');
+  assert.match(finish(9999).stderr, /no run 9999/);
+});
+
+test('commands started side by side after an update all open the database', async () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'veyro-')), 'test.db');
+  const open = () => new Promise((done) => {
+    const c = spawn(process.execPath, ['--no-warnings', '--input-type=module', '-e', `import { openDb } from ${JSON.stringify(join(REPO_ROOT, 'src/db/index.mjs'))}; openDb(${JSON.stringify(file)}).close();`], { stdio: ['ignore', 'ignore', 'pipe'] });
+    let err = '';
+    c.stderr.on('data', (d) => { err += d; });
+    c.on('close', (code) => done(code === 0 ? 'ok' : err));
+  });
+  assert.deepEqual(await Promise.all([open(), open(), open(), open(), open()]), ['ok', 'ok', 'ok', 'ok', 'ok']);
 });
 
 test('starting a run closes dead ones first, so only a live run blocks it', () => {

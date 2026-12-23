@@ -149,6 +149,7 @@ export function reapDeadRuns(db, at = Date.now()) {
   for (const r of dead) {
     logEvent(db, r.id, 'error', 'The run process ended without finishing');
     finishRun(db, r.id, 'failed', { lost: true });
+    db.prepare('UPDATE runs SET finished_at = ? WHERE id = ?').run(r.last_seen, r.id); // it ended when it went quiet, not now
     db.prepare(`UPDATE prompts SET status = 'expired', answered_at = ? WHERE run_id = ? AND status = 'waiting'`).run(now(), r.id);
   }
   return dead.map((r) => r.id);

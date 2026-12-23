@@ -283,7 +283,7 @@ async function agentRun() {
   log('info', 'Pre-flight checks');
   // VEYRO_TEST_SKIP_PREFLIGHT: the worker tests run without Chrome or Claude Code installed.
   const pre = process.env.VEYRO_TEST_SKIP_PREFLIGHT ? { checks: [] } : doctor(db, { chrome: needsChrome });
-  for (const c of pre.checks.filter((x) => x.level !== 'ok')) log(c.level === 'error' ? 'error' : 'warn', `${c.label}: ${c.detail}${c.fix ? ` → ${c.fix}` : ''}`);
+  for (const c of pre.checks.filter((x) => x.level !== 'ok' && (x.id !== 'gmail' || run.pipeline === 'reachout'))) log(c.level === 'error' ? 'error' : 'warn', `${c.label}: ${c.detail}${c.fix ? ` → ${c.fix}` : ''}`);
   const needed = run.pipeline === 'logins' ? ['claude', 'auth', 'chrome', 'extension'] : ['claude', 'auth', 'chrome', 'extension', 'profile', 'resumes', 'kill'];
   const blocking = pre.checks.filter((c) => (c.level === 'error' && needed.includes(c.id)) || (needsChrome && c.id === 'chrome-auth' && !c.ok));
   if (blocking.length) return finish('failed', { error: `pre-flight failed: ${blocking.map((c) => c.label).join(', ')}` });
