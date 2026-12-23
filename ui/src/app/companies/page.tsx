@@ -7,6 +7,8 @@ import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
 import { count, read } from '@/lib/db';
 import { day } from '@/lib/utils';
 
+export const metadata = { title: 'Companies' };
+
 type Row = { id: number; name: string; source: string; batch: string; status: string; hiring: number; team: number; location: string; one_liner: string; fit: number; open: number; people: number; emails: number; researched: string | null; boards: string | null; ats: string | null };
 
 export default async function Companies({ searchParams }: { searchParams: Search }) {
@@ -37,7 +39,7 @@ export default async function Companies({ searchParams }: { searchParams: Search
 
   return (
     <>
-      <PageTitle title="Discover" sub="The master sheet: YC directory, ATS boards and every employer seen." />
+      <PageTitle title="Discover" sub="Every employer VEYRO has seen: the YC directory, company career pages and the job boards." />
       <SectionTabs tabs={DISCOVER_TABS} active="/companies" />
       <Filters values={q} fields={[
         { name: 'q', type: 'search', placeholder: 'name, one-liner or tag' },

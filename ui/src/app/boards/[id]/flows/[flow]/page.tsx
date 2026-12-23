@@ -10,6 +10,11 @@ import { veyroJson } from '@/lib/cli';
 
 type Flow = { flow: string; path: string; source: string; default: string; defaultText: string; yours: string | null };
 
+export async function generateMetadata({ params }: { params: Promise<{ id: string; flow: string }> }) {
+  const { id, flow } = await params;
+  return { title: `${id}: ${flow} steps` };
+}
+
 export default async function FlowEditor({ params, searchParams }: { params: Promise<{ id: string; flow: string }>; searchParams: Search }) {
   const { id, flow } = await params;
   const q = await searchParams;
@@ -45,7 +50,7 @@ export default async function FlowEditor({ params, searchParams }: { params: Pro
           <Back to={back} />
           <input type="hidden" name="connector" value={id} />
           <input type="hidden" name="flow" value={flow} />
-          <Button type="submit" size="sm" variant="outline">Reset to default</Button>
+          <Button type="submit" size="sm" variant="outline" confirm="Delete my version and use the default?">Reset to default</Button>
         </form>
       )}
     </>

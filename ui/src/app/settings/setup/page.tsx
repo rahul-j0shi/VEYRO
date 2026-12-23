@@ -21,7 +21,7 @@ const worst = (cs: (Check | undefined)[]): Level => {
 };
 
 function Doc({ href, children }: { href: string; children: React.ReactNode }) {
-  return <a href={href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary">{children} <ExternalLink className="size-3" /></a>;
+  return <a href={href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary">{children} <ExternalLink className="size-3 shrink-0" /></a>;
 }
 
 function Rows({ checks }: { checks: (Check | undefined)[] }) {
@@ -52,6 +52,8 @@ function Step({ n, title, level, children }: { n: number; title: string; level: 
   );
 }
 
+export const metadata = { title: 'Setup' };
+
 export default async function Setup({ searchParams }: { searchParams: Search }) {
   const q = await searchParams;
   const back = backTo('/settings/setup');
@@ -63,7 +65,7 @@ export default async function Setup({ searchParams }: { searchParams: Search }) 
 
   return (
     <>
-      <PageTitle title="Setup" sub="Everything VEYRO needs, in order. Each step turns green when it's done; a run checks the same things before it starts." />
+      <PageTitle title="Settings" sub="Everything VEYRO needs, in order. Each step turns green when it's done; a run checks the same things before it starts." />
       <SectionTabs tabs={SETTINGS_TABS} active="/settings/setup" />
       <Flash q={q} />
       <div className="grid gap-4 xl:grid-cols-2">

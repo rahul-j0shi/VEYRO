@@ -4,7 +4,7 @@ import { Shell } from '@/components/shell';
 import { dbExists, DB_PATH } from '@/lib/db';
 import './globals.css';
 
-export const metadata: Metadata = { title: 'VEYRO', description: 'Job search engine' };
+export const metadata: Metadata = { title: { default: 'VEYRO', template: '%s · VEYRO' }, description: 'Job search engine' };
 export const dynamic = 'force-dynamic';
 
 export default function RootLayout({ children }: { children: ReactNode }) {

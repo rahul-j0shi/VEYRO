@@ -12,12 +12,13 @@ import { one } from '@/lib/db';
 import { doctorChecks } from '@/lib/doctor';
 import { resumeAll, stopAll } from '../actions';
 
+export const metadata = { title: 'Budgets & checks' };
+
 export default async function Settings({ searchParams }: { searchParams: Search }) {
   const q = await searchParams;
   const back = backTo('/settings');
   const kill = one<{ value: string }>(`SELECT value FROM settings WHERE key = 'kill'`);
-  const doc = await doctorChecks();
-  const { budgets, channels } = await veyroJson<{ budgets: BudgetRow[]; channels: string[] }>(['budgets', '--json']);
+  const [doc, { budgets, channels }] = await Promise.all([doctorChecks(), veyroJson<{ budgets: BudgetRow[]; channels: string[] }>(['budgets', '--json'])]);
   const boards = [...new Set(budgets.filter((r) => r.key === 'applications.per-day' && r.scope !== 'all boards').map((r) => r.scope))];
 
   return (
@@ -37,7 +38,7 @@ export default async function Settings({ searchParams }: { searchParams: Search 
                   <Button size="sm"><Play className="size-4" /> Resume</Button>
                 </form>
               ) : (
-                <form action={stopAll} className="flex gap-2">
+                <form action={stopAll} className="flex flex-wrap gap-2">
                   <Back to={back} />
                   <Input name="reason" aria-label="reason" placeholder="reason (optional)" className="h-8 flex-1" />
                   <Button size="sm" variant="destructive"><OctagonX className="size-4" /> Stop everything</Button>

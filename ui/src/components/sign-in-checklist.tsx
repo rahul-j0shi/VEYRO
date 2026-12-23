@@ -23,20 +23,20 @@ export function SignInBadge({ login }: { login?: Login }) {
 // Sign in to <board> in Chrome, then mark it here. Signed-out boards are left out of Scan & Apply.
 export function SignInRow({ login, back, compact = false }: { login: Login; back: string; compact?: boolean }) {
   return (
-    <li className="flex flex-wrap items-center justify-between gap-2 py-2" data-testid={`signin-${login.id}`}>
-      <div className="flex min-w-0 items-start gap-2">
-        <span className="mt-0.5">{ICON[login.state]}</span>
+    <li className="flex flex-col gap-2 py-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4" data-testid={`signin-${login.id}`}>
+      <div className="flex min-w-0 flex-1 items-start gap-2">
+        <span className="mt-0.5 shrink-0">{ICON[login.state]}</span>
         <div className="min-w-0">
           <span className="font-medium">{login.label}</span>{' '}
-          <span className="text-xs text-muted-foreground">
+          <span className="break-words text-xs text-muted-foreground">
             {login.state === 'unknown' ? 'not checked yet' : `${login.detail}${login.at ? ` · ${ago(login.at)}` : ''}${login.by ? ` · by ${login.by}` : ''}`}
           </span>
           {login.state === 'out' && !compact && <div className="text-xs text-destructive">Not signed in, so Scan &amp; Apply skips it.</div>}
         </div>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex shrink-0 items-center gap-2 pl-6 sm:pl-0">
         {login.loginUrl && login.state !== 'in' && (
-          <a href={login.loginUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-primary">sign in <ExternalLink className="size-3" /></a>
+          <a href={login.loginUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-primary">sign in <ExternalLink className="size-3 shrink-0" /></a>
         )}
         {login.state !== 'in' ? (
           <form action={markSignedIn}>
@@ -56,7 +56,7 @@ export function SignInRow({ login, back, compact = false }: { login: Login; back
         <form action={checkSignIns}>
           <Back to={back} />
           <input type="hidden" name="board" value={login.id} />
-          <Button size="sm" variant="ghost" title="Check this board in a Claude Code window"><RefreshCw className="size-3.5" /></Button>
+          <Button size="sm" variant="ghost" title="Check this board in your Chrome (a short Haiku run)" aria-label={`Check ${login.label} in Chrome`}><RefreshCw className="size-3.5" /></Button>
         </form>
       </div>
     </li>
@@ -72,7 +72,7 @@ export function SignInChecklist({ logins, back, only }: { logins: Login[]; back:
         <CardTitle className="text-foreground">Sign-in checklist <span className="text-xs font-normal text-muted-foreground">{done}/{logins.length} signed in</span></CardTitle>
         <form action={checkSignIns}>
           <Back to={back} />
-          <Button size="sm" variant="outline" title="Opens a Claude Code window (Haiku) that checks each board's signed-in page in your Chrome. Approve Chrome there when it asks."><RefreshCw className="size-3.5" /> Check all in Chrome</Button>
+          <Button size="sm" variant="outline" title="A short Haiku run opens each board's signed-in page in your Chrome. It asks for your yes in the Inbox first."><RefreshCw className="size-3.5" /> Check all in Chrome</Button>
         </form>
       </CardHeader>
       <CardContent>

@@ -272,8 +272,9 @@ test('inbox: a waiting run is released by Done in the UI', async () => {
   await page.getByRole('heading', { name: /^A run is waiting for you/ }).waitFor();
   const card = page.getByTestId('prompt').filter({ hasText: 'e2e: press Done' });
   await card.getByRole('button', { name: 'Done, continue' }).click();
-  await page.waitForURL(/ok=/);
+  await page.getByRole('status').waitFor(); // the message shows, then leaves the address bar
   assert.equal(await exited, 0);
+  assert.doesNotMatch(page.url(), /ok=/);
   assert.equal(JSON.parse(out).status, 'done');
 });
 
@@ -320,7 +321,10 @@ test('outreach: a lead is written, saved as a draft, and send reports Gmail stat
     assert.deepEqual({ ...o, resume_variant_id: o.resume_variant_id !== null }, { status: 'drafted', subject: 'e2e subject', resume_variant_id: true });
     if (!process.env.GMAIL_APP_PASSWORD) {
       await go('/outreach?status=drafted');
-      await page.getByTestId('outreach-row').filter({ hasText: target }).getByRole('button', { name: 'Send now' }).click();
+      const draft = page.getByTestId('outreach-row').filter({ hasText: target });
+      await draft.getByRole('button', { name: 'Send now' }).click();
+      assert.equal(live().prepare('SELECT status FROM outreach WHERE id = ?').get(id).status, 'drafted', 'one press sends nothing');
+      await draft.getByRole('button', { name: `Send to ${target}` }).click();
       await page.getByRole('alert').getByText(/Gmail is not set up/).waitFor();
       assert.equal(live().prepare('SELECT status FROM outreach WHERE id = ?').get(id).status, 'drafted');
     }
@@ -355,7 +359,7 @@ test('boards: every board is shown and the queue respects the experience band', 
 });
 
 test('board page: tabs count the DB, filters keep the tab, Scan and Apply are there', async () => {
-  const NA = `NOT EXISTS (SELECT 1 FROM applications a WHERE a.listing_id = l.id AND a.status NOT IN ('Evaluated','NeedsInput','NeedsConsent'))`;
+  const NA = `NOT EXISTS (SELECT 1 FROM applications a WHERE a.listing_id = l.id AND a.status NOT IN ('Evaluated','NeedsInput','NeedsConsent','Failed'))`;
   const fit = live().prepare(`SELECT COUNT(*) n FROM listings l WHERE connector = 'wellfound' AND status = 'fit' AND ${NA}`).get().n;
   const skip = live().prepare(`SELECT COUNT(*) n FROM listings l WHERE connector = 'wellfound' AND status IN ('skip','stale','closed')`).get().n;
   await go('/boards/wellfound');

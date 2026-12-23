@@ -3,19 +3,17 @@ import { startRun } from '@/app/actions';
 import { Back } from '@/components/flash';
 import { Button } from '@/components/ui/button';
 
-const CODE_FIND = new Set(['ats', 'yc']);
-
 function Hidden({ name, value }: { name: string; value: string }) {
   return <input type="hidden" name={name} value={value} />;
 }
 
 /**
  * Job boards: one "Scan & Apply" pass (each job is read once).
- * Company pages and YC: "Refresh" (code scan + Haiku triage) and "Apply" from the queue.
+ * Sources read by code (company pages, YC, public feeds): "Refresh" (code scan + Haiku triage), and "Apply" from the queue where it can.
  * List-only sources: "Scan".
  */
-export function BoardActions({ id, back, canApply, busy, signedOut = false }: { id: string; back: string; canApply: boolean; busy: boolean; signedOut?: boolean }) {
-  const code = CODE_FIND.has(id);
+export function BoardActions({ id, back, findBy, canApply, busy, signedOut = false }: { id: string; back: string; findBy?: string; canApply: boolean; busy: boolean; signedOut?: boolean }) {
+  const code = findBy === 'code';
   const apply = (label: string, title: string) => (
     <form action={startRun} className="flex items-center gap-2">
       <Back to={back} />
@@ -37,7 +35,7 @@ export function BoardActions({ id, back, canApply, busy, signedOut = false }: { 
           <Button type="submit" size="sm" variant="outline" title="Fetch new roles with code, then triage them on Haiku"><RefreshCw className="size-3.5" /> Refresh</Button>
         </form>
       )}
-      {!code && !canApply && (
+      {findBy && !code && !canApply && (
         <form action={startRun}>
           <Back to={back} />
           <Hidden name="pipeline" value="find" />

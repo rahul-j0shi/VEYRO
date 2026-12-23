@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
-import { ExternalLink } from 'lucide-react';
-import { PageTitle } from '@/components/shell';
+import Link from 'next/link';
+import { ArrowLeft, ExternalLink } from 'lucide-react';
+import { Empty, PageTitle } from '@/components/shell';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { StatusBadge } from '@/components/ui/badge';
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
@@ -9,6 +10,10 @@ import { one, read } from '@/lib/db';
 type Company = { id: number; name: string; website: string; yc_page: string; yc_batch: string; yc_status: string; team_size: number;
   location: string; one_liner: string; description: string; linkedin: string; tags: string };
 
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  return { title: one<{ name: string }>('SELECT name FROM companies WHERE id = ?', Number((await params).id))?.name ?? 'Company' };
+}
+
 export default async function CompanyPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const c = one<Company>(`SELECT * FROM companies WHERE id = ?`, Number(id));
@@ -16,20 +21,23 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
   const people = read<{ id: number; name: string; title: string; linkedin: string; twitter: string; bio: string }>(
     `SELECT id, name, title, linkedin, twitter, bio FROM people WHERE company_id = ? ORDER BY name`, c.id);
   const listings = read<{ id: number; title: string; status: string; location: string; url: string; score: number }>(
-    `SELECT id, title, status, location, url, fit_score AS score FROM listings WHERE company_id = ? ORDER BY status = 'fit' DESC, first_seen_at DESC LIMIT 100`, c.id);
+    `SELECT l.id, l.title, l.status, l.location, l.url, s.total AS score FROM listings l LEFT JOIN listing_scores s ON s.listing_id = l.id WHERE l.company_id = ? ORDER BY l.status = 'fit' DESC, l.first_seen_at DESC LIMIT 100`, c.id);
   const apps = read<{ id: number; role: string; status: string }>(`SELECT id, role, status FROM applications WHERE company_name = ?`, c.name);
   const contacts = read<{ id: number; email: string; kind: string; person_name: string; person_title: string; source_kind: string; source_url: string; status: string; note: string }>(
     `SELECT id, email, kind, person_name, person_title, source_kind, source_url, status, note FROM company_contacts WHERE company_id = ? ORDER BY status, kind DESC, email`, c.id);
   const research = one<{ target_role: string; target_url: string; eligibility: string; fit_summary: string; evidence_json: string; crawled_at: string; researched_at: string }>(
     `SELECT * FROM company_research WHERE company_id = ?`, c.id);
-  const evidence: { jd_asks: string; rahul_did: string; source: string }[] = research?.evidence_json ? JSON.parse(research.evidence_json) : [];
+  // [{ jd_asks, <what you did, under any name>, source }]
+  const evidence = (research?.evidence_json ? JSON.parse(research.evidence_json) as Record<string, string>[] : [])
+    .map(({ jd_asks, source, ...did }) => ({ jd_asks, source, did: Object.values(did)[0] ?? '' }));
   const links = [['Website', c.website], ['YC', c.yc_page], ['LinkedIn', c.linkedin]].filter(([, u]) => u) as [string, string][];
 
   return (
     <>
+      <Link href="/companies" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary"><ArrowLeft className="size-4" /> All companies</Link>
       <PageTitle title={c.name} sub={[c.one_liner, c.yc_batch && `YC ${c.yc_batch}`, c.yc_status, c.team_size && `${c.team_size} people`, c.location].filter(Boolean).join(' · ')} />
       <div className="mb-4 flex flex-wrap gap-4 text-sm">
-        {links.map(([l, u]) => <a key={l} href={u} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary">{l} <ExternalLink className="size-3" /></a>)}
+        {links.map(([l, u]) => <a key={l} href={u} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary">{l} <ExternalLink className="size-3 shrink-0" /></a>)}
       </div>
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
@@ -43,25 +51,26 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
                 {evidence.length > 0 && (
                   <Table>
                     <THead><TR><TH>The JD asks</TH><TH>You have done</TH><TH>Source</TH></TR></THead>
-                    <TBody>{evidence.map((e, i) => <TR key={i}><TD className="text-xs">{e.jd_asks}</TD><TD className="text-xs">{e.rahul_did}</TD><TD className="text-xs text-muted-foreground">{e.source}</TD></TR>)}</TBody>
+                    <TBody>{evidence.map((e, i) => <TR key={i}><TD className="text-xs">{e.jd_asks}</TD><TD className="text-xs">{e.did}</TD><TD className="text-xs text-muted-foreground">{e.source}</TD></TR>)}</TBody>
                   </Table>
                 )}
               </CardContent>
             </Card>
           )}
-          <h2 className="text-sm font-medium text-muted-foreground">Roles</h2>
-          <Table>
-            <THead><TR><TH>Role</TH><TH>Where</TH><TH>Status</TH></TR></THead>
+          <h2 className="text-sm font-medium text-muted-foreground">Roles ({listings.length === 100 ? 'newest 100' : listings.length})</h2>
+          {listings.length === 0 ? <Empty>No role seen at this company yet.</Empty> : <Table>
+            <THead><TR><TH>Role</TH><TH>Location</TH><TH>Score</TH><TH>Status</TH></TR></THead>
             <TBody>
               {listings.map((l) => (
                 <TR key={l.id}>
-                  <TD><a href={l.url} target="_blank" rel="noreferrer" className="hover:text-primary">{l.title}</a></TD>
+                  <TD><a href={l.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:text-primary">{l.title} <ExternalLink className="size-3 shrink-0" /></a></TD>
                   <TD className="text-muted-foreground">{l.location}</TD>
-                  <TD><StatusBadge status={l.status} /> {l.score != null && <span className="text-xs text-primary">{l.score}</span>}</TD>
+                  <TD className="font-medium text-primary">{l.score ?? ''}</TD>
+                  <TD><StatusBadge status={l.status} /></TD>
                 </TR>
               ))}
             </TBody>
-          </Table>
+          </Table>}
           {c.description && <Card><CardHeader><CardTitle>About</CardTitle></CardHeader><CardContent className="whitespace-pre-wrap text-sm text-muted-foreground">{c.description}</CardContent></Card>}
         </div>
         <div className="space-y-4">
@@ -96,7 +105,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
           {apps.length > 0 && (
             <Card>
               <CardHeader><CardTitle>Your applications</CardTitle></CardHeader>
-              <CardContent className="space-y-1 text-sm">{apps.map((a) => <div key={a.id}><a href={`/applications/${a.id}`} className="hover:text-primary">{a.role}</a> <StatusBadge status={a.status} /></div>)}</CardContent>
+              <CardContent className="space-y-1 text-sm">{apps.map((a) => <div key={a.id}><Link href={`/applications/${a.id}`} className="hover:text-primary">{a.role}</Link> <StatusBadge status={a.status} /></div>)}</CardContent>
             </Card>
           )}
         </div>

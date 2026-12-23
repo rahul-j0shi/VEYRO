@@ -1,23 +1,38 @@
-import { cva, type VariantProps } from 'class-variance-authority';
-import type { ButtonHTMLAttributes } from 'react';
+'use client';
+
+import { useEffect, useState, type ButtonHTMLAttributes, type MouseEvent } from 'react';
+import { useFormStatus } from 'react-dom';
+import type { VariantProps } from 'class-variance-authority';
+import { LoaderCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { buttonVariants } from './button-variants';
 
-export const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50',
-  {
-    variants: {
-      variant: {
-        default: 'bg-primary text-primary-foreground hover:bg-primary/90',
-        destructive: 'bg-destructive text-white hover:bg-destructive/90',
-        outline: 'border border-border bg-transparent hover:bg-muted',
-        ghost: 'hover:bg-muted',
-      },
-      size: { default: 'h-9 px-4', sm: 'h-8 px-3 text-xs', lg: 'h-10 px-6' },
-    },
-    defaultVariants: { variant: 'default', size: 'default' },
-  },
-);
+type Props = ButtonHTMLAttributes<HTMLButtonElement> & VariantProps<typeof buttonVariants> & {
+  /** For a step that can't be undone: the first press shows this text, the second one does it. */
+  confirm?: string;
+};
 
-export function Button({ className, variant, size, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & VariantProps<typeof buttonVariants>) {
-  return <button className={cn(buttonVariants({ variant, size }), className)} {...props} />;
+// While its form is being saved a button spins and can't be pressed again.
+export function Button({ className, variant, size, confirm, children, disabled, onClick, ...props }: Props) {
+  const { pending } = useFormStatus();
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed) return;
+    const t = setTimeout(() => setArmed(false), 6000);
+    return () => clearTimeout(t);
+  }, [armed]);
+  const press = (e: MouseEvent<HTMLButtonElement>) => {
+    if (confirm && !armed) {
+      e.preventDefault();
+      setArmed(true);
+      return;
+    }
+    onClick?.(e);
+  };
+  return (
+    <button className={cn(buttonVariants({ variant: armed ? 'destructive' : variant, size }), className)} disabled={disabled || pending} aria-busy={pending || undefined} onClick={press} {...props}>
+      {pending && <LoaderCircle className="size-3.5 animate-spin" aria-hidden />}
+      {armed ? confirm : children}
+    </button>
+  );
 }

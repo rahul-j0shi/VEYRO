@@ -9,6 +9,7 @@ import { SignInChecklist } from '@/components/sign-in-checklist';
 import { read } from '@/lib/db';
 import { getProfileSchema } from '@/lib/connectors';
 import { getLogins } from '@/lib/logins';
+import { BLOCKED } from '@/lib/queries';
 import { ago } from '@/lib/utils';
 import { answerQuestion, setProfileValues } from '@/app/actions';
 
@@ -19,11 +20,11 @@ export async function WaitingOnYou({ back }: { back: string }) {
   const prompts = read<Prompt>(`SELECT * FROM prompts WHERE status = 'waiting' ORDER BY created_at`);
   const questions = read<{ id: number; question: string; connector: string; created_at: string; url: string }>(
     `SELECT q.id, q.question, q.connector, q.created_at, l.url FROM open_questions q LEFT JOIN listings l ON l.id = q.listing_id WHERE q.answer IS NULL ORDER BY q.created_at DESC`);
-  const profile = await getProfileSchema();
+  const [profile, loginsById] = await Promise.all([getProfileSchema(), getLogins()]);
   const gaps = profile.sections.map((s) => ({ ...s, fields: s.fields.filter((f) => f.state === 'ask') })).filter((s) => s.fields.length);
   const blocked = read<{ id: number; company: string; role: string; status: string; notes: string }>(
-    `SELECT id, company_name AS company, role, status, notes FROM applications WHERE status IN ('NeedsInput','NeedsConsent','Failed') ORDER BY updated_at DESC LIMIT 50`);
-  const logins = Object.values(await getLogins());
+    `SELECT id, company_name AS company, role, status, notes FROM applications WHERE status IN ${BLOCKED} ORDER BY updated_at DESC LIMIT 50`);
+  const logins = Object.values(loginsById);
   const signIn = logins.filter((l) => l.state !== 'in').length;
   if (!prompts.length && !questions.length && !gaps.length && !blocked.length && !signIn) return null;
 
@@ -75,7 +76,7 @@ export async function WaitingOnYou({ back }: { back: string }) {
                   <form action={answerQuestion} className="space-y-2">
                     <Back to={back} />
                     <input type="hidden" name="id" value={x.id} />
-                    <div className="text-sm">“{x.question}” <span className="text-xs text-muted-foreground">{x.connector} · {ago(x.created_at)}</span></div>
+                    <div className="text-sm">“{x.question}” <span className="text-xs text-muted-foreground">{[x.connector, ago(x.created_at)].filter(Boolean).join(' · ')}</span> {x.url && <a href={x.url} target="_blank" rel="noreferrer" className="text-xs text-primary">the job</a>}</div>
                     <div className="flex gap-2">
                       <Input name="answer" aria-label="answer" required className="flex-1" />
                       <Button type="submit" size="sm">Add to answer bank</Button>
@@ -90,14 +91,14 @@ export async function WaitingOnYou({ back }: { back: string }) {
 
       {blocked.length > 0 && (
         <section className="mb-8">
-          <h2 className="mb-2 text-sm font-medium text-muted-foreground">Applications that stopped ({blocked.length})</h2>
+          <h2 className="mb-2 text-sm font-medium text-muted-foreground">Applications that need you ({blocked.length})</h2>
           <Card>
-            <CardHeader><CardTitle>Finish these by hand, or answer the question above and re-run</CardTitle></CardHeader>
+            <CardHeader><CardTitle>Finish these on the board yourself, or fill in what they need and let the next run retry them</CardTitle></CardHeader>
             <CardContent className="space-y-2 text-sm">
               {blocked.map((a) => (
                 <div key={a.id} className="flex flex-wrap items-center justify-between gap-2">
                   <Link href={`/applications/${a.id}`} className="hover:text-primary">{a.company} · <span className="text-muted-foreground">{a.role}</span></Link>
-                  <span className="flex items-center gap-2 text-xs text-muted-foreground">{a.notes?.slice(0, 80)} <StatusBadge status={a.status} /></span>
+                  <span className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground"><span className="max-w-md truncate" title={a.notes}>{a.notes}</span> <StatusBadge status={a.status} /></span>
                 </div>
               ))}
             </CardContent>

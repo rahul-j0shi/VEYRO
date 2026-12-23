@@ -14,7 +14,10 @@ import { cn } from '@/lib/utils';
 import { setProfileValues, writeProfileFile } from '../actions';
 import { getProfileSchema, type ProfileSection } from '@/lib/connectors';
 
-const PROFILE = join(/* turbopackIgnore: true */ REPO_ROOT, 'profile');
+// the same folder the CLI writes to
+const PROFILE = process.env.VEYRO_PROFILE || join(/* turbopackIgnore: true */ REPO_ROOT, 'profile');
+
+export const metadata = { title: 'Profile' };
 
 const TABS: [string, string][] = [
   ['facts', 'Facts'],
@@ -60,7 +63,7 @@ function SectionCard({ s, back }: { s: ProfileSection; back: string }) {
             <label key={f.path} className="grid grid-cols-[minmax(8rem,15rem)_1fr] items-center gap-2 text-sm">
               <span className={cn('break-words text-muted-foreground', f.state === 'ask' && 'text-primary')} title={f.path}>{f.label}{f.setup && <span className="text-primary"> *</span>}</span>
               {f.list
-                ? <span className="text-xs">{shown(f.value) || <span className="text-muted-foreground">empty (edit in me.yml)</span>}</span>
+                ? <span className="text-xs [overflow-wrap:anywhere]">{shown(f.value) || <span className="text-muted-foreground">empty (edit in me.yml)</span>}</span>
                 : <><input type="hidden" name={`o:${f.path}`} value={shown(f.value)} /><Input name={`v:${f.path}`} aria-label={f.path} defaultValue={shown(f.value)} placeholder={f.hint ?? (f.state === 'ask' ? 'still needed' : '')} className={cn('h-8', f.state === 'ask' && 'border-primary/60')} /></>}
             </label>
           ))}
@@ -93,8 +96,7 @@ export default async function Profile({ searchParams }: { searchParams: Search }
   const q = await searchParams;
   const tab = TABS.some(([t]) => t === q.tab) ? q.tab! : 'facts';
   const back = backTo('/profile', { tab });
-  const me = tab === 'facts' ? await veyroJson<Me>(['me']) : null;
-  const schema = tab === 'facts' ? await getProfileSchema() : null;
+  const [me, schema] = tab === 'facts' ? await Promise.all([veyroJson<Me>(['me']), getProfileSchema()]) : [null, null];
   const variants = tab === 'resumes' && existsSync(join(PROFILE, 'resume')) ? readdirSync(join(PROFILE, 'resume')).filter((f) => f.endsWith('.md')).sort() : [];
 
   return (
@@ -112,7 +114,7 @@ export default async function Profile({ searchParams }: { searchParams: Search }
           <div className="mb-4 grid gap-3 sm:grid-cols-3">
             <Card><CardHeader><CardTitle>Experience (computed today)</CardTitle></CardHeader><CardContent className="text-lg font-semibold">{me.computed.experience.text}</CardContent></Card>
             <Card><CardHeader><CardTitle>Earliest start (notice)</CardTitle></CardHeader><CardContent className="text-lg font-semibold">{me.computed.earliest_start}</CardContent></Card>
-            <Card><CardHeader><CardTitle>Still unknown</CardTitle></CardHeader><CardContent className="text-lg font-semibold">{me.ask.length ? <Link href="/inbox" className="text-primary">{me.ask.length} fields →</Link> : 'none'}</CardContent></Card>
+            <Card><CardHeader><CardTitle>Still unknown</CardTitle></CardHeader><CardContent className="text-lg font-semibold">{me.ask.length ? <Link href="/inbox" className="text-primary">{me.ask.length} field{me.ask.length === 1 ? '' : 's'} →</Link> : 'none'}</CardContent></Card>
           </div>
           {schema && schema.setup.length > 0 && (
             <p className="mb-4 rounded-lg border border-primary/40 bg-primary/10 p-3 text-sm">

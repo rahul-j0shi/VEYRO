@@ -3,15 +3,17 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { veyro, veyroJson } from '@/lib/cli';
+import { statusLabel } from '@/lib/labels';
+import { forgetLoginBoards } from '@/lib/waiting';
 
 // Run a CLI write, then come back to the page with ?ok=... or ?error=... (shown by <Flash>).
-async function act(form: FormData, fn: () => Promise<string | void>, to?: (msg: string) => string) {
+async function act(form: FormData, fn: () => Promise<string | void>, to?: (msg: string, back: string) => string) {
   const back = String(form.get('back') || '/');
   const safeBack = back.startsWith('/') && !back.startsWith('//') ? back : '/';
   let target: string;
   try {
     const msg = (await fn()) || 'Saved';
-    target = to ? to(msg) : withParam(safeBack, 'ok', msg);
+    target = to ? to(msg, safeBack) : withParam(safeBack, 'ok', msg);
   } catch (e) {
     target = withParam(safeBack, 'error', (e as Error).message.split('\n')[0].slice(0, 300));
   }
@@ -53,7 +55,7 @@ export async function setStatus(form: FormData) {
     if (!/^\d+$/.test(id) || !LIFECYCLE.includes(status)) throw new Error('bad status update');
     const note = str(form, 'note');
     await veyro(['set-status', id, status, ...(note ? [note] : [])]);
-    return `Status set to ${status}`;
+    return `Status set to ${statusLabel(status)}`;
   });
 }
 
@@ -137,14 +139,20 @@ export async function answerQuestion(form: FormData) {
   });
 }
 
+// Every stored job is judged again after a change to what you want.
+async function rescreen() {
+  const { band, titles, screened } = await veyroJson<{ band: { out: number; back: number }; titles: { out: number; back: number }; screened: { DROP: number } }>(['screen']);
+  const back = band.back + Math.max(0, titles.back - screened.DROP);
+  return `Your jobs were screened again: ${band.out + titles.out} left the queue, ${back} came back`;
+}
+
 export async function setProfileValue(form: FormData) {
   await act(form, async () => {
     const path = str(form, 'path');
     if (!/^[a-z0-9_.]+$/i.test(path)) throw new Error('bad field');
     await veyro(['profile', 'set', path, str(form, 'value')]);
-    if (path.startsWith('targets.experience_band')) {
-      const r = await veyroJson<{ band: string; out: number; back: number }>(['screen']);
-      return `Band is now ${r.band}: ${r.out} roles left the queue, ${r.back} came back`;
+    if (path.startsWith('targets.')) {
+      return rescreen();
     }
     return `Saved ${path}`;
   });
@@ -155,7 +163,9 @@ export async function setProfileValue(form: FormData) {
 export async function setProfileValues(form: FormData) {
   await act(form, async () => {
     let saved = 0;
-    let bandChanged = false;
+    let targetsChanged = false;
+    const band = (end: string) => form.has(`v:targets.experience_band.${end}`) ? Number(str(form, `v:targets.experience_band.${end}`)) : NaN;
+    if (band('min') > band('max')) throw new Error('The experience band starts above where it ends: "from" must be the smaller number');
     for (const [key, raw] of form.entries()) {
       if (!key.startsWith('v:')) continue;
       const path = key.slice(2);
@@ -163,15 +173,16 @@ export async function setProfileValues(form: FormData) {
       if (!value) continue;
       if (form.has(`o:${path}`) && String(form.get(`o:${path}`)).trim() === value) continue;
       if (!/^[a-z0-9_.]+$/i.test(path)) throw new Error(`bad field ${path}`);
-      await veyro(['profile', 'set', path, value]);
-      if (path.startsWith('targets.experience_band')) bandChanged = true;
+      await veyro(['profile', 'set', path, value]).catch((e: Error) => {
+        throw new Error(saved ? `${e.message}. The ${saved === 1 ? 'field' : `${saved} fields`} before it ${saved === 1 ? 'was' : 'were'} saved` : e.message);
+      });
+      if (path.startsWith('targets.')) targetsChanged = true;
       saved++;
     }
     if (!saved) throw new Error('Nothing changed');
     const msg = `Saved ${saved} field${saved === 1 ? '' : 's'} to your profile`;
-    if (!bandChanged) return msg;
-    const r = await veyroJson<{ band: string; out: number; back: number }>(['screen']);
-    return `${msg}. Band is now ${r.band}: ${r.out} roles left the queue, ${r.back} came back`;
+    if (!targetsChanged) return msg;
+    return `${msg}. ${await rescreen()}`;
   });
 }
 
@@ -190,6 +201,7 @@ export async function switchConnector(form: FormData) {
   if (!/^[a-z0-9-]+$/.test(id) || !['on', 'off', 'default'].includes(to)) throw new Error('bad switch');
   await act(form, async () => {
     await veyroJson(['connectors', to, id]);
+    forgetLoginBoards();
     return to === 'on' ? `Turned ${id} on` : to === 'off' ? `Turned ${id} off` : `${id} is back to its default`;
   });
 }
@@ -262,12 +274,12 @@ export async function markSignedOut(form: FormData) {
   });
 }
 
-// Opens a short Claude Code window (Haiku) that checks each board's signed-in page in Chrome; watch it on Runs.
+// Starts a short Haiku run that checks each board's signed-in page in Chrome; watch it on Runs.
 export async function checkSignIns(form: FormData) {
   await act(form, async () => {
     const r = await veyroJson<{ run: number }>(['login', 'check', ...form.getAll('board').map(String).filter(Boolean)]);
     return String(r.run);
-  }, (id) => (/^\d+$/.test(id) ? `/runs/${id}` : withParam(String(form.get('back') || '/boards'), 'error', id)));
+  }, (id, back) => (/^\d+$/.test(id) ? `/runs/${id}` : withParam(back, 'error', id)));
 }
 
 // ---- outreach ----

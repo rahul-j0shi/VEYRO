@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { buttonVariants } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button-variants';
 import { cn } from '@/lib/utils';
 
 export const PAGE_SIZE = 50;
@@ -15,7 +15,7 @@ export function paging(q: Record<string, string | undefined>, total: number, siz
 
 function href(q: Record<string, string | undefined>, page: number) {
   const p = new URLSearchParams();
-  for (const [k, v] of Object.entries(q)) if (v && k !== 'page') p.set(k, v);
+  for (const [k, v] of Object.entries(q)) if (v && !['page', 'ok', 'error'].includes(k)) p.set(k, v);
   if (page > 1) p.set('page', String(page));
   const s = p.toString();
   return s ? `?${s}` : '?';

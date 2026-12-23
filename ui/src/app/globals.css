@@ -22,7 +22,11 @@
   --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
 }
 
-html { color-scheme: dark; }
-body { background: var(--color-background); color: var(--color-foreground); font-family: var(--font-sans); }
-* { border-color: var(--color-border); }
-a { text-underline-offset: 3px; }
+/* In the base layer, so utility classes (border-destructive, min-w-*) still win. */
+@layer base {
+  html { color-scheme: dark; }
+  body { background: var(--color-background); color: var(--color-foreground); font-family: var(--font-sans); }
+  * { border-color: var(--color-border); }
+  .grid > * { min-width: 0; } /* wide content scrolls or wraps inside its cell instead of widening the page */
+  a { text-underline-offset: 3px; }
+}

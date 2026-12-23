@@ -1,29 +1,32 @@
 import Link from 'next/link';
 import { Empty, PageTitle } from '@/components/shell';
-import { dateRange, Filters, type Search } from '@/components/filters';
+import { dateRange, Filters, withBoard, type Search } from '@/components/filters';
 import { Pager, paging } from '@/components/pager';
 import { StatusBadge } from '@/components/ui/badge';
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
 import { count, read } from '@/lib/db';
+import { statusLabel, statusOptions } from '@/lib/labels';
+import { INTERVIEWING, SENT } from '@/lib/queries';
 import { ago, day } from '@/lib/utils';
 
+export const metadata = { title: 'Applications' };
+
 // Applications are what was actually sent. Skips, dry runs and failed attempts live on the board pages;
-// pick "all" (or a status) to see them here.
-const SENT = `('Applied','Responded','Assessment','Interview','Offer','Hired','Rejected')`;
-const STATUSES = ['', 'all', 'Applied', 'Responded', 'Assessment', 'Interview', 'Offer', 'Hired', 'Rejected', 'Discarded', 'Evaluated',
-  'NeedsInput', 'NeedsConsent', 'External', 'DryRun', 'Failed', 'SKIP', 'Submitting'];
+// pick "any" (or a status) to see them here.
+const STATUSES: [string, string][] = [['', 'status: sent'], ['all', 'status: any'], ['interviewing', 'interviewing'], ...statusOptions(['Applied', 'Responded', 'Assessment', 'Interview', 'Offer', 'Hired', 'Rejected', 'Discarded', 'Evaluated',
+  'NeedsInput', 'NeedsConsent', 'External', 'DryRun', 'Failed', 'SKIP', 'Submitting'])];
 
 type Row = { id: number; company: string; role: string; status: string; connector: string; channel: string; score: number | null; location: string; applied: string | null; created: string; updated: string; resume: string | null };
 
 export default async function Applications({ searchParams }: { searchParams: Search }) {
-  const q = await searchParams;
+  const q = withBoard(await searchParams);
   const where: string[] = [];
   const args: (string | number)[] = [];
   if (!q.status) where.push(`a.status IN ${SENT}`);
+  else if (q.status === 'interviewing') where.push(`a.status IN ${INTERVIEWING}`);
   else if (q.status !== 'all') { where.push('a.status = ?'); args.push(q.status); }
   if (q.q) { where.push('(a.company_name LIKE ? OR a.role LIKE ?)'); args.push(`%${q.q}%`, `%${q.q}%`); }
-  const board = q.board ?? q.connector;
-  if (board) { where.push('a.connector = ?'); args.push(board); }
+  if (q.board) { where.push('a.connector = ?'); args.push(q.board); }
   if (q.resume) { where.push('v.slug = ?'); args.push(q.resume); }
   dateRange(where, args, 'COALESCE(a.applied_at, a.created_at)', q, 'applied');
   const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
@@ -38,7 +41,7 @@ export default async function Applications({ searchParams }: { searchParams: Sea
 
   return (
     <>
-      <PageTitle title="Applications" sub={counts.map((c) => `${c.status} ${c.n}`).join(' · ') || 'The tracker.'} />
+      <PageTitle title="Applications" sub={counts.map((c) => `${c.n} ${statusLabel(c.status).toLowerCase()}`).join(' · ') || 'Everything you applied to, and what came of it.'} />
       <Filters values={q} fields={[
         { name: 'q', type: 'search', placeholder: 'company or role' },
         { name: 'board', type: 'select', options: ['', ...boards] },
@@ -48,7 +51,7 @@ export default async function Applications({ searchParams }: { searchParams: Sea
       ]} />
       {rows.length === 0 ? <Empty>No applications match.</Empty> : (
         <Table>
-          <THead><TR><TH>Applied</TH><TH>Board</TH><TH>Company</TH><TH>Role</TH><TH>Status</TH><TH>Resume</TH><TH>Score</TH><TH>Last update</TH></TR></THead>
+          <THead><TR><TH>Date</TH><TH>Board</TH><TH>Company</TH><TH>Role</TH><TH>Status</TH><TH>Resume</TH><TH>Score</TH><TH>Last update</TH></TR></THead>
           <TBody>
             {rows.map((r) => (
               <TR key={r.id}>

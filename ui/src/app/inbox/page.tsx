@@ -4,6 +4,8 @@ import type { Search } from '@/components/filters';
 import { ReadyToApply } from '@/components/ready-to-apply';
 import { WaitingOnYou } from '@/components/waiting-on-you';
 
+export const metadata = { title: 'Inbox' };
+
 // One place for "what's next": first what waits on you, then the roles ready to apply to.
 export default async function Inbox({ searchParams }: { searchParams: Search }) {
   const q = await searchParams;

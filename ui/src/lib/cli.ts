@@ -11,10 +11,13 @@ export function veyro(args: string[], input?: string, timeoutMs = 120_000): Prom
     let err = '';
     child.stdout.on('data', (d) => { out += d; });
     child.stderr.on('data', (d) => { err += d; });
-    const timer = setTimeout(() => child.kill(), timeoutMs);
+    let late = false;
+    const timer = setTimeout(() => { late = true; child.kill(); }, timeoutMs);
+    child.on('error', (e) => { clearTimeout(timer); reject(new Error(`veyro ${args[0]} could not start: ${e.message}`)); });
     child.on('close', (code) => {
       clearTimeout(timer);
       if (code === 0) return resolve(out);
+      if (late) return reject(new Error(`veyro ${args[0]} took longer than ${Math.round(timeoutMs / 1000)}s and was stopped`));
       // exit 3 = a gate refused: the reasons are in the JSON on stdout
       let reasons = '';
       try {

@@ -1,5 +1,6 @@
 import { cva, type VariantProps } from 'class-variance-authority';
 import type { HTMLAttributes } from 'react';
+import { statusLabel } from '@/lib/labels';
 import { cn } from '@/lib/utils';
 
 const badgeVariants = cva('inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium whitespace-nowrap', {
@@ -30,5 +31,5 @@ const STATUS: Record<string, VariantProps<typeof badgeVariants>['variant']> = {
 };
 
 export function StatusBadge({ status }: { status: string | null | undefined }) {
-  return <Badge variant={STATUS[status ?? ''] ?? 'outline'}>{status ?? '—'}</Badge>;
+  return <Badge variant={STATUS[status ?? ''] ?? 'outline'}>{statusLabel(status)}</Badge>;
 }

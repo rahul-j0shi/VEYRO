@@ -2,10 +2,12 @@ import { Download } from 'lucide-react';
 import { Empty, PageTitle } from '@/components/shell';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge, StatusBadge } from '@/components/ui/badge';
-import { buttonVariants } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button-variants';
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
 import { read } from '@/lib/db';
 import { ago } from '@/lib/utils';
+
+export const metadata = { title: 'Resumes' };
 
 type Variant = { id: number; slug: string; label: string; ats: number; is_default: number; bytes: number; updated_at: string; keywords: string; sha: string };
 
@@ -19,7 +21,7 @@ export default function Resumes() {
   if (!variants.length) return <><PageTitle title="Resumes" /><Empty>No variants built. Run <code>node bin/veyro.mjs resume build</code>.</Empty></>;
   return (
     <>
-      <PageTitle title="Resumes" sub="Two fixed variants, rendered once from profile/resume/*.md and reused for every application." />
+      <PageTitle title="Resumes" sub={`${variants.length} fixed variant${variants.length === 1 ? '' : 's'}, rendered once from profile/resume/*.md and reused for every application.`} />
       <div className="mb-6 grid gap-4 lg:grid-cols-2">
         {variants.map((v) => (
           <Card key={v.id}>
@@ -32,10 +34,10 @@ export default function Resumes() {
                 <span>ATS <span className="font-medium text-primary">{v.ats ?? '?'}/100</span></span>
                 <span>{Math.round(v.bytes / 1024)} KB</span>
                 <span>built {ago(v.updated_at)}</span>
-                <span>used in {usedBy[v.slug] ?? 0} applications</span>
+                <span>used in {usedBy[v.slug] ?? 0} application{usedBy[v.slug] === 1 ? '' : 's'}</span>
               </div>
               <iframe src={`/api/resume/${v.slug}?html`} title={v.label} className="h-[640px] w-full rounded border bg-white" />
-              <div className="mt-2 text-xs text-muted-foreground">Picked for JDs mentioning: {(JSON.parse(v.keywords || '[]') as string[]).slice(0, 14).join(', ')}…</div>
+              <div className="mt-2 text-xs text-muted-foreground">Picked for JDs mentioning: {(JSON.parse(v.keywords || '[]') as string[]).slice(0, 14).join(', ') || 'no keywords set'}</div>
             </CardContent>
           </Card>
         ))}

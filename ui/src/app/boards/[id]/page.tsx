@@ -12,14 +12,14 @@ import { Badge, StatusBadge } from '@/components/ui/badge';
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
 import { veyroJson } from '@/lib/cli';
 import { count, one, read } from '@/lib/db';
+import { getConnectors } from '@/lib/connectors';
+import { FRESHEST_FIRST, NOT_APPLIED, QUEUE_WHERE } from '@/lib/queries';
 import { ago, cn, day } from '@/lib/utils';
 
-type Connector = { id: string; label: string; resumeMode: string; requiresLogin: boolean; loginUrl: string | null; steps: Record<string, string> };
-type Row = { id: number; company: string; title: string; location: string; region: string; status: string; score: number; url: string; why: string; seen: string; min_years: number; max_years: number; apply_method: string };
+type Row = { id: number; company: string; title: string; location: string; region: string; status: string; score: number | null; url: string; why: string; posted: string | null; fetched: string; min_years: number; max_years: number; apply_method: string };
 
-const NOT_APPLIED = `NOT EXISTS (SELECT 1 FROM applications a WHERE a.listing_id = l.id AND a.status NOT IN ('Evaluated','NeedsInput','NeedsConsent','Failed'))`;
 const VIEWS: [string, string, string][] = [
-  ['fit', 'To apply', `l.status = 'fit' AND ${NOT_APPLIED}`],
+  ['fit', 'To apply', QUEUE_WHERE],
   ['maybe', 'Maybe', `l.status = 'maybe'`],
   ['seen', 'Awaiting triage', `l.status IN ('new','seen')`],
   ['applied', 'Applied', `(l.status = 'applied' OR NOT ${NOT_APPLIED})`],
@@ -29,15 +29,23 @@ const VIEWS: [string, string, string][] = [
 
 const years = (lo: number | null, hi: number | null) => (lo == null && hi == null ? '' : hi == null ? `${lo}+ yrs` : `${lo ?? 0}-${hi} yrs`);
 
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  return { title: (await getConnectors()).find((c) => c.id === id)?.label ?? id };
+}
+
 export default async function Board({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Search }) {
   const { id } = await params;
   const q = await searchParams;
-  const connectors = await veyroJson<Connector[]>(['connectors', '--json']);
-  const c = connectors.find((x) => x.id === id);
+  const c = (await getConnectors()).find((x) => x.id === id); // boards that are off have a page too
   if (!c) notFound();
   const view = VIEWS.find(([v]) => v === q.view) ?? VIEWS[0];
   const back = backTo(`/boards/${id}`, q);
-  const login = c.requiresLogin ? (await getLogins())[id] : undefined;
+  const [logins, flowRows] = await Promise.all([
+    c.requiresLogin ? getLogins() : null,
+    veyroJson<{ connector: string; flows: { flow: string; path: string; source: string; default: string }[] }[]>(['flows', id, '--json']).catch(() => []), // none while it is off
+  ]);
+  const login = logins?.[id];
   const busy = Boolean(one(`SELECT id FROM runs WHERE kind = 'agent' AND status = 'running'`));
   const counts = Object.fromEntries(VIEWS.map(([v, , w]) => [v, count(`SELECT COUNT(*) n FROM listings l WHERE l.connector = ? AND ${w}`, id)]));
 
@@ -47,25 +55,26 @@ export default async function Board({ params, searchParams }: { params: Promise<
   if (q.region) { where.push('l.region = ?'); args.push(q.region); }
   const w = where.join(' AND ');
   const pg = paging(q, count(`SELECT COUNT(*) n FROM listings l WHERE ${w}`, ...args));
-  const rows = read<Row>(`SELECT l.id, l.company_name AS company, l.title, l.location, l.region, l.status, l.fit_score AS score, l.url,
-      COALESCE(l.fit_reason, l.skip_reason) AS why, COALESCE(substr(l.posted_at, 1, 10), substr(l.first_seen_at, 1, 10)) AS seen, l.min_years, l.max_years, l.apply_method
-    FROM listings l WHERE ${w} ORDER BY COALESCE(substr(l.posted_at, 1, 10), substr(l.first_seen_at, 1, 10)) DESC, (l.priority = 'must_apply') DESC, l.fit_score DESC, l.id DESC LIMIT ? OFFSET ?`, ...args, pg.size, pg.offset);
+  const rows = read<Row>(`SELECT l.id, l.company_name AS company, l.title, l.location, l.region, l.status, s.total AS score, l.url,
+      CASE WHEN l.status = 'skip' THEN COALESCE(l.skip_reason, l.fit_reason) ELSE COALESCE(l.fit_reason, s.reasons) END AS why, l.posted_at AS posted, l.first_seen_at AS fetched, l.min_years, l.max_years, l.apply_method
+    FROM listings l LEFT JOIN listing_scores s ON s.listing_id = l.id WHERE ${w} ORDER BY ${FRESHEST_FIRST} LIMIT ? OFFSET ?`, ...args, pg.size, pg.offset);
   const lastApply = one<{ id: number; status: string; started_at: string }>(`SELECT r.id, r.status, r.started_at FROM runs r WHERE r.pipeline = 'apply' AND r.params_json LIKE ? ORDER BY r.id DESC LIMIT 1`, `%"${id}"%`);
-  const flows = (await veyroJson<{ connector: string; flows: { flow: string; path: string; source: string; default: string }[] }[]>(['flows', id, '--json']))[0]?.flows ?? [];
+  const flows = flowRows[0]?.flows ?? [];
   // find and apply often share one playbook file: one row per file
   const files = [...new Map(flows.map((f) => [f.default, { ...f, flows: flows.filter((g) => g.default === f.default).map((g) => g.flow) }])).values()];
   const lastScan = one<{ id: number; status: string; started_at: string }>(`SELECT id, status, started_at FROM runs WHERE pipeline = 'find' AND connector = ? ORDER BY id DESC LIMIT 1`, id);
 
   return (
     <>
-      <Link href="/boards" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary"><ArrowLeft className="size-4" /> All boards</Link>
+      <Link href="/boards" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary"><ArrowLeft className="size-4" /> All connectors</Link>
       <PageTitle title={c.label} sub={`${lastScan ? `Last scan ${ago(lastScan.started_at)} (${lastScan.status})` : lastApply ? `Last scan & apply ${ago(lastApply.started_at)} (${lastApply.status})` : 'Not run yet'} · To apply holds only roles that pass your rules.`}>
         <div className="flex flex-wrap items-center gap-3">
-          {c.loginUrl && <a href={c.loginUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-primary">open board <ExternalLink className="size-3" /></a>}
-          <BoardActions id={id} back={back} canApply={Boolean(c.steps.apply)} busy={busy} signedOut={login?.state === 'out'} />
+          {c.loginUrl && <a href={c.loginUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-primary">open site <ExternalLink className="size-3 shrink-0" /></a>}
+          {c.state === 'active' && <BoardActions id={id} back={back} findBy={c.steps.find} canApply={Boolean(c.steps.apply)} busy={busy} signedOut={login?.state === 'out'} />}
         </div>
       </PageTitle>
       <Flash q={q} />
+      {c.state !== 'active' && <p className="mb-4 rounded-lg border p-3 text-sm text-muted-foreground">This source is {c.state}, so runs leave it out. {c.reason} <Link href="/boards" className="text-primary">Connectors &amp; sign-ins</Link></p>}
       {login && <ul className={cn('mb-4 rounded-lg border px-3 text-sm', login.state === 'out' ? 'border-destructive/50 bg-destructive/5' : '')}><SignInRow login={login} back={back} /></ul>}
       {lastScan?.status === 'running' && <Link href={`/runs/${lastScan.id}`} className="mb-4 block rounded-lg border border-primary/50 bg-primary/10 p-3 text-sm text-primary">A scan of this board is running: watch it →</Link>}
 
@@ -98,20 +107,22 @@ export default async function Board({ params, searchParams }: { params: Promise<
       ]} />
 
       {rows.length === 0 ? (
-        <Empty>{view[0] === 'fit' ? 'Nothing queued for this board. Scan & Apply finds and applies in one pass; Refresh fetches new roles for company pages and YC.' : 'Nothing here.'}</Empty>
+        <Empty>{view[0] === 'fit' ? c.state !== 'active' ? 'Nothing queued here.' : c.steps.find === 'code' ? 'Nothing queued from this source. Refresh fetches its newest roles and triages them.' : 'Nothing queued from this board. Scan & Apply finds and applies in one pass.' : 'Nothing here.'}</Empty>
       ) : (
         <Table>
-          <THead><TR><TH>Company</TH><TH>Role</TH><TH>Where</TH><TH>Years</TH><TH>Status</TH><TH>Why</TH><TH>Posted</TH></TR></THead>
+          <THead><TR><TH>Company</TH><TH>Role</TH><TH>Location</TH><TH>Experience</TH><TH>Score</TH><TH>Status</TH><TH>Why</TH><TH>Posted</TH><TH>Fetched</TH></TR></THead>
           <TBody>
             {rows.map((r) => (
               <TR key={r.id}>
                 <TD className="font-medium">{r.company}</TD>
-                <TD><a href={r.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:text-primary">{r.title} <ExternalLink className="size-3" /></a>{r.apply_method === 'external' && <div><Badge variant="muted">applies on company site</Badge></div>}</TD>
+                <TD><a href={r.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:text-primary">{r.title} <ExternalLink className="size-3 shrink-0" /></a>{r.apply_method === 'external' && <div><Badge variant="muted">applies on company site</Badge></div>}</TD>
                 <TD className="text-muted-foreground">{r.location} {r.region && <Badge variant="muted">{r.region}</Badge>}</TD>
                 <TD className="whitespace-nowrap text-muted-foreground">{years(r.min_years, r.max_years)}</TD>
-                <TD><StatusBadge status={r.status} /> {r.score != null && <span className="text-xs text-primary">{r.score}</span>}</TD>
+                <TD className="font-medium text-primary">{r.score ?? ''}</TD>
+                <TD><StatusBadge status={r.status} /></TD>
                 <TD className="max-w-sm text-xs text-muted-foreground">{r.why}</TD>
-                <TD className="whitespace-nowrap text-muted-foreground">{day(r.seen)}</TD>
+                <TD className="whitespace-nowrap text-muted-foreground">{day(r.posted)}</TD>
+                <TD className="whitespace-nowrap text-muted-foreground">{day(r.fetched)}</TD>
               </TR>
             ))}
           </TBody>

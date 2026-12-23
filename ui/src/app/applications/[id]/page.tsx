@@ -1,7 +1,7 @@
 import { Fragment } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ExternalLink } from 'lucide-react';
+import { ArrowLeft, ExternalLink } from 'lucide-react';
 import { PageTitle } from '@/components/shell';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { StatusBadge } from '@/components/ui/badge';
@@ -12,6 +12,12 @@ import { day } from '@/lib/utils';
 import { setStatus } from '../../actions';
 import { Back, Flash } from '@/components/flash';
 import type { Search } from '@/components/filters';
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  return { title: one<{ t: string }>(`SELECT company_name || ' · ' || role AS t FROM applications WHERE id = ?`, Number((await params).id))?.t ?? 'Application' };
+}
+
+const LIFECYCLE = ['Applied', 'Responded', 'Assessment', 'Interview', 'Offer', 'Hired', 'Rejected', 'Discarded'];
 
 type App = { id: number; company: string; role: string; status: string; connector: string; channel: string; score: number; location: string;
   applied_at: string; interview_at: string; confirmation_text: string; answers_json: string; notes: string; url: string; jd: string; resume: string; listing_id: number };
@@ -30,19 +36,20 @@ export default async function Application({ params, searchParams }: { params: Pr
 
   return (
     <>
+      <Link href="/applications" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary"><ArrowLeft className="size-4" /> All applications</Link>
       <PageTitle title={`${a.company} · ${a.role}`} sub={[a.location, a.connector ?? a.channel, a.score ? `score ${a.score}` : ''].filter(Boolean).join(' · ')}>
         <StatusBadge status={a.status} />
       </PageTitle>
       <Flash q={q} />
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
-          {a.url && <a href={a.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-primary">Posting <ExternalLink className="size-3" /></a>}
+          {a.url && <a href={a.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-primary">Posting <ExternalLink className="size-3 shrink-0" /></a>}
           {a.confirmation_text && (
             <Card><CardHeader><CardTitle>Board confirmation</CardTitle></CardHeader><CardContent className="text-sm">{a.confirmation_text}</CardContent></Card>
           )}
           {answers && (
             <Card>
-              <CardHeader><CardTitle>Answers sent</CardTitle></CardHeader>
+              <CardHeader><CardTitle>{a.status === 'DryRun' ? 'Answers filled in (dry run, not sent)' : 'Answers sent'}</CardTitle></CardHeader>
               <CardContent>
                 <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-sm md:grid-cols-[auto_1fr]">
                   {Object.entries(answers).map(([k, v]) => (
@@ -67,8 +74,9 @@ export default async function Application({ params, searchParams }: { params: Pr
               <form action={setStatus} className="flex flex-col gap-2">
                 <Back to={`/applications/${a.id}`} />
                 <input type="hidden" name="id" value={a.id} />
-                <Select name="status" defaultValue="Responded" options={['Applied', 'Responded', 'Assessment', 'Interview', 'Offer', 'Hired', 'Rejected', 'Discarded']} />
-                <Input name="note" placeholder="note (e.g. round 1, Thu 3pm)" />
+                {/* starts on what it is now, so Save alone never moves it */}
+                <Select key={a.status} name="status" aria-label="status" defaultValue={LIFECYCLE.includes(a.status) ? a.status : 'Discarded'} options={LIFECYCLE} />
+                <Input name="note" aria-label="note" placeholder="note (e.g. round 1, Thu 3pm)" />
                 <Button type="submit" size="sm">Save</Button>
               </form>
             </CardContent>

@@ -20,7 +20,7 @@ export function PromptCard({ p, back }: { p: Prompt; back: string }) {
         {p.save_to && <span>· your answer is saved to {p.save_to === 'bank' ? 'the answer bank' : `your profile (${p.save_to.slice(3)})`}</span>}
       </div>
       <p className="mb-3 text-sm">{p.text}</p>
-      {p.url && <a href={p.url} target="_blank" rel="noreferrer" className="mb-3 inline-flex items-center gap-1 text-xs text-primary">Open the page <ExternalLink className="size-3" /></a>}
+      {p.url && <a href={p.url} target="_blank" rel="noreferrer" className="mb-3 inline-flex items-center gap-1 text-xs text-primary">Open the page <ExternalLink className="size-3 shrink-0" /></a>}
       <div className="flex flex-wrap gap-2">
         {p.kind === 'question' && (
           <form action={answerPrompt} className="flex flex-1 gap-2">

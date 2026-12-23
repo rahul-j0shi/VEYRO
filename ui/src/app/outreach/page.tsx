@@ -8,8 +8,12 @@ import { Button } from '@/components/ui/button';
 import { Input, Select } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { count, read } from '@/lib/db';
+import { KIND, statusLabel, statusOptions } from '@/lib/labels';
+import { OUTREACH_OPEN, OUTREACH_OUT } from '@/lib/queries';
 import { day } from '@/lib/utils';
 import { draftOutreach, sendOutreach } from '../actions';
+
+export const metadata = { title: 'Outreach' };
 
 type Row = { id: number; kind: string; status: string; name: string; target: string; subject: string; company: string; body: string;
   at: string; error: string; attachment: string; resume: string; url: string; sent: string | null; reader: string; risk: string | null };
@@ -18,6 +22,7 @@ const EMAIL = new Set(['email_application', 'email_referral', 'email_cold', 'fol
 const EDITABLE = new Set(['needs_you', 'drafted', 'failed']);
 // who reads a cold email, as the renderer wrote it (core/cold-email.mjs)
 const READER = `CASE WHEN o.subject LIKE 'Please forward:%' THEN 'off-route' WHEN o.body_md LIKE 'Hey % team,%' THEN 'team' ELSE 'person' END`;
+const READER_LABEL: Record<string, string> = { person: 'to a person', team: 'to a team inbox', 'off-route': 'asks to forward' };
 const sentAt = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 export default async function Outreach({ searchParams }: { searchParams: Search }) {
@@ -25,7 +30,9 @@ export default async function Outreach({ searchParams }: { searchParams: Search 
   const back = backTo('/outreach', q);
   const where: string[] = [];
   const args: string[] = [];
-  if (q.status) { where.push('o.status = ?'); args.push(q.status); }
+  if (q.status === 'open') where.push(`o.status IN ${OUTREACH_OPEN}`);
+  else if (q.status === 'out') where.push(`o.status IN ${OUTREACH_OUT}`);
+  else if (q.status) { where.push('o.status = ?'); args.push(q.status); }
   if (q.kind) { where.push('o.kind = ?'); args.push(q.kind); }
   if (q.q) { where.push('(c.name LIKE ? OR o.target_address LIKE ? OR o.target_name LIKE ?)'); args.push(`%${q.q}%`, `%${q.q}%`, `%${q.q}%`); }
   if (q.to) { where.push(`${READER} = ?`); args.push(q.to); }
@@ -43,30 +50,30 @@ export default async function Outreach({ searchParams }: { searchParams: Search 
 
   return (
     <>
-      <PageTitle title="Outreach" sub={counts.map((c) => `${c.status} ${c.n}`).join(' · ') || 'Emails, referral asks, LinkedIn notes and DMs.'} />
+      <PageTitle title="Outreach" sub={counts.map((c) => `${c.n} ${statusLabel(c.status)}`).join(' · ') || 'Emails, referral asks, LinkedIn notes and DMs.'} />
       <Flash q={q} />
       <Filters values={q} fields={[
-        { name: 'status', type: 'select', options: ['', 'needs_you', 'drafted', 'sending', 'sent', 'invite_sent', 'dm_drafted', 'replied', 'failed', 'skipped'] },
-        { name: 'kind', type: 'select', options: ['', 'email_application', 'email_referral', 'email_cold', 'follow_up', 'connect_note', 'dm_draft'] },
+        { name: 'status', type: 'select', options: ['', ['open', 'to write or send'], ['out', 'sent (mail and LinkedIn)'], ...statusOptions(['needs_you', 'drafted', 'sending', 'sent', 'invite_sent', 'dm_drafted', 'replied', 'bounced', 'failed', 'skipped'])] },
+        { name: 'kind', type: 'select', options: ['', ...Object.entries(KIND)] },
         { name: 'to', type: 'select', options: ['', ['person', 'to: a person'], ['team', 'to: team inbox'], ['off-route', 'to: please-forward inbox']] },
         { name: 'resume', type: 'select', options: ['', ...variants.map((v) => [v.slug, `resume: ${v.label}`] as [string, string]), ['none', 'resume: none (portfolio)']] },
         { name: 'risk', type: 'select', options: ['', ['risky', 'address: risky'], ['verified', 'address: verified'], ['unchecked', 'address: unchecked']] },
-        { name: 'q', type: 'search', placeholder: 'Company or address' },
+        { name: 'q', type: 'search', placeholder: 'company or address' },
       ]} />
-      {rows.length === 0 ? <Empty>No outreach yet. Apply runs collect leads from LinkedIn hiring posts; a Reach-out run (Runs page) writes and sends them.</Empty> : (
+      {rows.length === 0 && counts.length > 0 ? <Empty>No outreach matches these filters.</Empty> : rows.length === 0 ? <Empty>No outreach yet. Apply runs collect leads from LinkedIn hiring posts; a Reach-out run (Runs page) writes and sends them.</Empty> : (
         <div className="space-y-3">
           {rows.map((r) => (
             <div key={r.id} className="rounded-lg border bg-card p-4" data-testid="outreach-row">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <div className="font-medium">{r.name ?? r.target} <span className="text-sm font-normal text-muted-foreground">{r.company ?? ''}</span></div>
-                  <div className="text-xs text-muted-foreground">{r.name ? r.target : ''} · {day(r.at)} {r.url && <a className="text-primary" href={r.url} target="_blank" rel="noreferrer">source</a>}</div>
+                  <div className="text-xs text-muted-foreground">{[r.name ? r.target : '', day(r.at)].filter(Boolean).join(' · ')} {r.url && <a className="ml-1 text-primary" href={r.url} target="_blank" rel="noreferrer">source</a>}</div>
                 </div>
                 <div className="flex items-center gap-2">
                   {r.risk === 'risky' && <Badge variant="danger" title="The domain accepts any address; about half of these bounced">risky</Badge>}
                   {r.risk === 'verified' && <Badge variant="success" title="The mail server confirmed this mailbox exists">verified</Badge>}
-                  {r.kind === 'email_cold' && <Badge variant="muted">{r.reader}</Badge>}
-                  <Badge variant="muted">{r.kind}</Badge><StatusBadge status={r.status} />
+                  {r.kind === 'email_cold' && <Badge variant="muted">{READER_LABEL[r.reader] ?? r.reader}</Badge>}
+                  <Badge variant="muted">{KIND[r.kind] ?? r.kind}</Badge><StatusBadge status={r.status} />
                   {r.sent && ['sent', 'replied'].includes(r.status) && <span className="text-xs text-muted-foreground">{sentAt(r.sent)}</span>}
                 </div>
               </div>
@@ -92,7 +99,7 @@ export default async function Outreach({ searchParams }: { searchParams: Search 
                     <div className="mt-2 flex gap-2">
                       <form action={sendOutreach}>
                         <Back to={back} /><input type="hidden" name="id" value={r.id} /><input type="hidden" name="mode" value="send" />
-                        <Button type="submit" size="sm">Send now</Button>
+                        <Button type="submit" size="sm" confirm={`Send to ${r.target}`}>Send now</Button>
                       </form>
                       <form action={sendOutreach}>
                         <Back to={back} /><input type="hidden" name="id" value={r.id} /><input type="hidden" name="mode" value="draft" />
