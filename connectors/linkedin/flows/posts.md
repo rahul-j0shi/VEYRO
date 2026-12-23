@@ -1,7 +1,7 @@
 # LinkedIn hiring posts (`linkedin.com/search/results/content/`): leads only
 
 Recruiters post "We're hiring … share your resume at <email>" or "… DM me". This
-pass **collects leads** for `/veyro-reachout` (`.claude/skills/veyro-apply/SKILL.md` Step 4). It never comments,
+pass **collects leads** for `/veyro-reachout` (`.claude/skills/veyro-apply/SKILL.md`, **Leads**). It never comments,
 likes, reacts, reposts, messages or connects.
 
 ## Search
@@ -24,7 +24,7 @@ likes, reacts, reposts, messages or connects.
 
 - Results load ~3 at a time behind **"Load more"**: click it 5–6 times (scroll to bottom, wait ~2 s each). Then click every "…more" so the full post text (and the email) is visible. Posts are separated by the text "Feed post" in `main` innerText.
 - Per post extract: first email (ignore linkedin.com addresses), author name, connection degree ("• 1st" / "• 2nd" / "• 3rd+"; a "Follow" button instead of a degree = not connected), author profile link (`a[href*="/in/"]`), role, experience, cities / remote / country, and the DM-ask wording ("DM me", "message me", "inbox me", "ping me", "reach out to me") **in the post body**, not the author's headline. Dedupe by email / profile across queries in `sessionStorage`.
-- Apply `.claude/skills/veyro-apply/SKILL.md` Step 1 to the post. Most posts with emails don't fit (one run: 93 posts, 6 fits): wrong years, freshers, training programs, US visa / C2C roles, recruiter self-posts, non-tech.
+- Judge the post by **What fits** in `.claude/skills/veyro-apply/SKILL.md`. Most posts with emails don't fit (one run: 93 posts, 6 fits): wrong years, freshers, training programs, US visa / C2C roles, recruiter self-posts, non-tech.
 
 ## Route
 

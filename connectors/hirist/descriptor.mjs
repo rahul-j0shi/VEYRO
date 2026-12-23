@@ -12,6 +12,7 @@ export default defineDescriptor({
     signedInCheck: 'https://www.hirist.com/', // opens only when signed in
     hosts: ['hirist\\.'],
   },
+  cards: { item: 'a[href*="/j/"]' },
   flows: {
     find: 'flows/board.md',
     apply: 'flows/board.md',

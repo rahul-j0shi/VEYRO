@@ -3,7 +3,7 @@
 Google's job search aggregates postings from every board and career site. Use it to **find**, never to apply.
 
 - Open `https://www.google.com/search?q=<keywords>+jobs+<city>&ibp=htl;jobs` (e.g. "data engineer jobs bengaluru",
-  "AI engineer jobs remote india", "backend engineer 2-3 years noida"). Filter **Date posted** → past week.
+  "AI engineer jobs remote india", "backend engineer <band> years <city>"). Filter **Date posted** → past week.
 - Each result lists "Apply on <site>" links. Prefer the employer's own careers page / ATS link; aggregator-only
   results (Naukri, LinkedIn, Indeed copies) belong to those boards' passes.
 - Confirm each find on the employer's site (CLAUDE.md: aggregators are unconfirmed until the employer lists it),

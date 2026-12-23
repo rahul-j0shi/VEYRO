@@ -14,6 +14,8 @@ export default defineDescriptor({
     signedInCheck: 'https://jobs.example.com/me', // a page that loads only when signed in
     hosts: ['example\\.com'], // regexes; job URLs on these hosts belong to this connector
   },
+  // How a results page shows its jobs (optional), as CSS selectors: src/connectors/cards.mjs
+  cards: { item: '.job-card', title: 'h3', company: '.company' },
   flows: {
     find: 'flows/board.md', // a playbook Claude runs in Chrome...
     apply: 'flows/board.md',

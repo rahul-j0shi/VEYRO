@@ -12,6 +12,7 @@ export default defineDescriptor({
     signedInCheck: 'https://www.naukri.com/mnjuser/homepage', // opens only when signed in
     hosts: ['naukri\\.com'],
   },
+  cards: { item: '.srp-jobtuple-wrapper', title: 'a.title', link: 'a.title', company: '.comp-name' },
   flows: {
     find: 'flows/board.md',
     apply: 'flows/board.md',

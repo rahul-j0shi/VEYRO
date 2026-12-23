@@ -2,7 +2,7 @@
 // Detached worker for one UI-started run: node pipelines/agent-worker.mjs <run id>
 // Streams progress into run_events and closes the run when done.
 import { spawn } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { join } from 'node:path';
 import { config as loadEnv } from 'dotenv';
@@ -11,7 +11,7 @@ import { logEvent } from '../domain/inbox/index.mjs';
 import { doctor } from '../libs/platform-doctor/index.mjs';
 import { loadConnectors } from '../connectors/registry.mjs';
 import { checkPrompt } from '../libs/platform-signin/index.mjs';
-import { resolvePlaybook } from '../domain/flows/index.mjs';
+import { runBrief, scanBrief, skillText } from './brief.mjs';
 import { DATA_DIR, REPO_ROOT } from '../config/paths.mjs';
 import { loadConfig } from '../config/index.mjs';
 import { modelId, shq, terminalEnv, openTerminal, claudeArgs, claudeEnv } from '../libs/platform-agent/index.mjs';
@@ -83,60 +83,57 @@ async function cliRun() {
 }
 
 // ---- agent runs: a background Claude session running a skill ----
+const NEEDS_YOU = 'signed out of a board, a CAPTCHA, a required consent tick, a required question the answer bank does not cover, a value listed as unknown in the profile';
+const NEVER = '- Never work around a gate, cap, kill switch, CAPTCHA or consent tick, and never read or print credentials.';
+const LOGGED = 'VEYRO logs card screens, claims, confirms, sign-ins and recorded skips itself; add a line only for what those miss';
+
 const RUN_RULES = (id) => `This session was opened from the VEYRO web UI as run ${id}. The user may be watching the UI rather than this window, so route everything through VEYRO:
-- Report progress after each board, each application and each skip: node bin/veyro.mjs log "<one line>"
-- When you need the user (signed out of a board, a CAPTCHA, a required consent tick, a required question the answer bank does not cover, a value that is ASK in their profile), pause with:
+- ${LOGGED}: node bin/veyro.mjs log "<one line>"
+- When you need the user (${NEEDS_YOU}), pause with:
   node bin/veyro.mjs ask '{"kind":"action"|"question","text":"<what to do or answer>","connector":"<board>","url":"<page>","save_to":"bank" or "me:<dotted.path>"}' --wait 600
   Exit 0: use the printed answer (or continue after an action). Exit 3: skip that item and move on.
-- Never use a blanket workaround for a gate, cap, kill switch, CAPTCHA or consent tick.
-- When done: node bin/veyro.mjs run finish ${id} ok '<json summary>', end with a short report, and tell the user they can close this window (/exit).`;
+${NEVER}
+- When done: node bin/veyro.mjs run finish ${id} ok, end with a short report, and tell the user they can close this window (/exit).`;
 
 // Headless runs: no window, so questions and progress go through VEYRO's MCP tools, and any
 // permission Claude Code needs comes to the Inbox through mcp__veyro__approve.
 const HEADLESS_RULES = (id) => `This session was started from the VEYRO web UI as run ${id}, in the background. Nobody is watching a terminal.
-- Report progress after each board, each application and each skip with the mcp__veyro__log tool (one line).
-- When you need the user (signed out of a board, a CAPTCHA, a required consent tick, a required question the answer bank does not cover, a value that is ASK in their profile), call the mcp__veyro__ask tool: kind "action" for something to do, "question" for an answer, with connector, url and save_to ("bank" or "me:<dotted.path>") when they apply. It waits for the user. "skipped" means skip that item and move on.
-- Permission requests reach the user in VEYRO's Inbox automatically; if one is denied, skip that step and carry on.
-- Never use a blanket workaround for a gate, cap, kill switch, CAPTCHA or consent tick, and never read or print credentials.
-- When done: node bin/veyro.mjs run finish ${id} ok '<json summary>', then end with a short report.`;
+- ${LOGGED} (mcp__veyro__log).
+- When you need the user (${NEEDS_YOU}), call mcp__veyro__ask: kind "action" for something to do, "question" for an answer, with connector, url and save_to ("bank" or "me:<dotted.path>") when they apply. It waits. "skipped" means skip that item and move on.
+- Permission requests reach the user in VEYRO's Inbox by themselves; if one is denied, skip that step and carry on.
+${NEVER}
+- When done: node bin/veyro.mjs run finish ${id} ok, then end with a short report.`;
 
-// The playbook each board's flow follows this run: the user's own version where there is one.
-async function playbookLines(boards, flow) {
-  const all = await loadConnectors();
-  const lines = boards.map((b) => {
-    const r = all.get(b) && resolvePlaybook(all.get(b), flow);
-    return r ? `- ${b}: ${r.path}${r.source === 'yours' ? " (the user's own version: follow it over the skill's defaults)" : ''}` : null;
-  }).filter(Boolean);
-  return lines.length ? `Playbook per board:\n${lines.join('\n')}` : '';
-}
-
+/**
+ * The task. It carries the skill's own text and the brief, so a session starts on the work instead of
+ * loading them over its first turns.
+ */
 async function agentPrompt(id) {
+  const all = await loadConnectors();
   if (run.pipeline === 'logins') {
-    const all = [...(await loadConnectors()).values()].filter((c) => c.requiresLogin);
-    const pick = params.boards?.length ? all.filter((c) => params.boards.includes(c.id)) : all;
-    return `Run id ${id}: a sign-in check. Do not search, apply or message anything.\n\n${checkPrompt(pick.map((c) => ({ id: c.id, url: c.loginCheckUrl ?? c.loginUrl })))}`;
+    const boards = [...all.values()].filter((c) => c.requiresLogin);
+    const pick = params.boards?.length ? boards.filter((c) => params.boards.includes(c.id)) : boards;
+    return `Run ${id}: a sign-in check. Do not search, apply or message anything.\n\n${checkPrompt(pick.map((c) => ({ id: c.id, url: c.loginCheckUrl ?? c.loginUrl })))}`;
   }
   if (run.pipeline === 'find') {
-    const c = (await loadConnectors()).get(params.connector);
-    const playbook = (c && resolvePlaybook(c, 'find')?.path) ?? `connectors/${params.connector}/flows/board.md`;
-    return `Use the veyro-find skill (.claude/skills/veyro-find/SKILL.md), section "Board scan", for the board "${params.connector}".
-Run id ${id}. Read ${playbook} for how to search it.
-This is a scan: search, read, judge and record. Never apply, claim, message or connect.`;
+    const c = all.get(params.connector);
+    return `Run ${id}: scan the board "${params.connector}" by "Board scan" below. A scan searches, reads, judges and records; it never applies, claims, messages or connects.
+
+${skillText('veyro-find')}
+
+${scanBrief(db, { connector: c })}`;
   }
   if (run.pipeline === 'apply') {
-    return `Use the veyro-apply skill (.claude/skills/veyro-apply/SKILL.md).
-This apply run already exists: run id ${id}, cap ${params.cap} per board, dry run: ${params.dryRun ? 'YES (fill forms, never click the final Submit)' : 'no'}.
-Do NOT call "veyro run start"; use run ${id} in every claim.
-Boards, in this order: ${params.boards.join(', ')}.
-${await playbookLines(params.boards, 'apply')}
-For each board, first check you are signed in (Step 0, "Signed in?"): record it with "veyro login set <board> in|out", and when
-signed out ask the user to sign in (kind "action") before moving on. Then do Step 2's one pass:
-queued fits first, filtered search, cards read by script, cheap screening, full JD only for likely fits,
-record every card, apply to fits until the cap.`;
+    return `Run ${id}, started from the UI: apply on ${params.boards.join(', ')}, in that order, at most ${params.cap} per board. Dry run: ${params.dryRun ? 'YES (fill forms, never click the final submit)' : 'no'}. The run exists: use run ${id} in every claim, never "run start".
+
+${skillText('veyro-apply')}
+
+${runBrief(db, { runId: id, connectors: params.boards.map((b) => all.get(b)).filter(Boolean) })}`;
   }
   const leads = params.leads?.length ? `these outreach ids: ${params.leads.join(', ')}` : 'every lead with status needs_you, plus due follow-ups';
-  return `Use the veyro-reachout skill (.claude/skills/veyro-reachout/SKILL.md). Run id ${id}.
-Work on ${leads}. Mode: ${params.mode === 'draft' ? 'save Gmail drafts only (email send --draft), never send' : 'send'}.`;
+  return `Run ${id}, started from the UI. Work on ${leads}. Mode: ${params.mode === 'draft' ? 'save Gmail drafts only (email send --draft), never send' : 'send'}.
+
+${skillText('veyro-reachout')}`;
 }
 
 const ALLOWED = [
@@ -181,7 +178,7 @@ If a site is refused, skip it for this run and say so in the report.
 `;
 
 // Pinned models: the UI picks a name, the run gets an exact model and effort.
-// Sonnet 5 at medium effort for applying and outreach (notes need thought; clicking forms doesn't need more).
+// Sonnet at medium effort for applying and outreach (notes need thought; clicking forms doesn't need more).
 // The default model and effort come from veyro.config.yml (agent.model, agent.effort).
 const modelFor = () => modelId(params.model ?? loadConfig().agent.model);
 const effortFor = () => params.effort ?? (run.pipeline === 'logins' ? 'low' : loadConfig().agent.effort);
@@ -211,6 +208,16 @@ sleep 5
 `;
 }
 
+// A lean run ignores .mcp.json, so the one server a flow falls back on (company forms) is passed on by name.
+function projectMcp(name) {
+  try {
+    const server = JSON.parse(readFileSync(join(REPO_ROOT, '.mcp.json'), 'utf8')).mcpServers?.[name];
+    return server ? { [name]: server } : {};
+  } catch {
+    return {};
+  }
+}
+
 const needsChromeFor = (pipeline) => ['apply', 'reachout', 'find', 'logins'].includes(pipeline);
 
 async function headlessRun(dir, sites) {
@@ -220,7 +227,7 @@ async function headlessRun(dir, sites) {
   writeFileSync(rules, HEADLESS_RULES(runId));
   const mcp = join(dir, 'mcp.json');
   writeFileSync(mcp, JSON.stringify({
-    mcpServers: { veyro: { type: 'stdio', command: process.execPath, args: [join(REPO_ROOT, 'src', 'pipelines', 'veyro-mcp.mjs')], env: { VEYRO_RUN: String(runId), ...(process.env.VEYRO_DB ? { VEYRO_DB: process.env.VEYRO_DB } : {}) } } },
+    mcpServers: { ...(params.boards?.includes('ats') ? projectMcp('playwright') : {}), veyro: { type: 'stdio', command: process.execPath, args: [join(REPO_ROOT, 'src', 'pipelines', 'veyro-mcp.mjs')], env: { VEYRO_RUN: String(runId), ...(process.env.VEYRO_DB ? { VEYRO_DB: process.env.VEYRO_DB } : {}) } } },
   }));
   db.prepare('UPDATE runs SET launcher = ?, params_json = ? WHERE id = ?').run('headless', JSON.stringify({ ...params, sites }), runId);
 
@@ -230,7 +237,7 @@ async function headlessRun(dir, sites) {
       : await agentPrompt(runId),
     model: modelFor(), effort: effortFor(), chrome,
     rulesFile: rules, mcpConfig: mcp, allowed: HEADLESS_ALLOWED, denied: DENIED,
-    maxTurns: cfg['max-turns'], maxBudgetUsd: cfg['max-budget-usd'], resume: params.resume ?? null,
+    lean: !cfg['inherit-setup'], maxTurns: cfg['max-turns'], maxBudgetUsd: cfg['max-budget-usd'], resume: params.resume ?? null,
   });
   log('info', `Pre-flight passed; Claude Code is running in the background.${chrome ? ' The first time it uses Chrome, it asks for your yes in the Inbox.' : ''}`);
   const child = spawn(process.env.VEYRO_CLAUDE_BIN || 'claude', args, { cwd: REPO_ROOT, env: claudeEnv(process.env, { VEYRO_RUN: String(runId) }), stdio: ['ignore', 'pipe', 'pipe'] });

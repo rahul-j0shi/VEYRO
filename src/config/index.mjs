@@ -36,6 +36,9 @@ export const ConfigSchema = schema({
       // headless: Claude Code runs in the background and reports to the Runs page, approvals in the Inbox.
       // terminal: the older way, a visible Claude Code window you approve in.
       launcher: { type: 'enum', values: ['headless', 'terminal'], default: 'headless' },
+      // false: a run loads only what VEYRO needs, which costs less on every turn. true: also your own
+      // Claude Code plugins, MCP servers, hooks and settings (needed if your sign-in lives in those settings)
+      'inherit-setup': { type: 'boolean', default: false },
       // how long a run waits for your yes in the Inbox before it takes it as a no
       'approval-timeout-minutes': { type: 'integer', min: 1, max: 240, default: 15 },
       // a ceiling on one run's Claude Code turns, and (optional) its estimated spend

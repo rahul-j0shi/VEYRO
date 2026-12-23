@@ -46,13 +46,19 @@ export function claudeEnv(env = process.env, extra = {}) {
   return { ...out, ...extra };
 }
 
+// What a run works with. Every tool, plugin, MCP server and skill a session loads is re-read on every
+// turn, so a lean run loads the repo's own settings and these tools only, plus Claude in Chrome and
+// VEYRO's MCP server. runs.inherit-setup: true brings back everything the user's Claude Code has.
+const LEAN = ['--strict-mcp-config', '--setting-sources', 'project', '--disable-slash-commands', '--tools', 'Bash,Read,Write,Grep,Glob,ToolSearch'];
+
 /** Arguments for `claude -p` streaming JSON, with VEYRO's MCP server answering permission prompts. */
-export function claudeArgs({ prompt, model, effort, chrome = false, rulesFile, mcpConfig, allowed = [], denied = [], maxTurns, maxBudgetUsd = null, resume = null }) {
+export function claudeArgs({ prompt, model, effort, chrome = false, lean = false, rulesFile, mcpConfig, allowed = [], denied = [], maxTurns, maxBudgetUsd = null, resume = null }) {
   const a = ['-p', prompt, '--output-format', 'stream-json', '--verbose'];
   if (resume) a.push('--resume', resume);
   if (model) a.push('--model', model);
   if (effort) a.push('--effort', effort);
   if (chrome) a.push('--chrome');
+  if (lean) a.push(...LEAN);
   if (rulesFile) a.push('--append-system-prompt-file', rulesFile);
   if (mcpConfig) a.push('--mcp-config', mcpConfig, '--permission-prompt-tool', 'mcp__veyro__approve');
   if (allowed.length) a.push('--allowedTools', ...allowed);

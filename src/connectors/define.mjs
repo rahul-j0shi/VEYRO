@@ -53,6 +53,7 @@ export const isAgentStep = (s) => Boolean(s && s[AGENT]);
 export const isAgentFlow = isAgentStep;
 
 const ID = /^[a-z0-9-]+$/;
+const CARD_FIELDS = ['item', 'within', 'title', 'company', 'group', 'link', 'ref', 'url', 'date', 'detail']; // see cards.mjs
 const DEFINED = new WeakSet();
 
 /** Validate a descriptor and fill its defaults. Pure data: safe to read without running anything. */
@@ -80,8 +81,12 @@ export function defineDescriptor(d) {
   const site = Object.freeze({ home: null, login: null, signedInCheck: null, hosts: [], requiresLogin: false, ...(d.site ?? {}) });
   const terms = Object.freeze({ automation: 'unclear', source: null, checked: null, note: '', ...(d.terms ?? {}) });
   if (!TERMS.includes(terms.automation)) throw new Error(`${where}: terms.automation must be one of ${TERMS.join(', ')}`);
+  if (d.cards) {
+    const odd = Object.keys(d.cards).filter((k) => !CARD_FIELDS.includes(k));
+    if (!d.cards.item || odd.length) throw new Error(`${where}: cards needs an item selector${odd.length ? `, and doesn't know ${odd.join(', ')}` : ''} (${CARD_FIELDS.join(', ')})`);
+  }
   const enabledByDefault = d.enabledByDefault ?? terms.automation !== 'forbidden';
-  const out = Object.freeze({ inject: [], budgets: {}, config: {}, notes: '', ...d, kind, status, resumeMode, flows: Object.freeze(flows), site, terms, enabledByDefault });
+  const out = Object.freeze({ inject: [], budgets: {}, config: {}, notes: '', cards: null, ...d, kind, status, resumeMode, flows: Object.freeze(flows), site, terms, enabledByDefault });
   DEFINED.add(out);
   return out;
 }

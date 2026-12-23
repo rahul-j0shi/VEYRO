@@ -12,6 +12,12 @@ export default defineDescriptor({
     signedInCheck: 'https://platform.uplers.com/talent/joinus', // opens only when signed in
     hosts: ['uplers\\.com'],
   },
+  cards: { // read on a real page, 2026-12-20; the first h6 can be the logo's initials
+    item: '.jobCard', title: '.main h6', company: '.companyName', detail: '.jobDetailSection',
+    ref: { find: '[id^="skills_"]', attr: 'id', prefix: 'skills_' },
+    url: 'https://platform.uplers.com/talent/all-opportunities?activeJob={ref}',
+    date: '^HR(?<d>\\d\\d)(?<m>\\d\\d)(?<y>\\d\\d)\\d{6}$',
+  },
   flows: {
     find: 'flows/board.md',
     apply: 'flows/board.md',

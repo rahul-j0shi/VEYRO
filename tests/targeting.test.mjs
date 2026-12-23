@@ -4,7 +4,8 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { classifyTitle, targetingFrom, searchTerms, familiesOf } from '../src/domain/targeting/index.mjs';
-import { judge } from '../src/domain/screening/screen.mjs';
+import { judge, screenTitles } from '../src/domain/screening/screen.mjs';
+import { openDb, upsertListing } from '../src/db/index.mjs';
 
 const none = join(tmpdir(), 'no-targeting.yml');
 const backendDataAi = targetingFrom({ targets: { roles: ['Data Engineer', 'AI Engineer', 'Backend Engineer'], adjacent: ['MLOps', 'Forward Deployed Engineer (heavy coding)'], experience_band: { min: 2, max: 3 } } }, none);
@@ -50,4 +51,22 @@ test('search terms come from your roles', () => {
 test('the screen uses the targeting it is given', () => {
   assert.equal(judge({ title: 'Frontend Developer', min_years: 7 }, { targeting: frontendSenior, band: { min: 6, max: 10 }, minimumInr: 0 }).verdict, 'KEEP');
   assert.equal(judge({ title: 'Frontend Developer' }).verdict, 'DROP'); // default targeting: backend, data, AI
+});
+
+test('stored jobs follow the title rules of today: old drops come back, unread misfits leave the queue', () => {
+  const db = openDb(join(mkdtempSync(join(tmpdir(), 'veyro-')), 'test.db'));
+  const add = (id, title, o = {}) => upsertListing(db, { connector: 'yc', url: `https://x.test/${id}`, title, status: 'seen', ...o }).id;
+  const status = (id) => db.prepare('SELECT status FROM listings WHERE id = ?').get(id).status;
+  const triage = (id, verdict) => db.prepare(`INSERT INTO screenings (listing_id, stage, verdict, reason, created_at) VALUES (?, 'triage', ?, '', '2026-01-01')`).run(id, verdict);
+  const mts = add(1, 'Member of Technical Staff (Backend)', { status: 'skip', skip_reason: 'prefilter: title: Staff' });
+  const sales = add(2, 'Sales Manager', { status: 'skip', skip_reason: 'prefilter: title: Sales' });
+  const other = add(3, 'Backend Engineer', { status: 'skip', skip_reason: 'needs a test' });
+  const unread = add(4, 'Principal Backend Engineer', { status: 'fit', fit_reason: 'title match' });
+  const read = add(5, 'Principal Backend Engineer', { status: 'fit', fit_reason: '2 years, remote', jd_text: 'We need a backend engineer.' });
+  const passed = add(6, 'Principal Backend Engineer', { status: 'fit' });
+  const failed = add(7, 'Principal Backend Engineer', { status: 'fit', fit_reason: 'back in the queue', jd_text: 'x' });
+  triage(passed, 'PASS'); triage(failed, 'FAIL');
+  assert.deepEqual(screenTitles(db), { out: 2, back: 1 });
+  assert.deepEqual([mts, sales, other, unread, read, passed, failed].map(status), ['new', 'skip', 'skip', 'skip', 'fit', 'fit', 'skip']);
+  assert.deepEqual(screenTitles(db), { out: 0, back: 0 });
 });

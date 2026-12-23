@@ -66,10 +66,10 @@ export function recordApplication(db, a) {
   const variant = a.resume ? db.prepare('SELECT id FROM resume_variants WHERE slug = ?').get(a.resume)?.id ?? null : null;
   const appliedAt = a.status === 'Applied' ? (a.applied_at ?? t) : null;
   const id = Number(db.prepare(`INSERT INTO applications (listing_id, company_name, role, connector, channel, resume_variant_id,
-      status, score, location, applied_at, interview_at, confirmation_text, notes, created_at, updated_at)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+      status, score, location, applied_at, interview_at, confirmation_text, notes, run_id, created_at, updated_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
     listingId, a.company, a.role, a.connector ?? null, a.channel ?? 'board', variant, a.status, a.score ?? null,
-    a.location ?? null, appliedAt, a.interview_at ?? null, a.confirmation ?? null, a.notes ?? null, t, t).lastInsertRowid);
+    a.location ?? null, appliedAt, a.interview_at ?? null, a.confirmation ?? null, a.notes ?? null, a.run ?? null, t, t).lastInsertRowid);
   db.prepare('INSERT INTO application_events (application_id, status, note, at) VALUES (?,?,?,?)').run(id, a.status, a.notes ?? null, t);
   if (listingId && a.status === 'Applied') db.prepare(`UPDATE listings SET status = 'applied' WHERE id = ?`).run(listingId);
   if (listingId && a.status === 'SKIP') {
@@ -106,7 +106,7 @@ export function recordQuestion(db, q) {
     .run(q.question, q.connector ?? null, listingId, now()).lastInsertRowid);
 }
 
-// Fit listings not yet applied to, best first.
+// Fit listings not yet applied to.
 // Hard rule: newest openings first, on every board. A posting's date where the source gives one,
 // else the day VEYRO first saw it; must-apply and fit score only break ties within a day.
 export const FRESHEST_FIRST = `COALESCE(substr(l.posted_at, 1, 10), substr(l.first_seen_at, 1, 10)) DESC, (l.priority = 'must_apply') DESC, l.fit_score DESC, l.id DESC`;

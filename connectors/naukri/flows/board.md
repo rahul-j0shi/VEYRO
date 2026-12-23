@@ -4,13 +4,12 @@ Most applies per run. In-platform "Apply" only; "Apply on company site" → reco
 
 ## Search
 
-- URL: `/<slug>-jobs?k=<keywords>&l=<cities>&experience=2&jobAge=3&sort=f`, then the same with `experience=3`. Naukri's `experience` shows jobs whose range includes that number, so 2 and 3 cover the band.
+- URL: `/<slug>-jobs?k=<keywords>&l=<cities>&experience=<years>&jobAge=3&sort=f`, once for each whole year in the experience band: Naukri's `experience` shows jobs whose range includes that number.
   - slugs: `data-engineer`, `ai-engineer`, `backend-developer`, `python-developer`, `genai-engineer`, `software-engineer`
   - `l=`: `noida%2C%20gurugram%2C%20delhi%20%2F%20ncr%2C%20bengaluru%2C%20hyderabad%2C%20pune%2C%20chennai`
 - Naukri sometimes ignores a changed `k` and returns the same list: change the path slug and `k` together.
 - `jobAge` isn't always honoured: check `.job-post-day` and skip "weeks ago" once past the date window.
-- Read tuples from `.srp-jobtuple-wrapper`: `a.title` (href = job page), `.comp-name`, `.expwdth`, `.locWdth`, `.job-post-day`, `data-job-id` (first 6 digits are the post date, ddmmyy).
-- Pool candidates from several searches into `sessionStorage`, then visit each with `location.assign(href)` + a short wait and screen on the job page.
+- The card script reads the tuples; open each job it leaves by its `url` and read it there.
 - `/jobapi/` returns "recaptcha required" and job pages render client-side: **open the pages**, don't fetch them.
 - Don't return `location.href` (or any text with `?`, `&`, `=`) from JS on Naukri: the tool blocks output containing query strings. Strip those characters.
 - IT-services giants (Infosys, TCS, Wipro, ...) post many near-duplicates: at most 2 new ones per run, and `veyro check` catches re-posts.

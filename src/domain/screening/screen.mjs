@@ -38,6 +38,29 @@ export function judge({ title = '', location = '', salary_text = '', min_years =
   return { verdict, reason: notes.join(', ') };
 }
 
+/**
+ * Titles again, for what's already on file: target roles and the title rules change, and a job shouldn't
+ * keep the answer the old ones gave. Jobs dropped for a title that fits today go back to 'new' (screenNew
+ * judges them in full); queued ones whose title no longer fits are dropped, unless the JD was read
+ * and called a fit (by triage, or by a session that saved it).
+ */
+export function screenTitles(db, targeting = DEFAULT_TARGETING) {
+  const counts = { out: 0, back: 0 };
+  const back = db.prepare(`UPDATE listings SET status = 'new', skip_reason = NULL WHERE id = ?`);
+  for (const l of db.prepare(`SELECT id, title FROM listings WHERE status = 'skip' AND skip_reason LIKE 'prefilter: title:%'
+      AND skip_reason NOT LIKE 'prefilter: title: fresher%'`).all()) {
+    if (classifyTitle(l.title, targeting).verdict !== 'DROP') { back.run(l.id); counts.back++; }
+  }
+  const drop = db.prepare(`UPDATE listings SET status = 'skip', skip_reason = ? WHERE id = ?`);
+  for (const l of db.prepare(`SELECT id, title FROM listings l WHERE status IN ('seen','fit','maybe') AND title IS NOT NULL
+      AND NOT (fit_reason IS NOT NULL AND length(COALESCE(jd_text, '')) > 0 AND NOT EXISTS (SELECT 1 FROM screenings s WHERE s.listing_id = l.id AND s.stage = 'triage'))
+      AND COALESCE((SELECT verdict FROM screenings s WHERE s.listing_id = l.id AND s.stage = 'triage' ORDER BY s.id DESC LIMIT 1), '') NOT IN ('PASS','MARGINAL')`).all()) {
+    const c = classifyTitle(l.title, targeting);
+    if (c.verdict === 'DROP') { drop.run(`prefilter: ${c.reason}`, l.id); counts.out++; }
+  }
+  return counts;
+}
+
 // Screen every listing still at status 'new'. Returns counts.
 export function screenNew(db, opts = {}) {
   const rows = db.prepare(`SELECT id, connector, title, location, salary_text, min_years, max_years FROM listings WHERE status = 'new'`).all();
@@ -83,9 +106,9 @@ export function screenBand(db, band = DEFAULT_BAND) {
       counts.out++;
     }
   }
-  // Parked by the band, or by the prefilter for being junior: back when the band (or the pay rule) now allows it.
+  // Parked by the band, or by the prefilter for its years: back when the band (or the pay rule) now allows it.
   const parked = db.prepare(`SELECT id, min_years, max_years, salary_text, skip_reason FROM listings WHERE status = 'skip'
-    AND (skip_reason LIKE 'band:%' OR skip_reason LIKE 'prefilter: asks %below your%' OR skip_reason LIKE 'prefilter: title: fresher%')`).all();
+    AND (skip_reason LIKE 'band:%' OR skip_reason LIKE 'prefilter: asks %' OR skip_reason LIKE 'prefilter: title: fresher%')`).all();
   const back = db.prepare(`UPDATE listings SET status = CASE WHEN EXISTS (SELECT 1 FROM screenings s WHERE s.listing_id = listings.id
       AND s.stage = 'triage' AND s.verdict = 'PASS') THEN 'fit' ELSE 'seen' END, skip_reason = NULL WHERE id = ?`);
   for (const l of parked) {

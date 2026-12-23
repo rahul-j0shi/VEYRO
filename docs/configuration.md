@@ -94,6 +94,7 @@ resumes:
 runs:
   default-boards: [naukri, linkedin]  # ticked by default in Scan & Apply
   launcher: headless                  # headless: background, approvals in the Inbox | terminal: a Claude Code window
+  inherit-setup: false                # true: also load your own Claude Code plugins, MCP servers, hooks and settings in runs
   approval-timeout-minutes: 15        # no answer in the Inbox within this long is a no
   max-turns: 300                      # ceiling on one run's Claude Code turns
   max-budget-usd: 5                   # optional: stop a run at this estimated spend

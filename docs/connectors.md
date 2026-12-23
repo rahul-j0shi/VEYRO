@@ -29,6 +29,7 @@ launcher and `veyro doctor` read it without running anything.
 | `site.signedInCheck` | a page that only loads when signed in; the sign-in check opens it |
 | `site.hosts` | regexes for job URLs that belong to this connector (`['example\\.com']`) |
 | `site.approvals` | extra hosts a run should ask Chrome approval for up front |
+| `cards` | how a results page shows its jobs, as CSS selectors (`item`, and where needed `within`, `title`, `company`, `link`, `ref`, `url`, `detail`; [src/connectors/cards.mjs](../src/connectors/cards.mjs) explains each). VEYRO makes the page script from it, so a session doesn't work out selectors on every run |
 | `flows` | which flows it has, each `'code'` or a playbook path: see below |
 | `budgets` | the site's own account limits, e.g. `{ 'applications.per-week': 5 }` |
 | `inject` | services it needs; it stays inactive, with the reason shown, until they exist |
@@ -76,7 +77,7 @@ jobs into listings.
 | Flow | Produces | Must use |
 |---|---|---|
 | `research` | companies, people | `upsertCompany`, `people` rows |
-| `find` | listings | `veyro record listings` (playbook) or `recordListings` / `upsertListing` (code), so the experience band and pay floors apply |
+| `find` | listings | `veyro cards <id> -` for a results page and `veyro record listings` for a verdict after reading a JD (playbook), or `recordListings` / `upsertListing` (code), so the experience band and pay floors apply |
 | `apply` | applications | `veyro claim` right before the final click, `veyro confirm` right after, with the site's own success text |
 | `people` | outreach leads | `veyro record outreach` with `status: "needs_you"` |
 | `draft` | unsent messages | the outreach rows' own draft |
@@ -111,6 +112,7 @@ connector unloads.
 npm test                              # checks the descriptor, README and playbook paths
 node bin/veyro.mjs connectors --all   # shows it, with its state and flows
 node bin/veyro.mjs budgets            # shows its limits
+node bin/veyro.mjs cards <id> --script  # the page script made from descriptor.cards: try it in the console
 ```
 
 Then run it for real, small: a Find scan on its own, then a dry-run Scan &

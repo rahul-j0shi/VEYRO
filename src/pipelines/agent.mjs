@@ -5,7 +5,7 @@
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { now, startRun, finishRun } from '../db/index.mjs';
-import { startApplyRun } from '../domain/applications/gates.mjs';
+import { startApplyRun, dailyBackup } from '../domain/applications/gates.mjs';
 import { signedOut } from '../libs/platform-signin/index.mjs';
 import { logEvent } from '../domain/inbox/index.mjs';
 import { REPO_ROOT } from '../config/paths.mjs';
@@ -58,6 +58,7 @@ export function startUiRun(db, pipeline, params = {}) {
   const running = db.prepare(`SELECT id FROM runs WHERE kind = 'agent' AND status = 'running'`).get();
   if (kind === 'agent' && running) throw new Error(`run ${running.id} is still going: stop it or wait for it to finish`);
 
+  if (pipeline === 'apply') dailyBackup(db);
   const id = pipeline === 'apply'
     ? startApplyRun(db, { caps: { default: params.cap }, dryRun: params.dryRun })
     : startRun(db, pipeline);

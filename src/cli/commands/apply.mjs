@@ -5,9 +5,9 @@ import { startRun, finishRun } from '../../db/index.mjs';
 import { loadConnectors } from '../../connectors/registry.mjs';
 import { loadMe } from '../../domain/profile/index.mjs';
 import { boardPrefs, setBoardPref } from '../../domain/screening/prefs.mjs';
-import { claim, confirm, pending, stop, go, backup, dailyBackup, startApplyRun, setSetting } from '../../domain/applications/gates.mjs';
+import { claim, confirm, pending, stop, go, backup, dailyBackup, startApplyRun, setSetting, runSummary } from '../../domain/applications/gates.mjs';
 import { BUDGETS, CHANNELS, listBudgets, resolveBudget, setBudget, describeBudget } from '../../domain/budgets/index.mjs';
-import { flags, payload, print, withDb } from '../helpers.mjs';
+import { flags, payload, print, withDb, logRun } from '../helpers.mjs';
 
 export default (argv) => ({
   // veyro config   the settings in force from veyro.config.yml (with defaults filled in); never holds secrets
@@ -28,9 +28,16 @@ export default (argv) => ({
 
 
   // veyro run start apply [--cap N] [--cap-<board> N] [--dry-run]   (other pipelines: veyro run start <pipeline> [connector])
-  // veyro run finish <id> <ok|partial|failed> [json]
-  run() {
+  // veyro run brief <id> [board ...]   everything a session needs before it starts, in one read
+  // veyro run finish <id> <ok|partial|failed> [json]   an apply run's totals come from the records; json adds notes
+  async run() {
     const [action, a, b, c] = argv;
+    if (action === 'brief') {
+      const { runBrief } = await import('../../pipelines/brief.mjs');
+      const boards = argv.slice(2);
+      const all = await loadConnectors();
+      return console.log(withDb((db) => runBrief(db, { runId: Number(a), connectors: (boards.length ? boards : [...all.keys()]).map((id) => all.get(id)).filter((x) => x?.steps.includes('apply')) })));
+    }
     withDb((db) => {
       if (action === 'start' && a === 'apply') {
         const f = flags(argv.slice(2));
@@ -40,7 +47,12 @@ export default (argv) => ({
         const saved = dailyBackup(db);
         print({ run: startApplyRun(db, { caps, dryRun: Boolean(f['dry-run']) }), dry_run: Boolean(f['dry-run']), backup: saved, pending: pending(db) });
       } else if (action === 'start') print({ run: startRun(db, a, b ?? null) });
-      else if (action === 'finish') finishRun(db, Number(a), b, c ? payload(c) : null);
+      else if (action === 'finish') {
+        const apply = db.prepare('SELECT pipeline FROM runs WHERE id = ?').get(Number(a))?.pipeline === 'apply';
+        const summary = { ...(apply ? runSummary(db, a) : {}), ...(c ? payload(c) : {}) };
+        finishRun(db, Number(a), b, summary);
+        print(summary);
+      }
       else if (action === 'pid') db.prepare(`UPDATE runs SET pid = ? WHERE id = ? AND status = 'running'`).run(Number(b), Number(a)); // a windowed run's own process, for Stop
       else throw new Error('usage: veyro run start <pipeline> [...] | veyro run finish <id> <status> [json] | veyro run pid <id> <pid>');
     });
@@ -49,7 +61,12 @@ export default (argv) => ({
 
   // veyro claim '<json>'  -> reserve one submit; exit 3 = refused, 4 = wait (pacing)
   claim() {
-    const r = withDb((db) => claim(db, payload(argv[0])));
+    const a = payload(argv[0]);
+    const r = withDb((db) => {
+      const out = claim(db, a);
+      if (!out.ok && !out.retry_after_seconds) logRun(db, 'warn', `Not applying to ${a.role} at ${a.company}: ${out.reasons.join('; ')}`);
+      return out;
+    });
     print(r);
     if (!r.ok) process.exitCode = r.retry_after_seconds ? 4 : 3;
   },
@@ -57,7 +74,14 @@ export default (argv) => ({
 
   // veyro confirm <application id> '<json>'  -> what actually happened after the click
   confirm() {
-    print(withDb((db) => confirm(db, argv[0], payload(argv[1]))));
+    const o = payload(argv[1]);
+    print(withDb((db) => {
+      const out = confirm(db, argv[0], o);
+      const app = db.prepare('SELECT company_name, role, connector FROM applications WHERE id = ?').get(out.id);
+      const said = { Applied: 'Applied', DryRun: 'Dry run, not sent', Failed: 'Submit failed', NeedsInput: 'Needs an answer from you', NeedsConsent: 'Needs your consent tick', SKIP: 'Skipped', External: 'On the company site' }[out.status];
+      logRun(db, out.status === 'Applied' ? 'done' : 'progress', `${said}: ${app.role} at ${app.company_name} (${app.connector})${o.notes && out.status !== 'Applied' ? `: ${o.notes}` : ''}`);
+      return out;
+    }));
   },
 
 

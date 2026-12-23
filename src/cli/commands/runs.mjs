@@ -7,7 +7,7 @@ import { loadConnectors, connectorStates, boot } from '../../connectors/registry
 import { setSetting, deleteSetting } from '../../db/settings.mjs';
 import { isAgentStep } from '../../connectors/define.mjs';
 import { readFileSync } from 'node:fs';
-import { flags, payload, print, withDb } from '../helpers.mjs';
+import { flags, payload, print, withDb, logRun } from '../helpers.mjs';
 import { listFlows, readFlow, writeFlow, resetFlow } from '../../domain/flows/index.mjs';
 import { savePreset, listPresets, deletePreset, runPreset } from '../../domain/presets/index.mjs';
 
@@ -146,20 +146,28 @@ export default (argv) => ({
 
 
   // veyro login status                      sign-in checklist for every board that needs one
-  // veyro login set <board> in|out ["why"]   record it (Scan & Apply calls this when it lands on a login page)
-  // veyro login check [board ...]            opens a short Claude Code window (Haiku) that checks each board's signed-in page
+  // veyro login set <board> in|out ["why"]   record it; several at once: login set naukri=in "shine=out:why" (Scan & Apply calls this when it lands on a login page)
+  // veyro login check [board ...]            starts a short run (Haiku) that checks each board's signed-in page
   async login() {
     const [action, ...rest] = argv;
     const boards = [...(await loadConnectors()).values()].filter((c) => c.requiresLogin);
     if (action === 'set') {
-      const [board, state, ...why] = rest;
-      if (!boards.some((c) => c.id === board)) throw new Error(`unknown board "${board}" (one of ${boards.map((c) => c.id).join(', ')})`);
-      return print(withDb((db) => setLogin(db, board, state, { detail: why.join(' '), by: process.env.VEYRO_RUN ? `run ${process.env.VEYRO_RUN}` : 'user' })));
+      // one board with a reason, or several at once: naukri=in "shine=out:redirected to login"
+      const each = rest.map((x) => /^([a-z0-9-]+)=(in|out)(?::(.*))?$/s.exec(x));
+      const many = each.length > 0 && each.every(Boolean);
+      const changes = many ? each.map((m) => m.slice(1)) : [[rest[0], rest[1], rest.slice(2).join(' ')]];
+      const known = (id) => boards.find((c) => c.id === id);
+      for (const [board] of changes) if (!known(board)) throw new Error(`unknown board "${board}" (one of ${boards.map((c) => c.id).join(', ')})`);
+      const saved = withDb((db) => Object.fromEntries(changes.map(([board, state, why]) => {
+        logRun(db, state === 'in' ? 'progress' : 'warn', `${known(board).label}: signed ${state}${why ? ` (${why})` : ''}`);
+        return [board, setLogin(db, board, state, { detail: why, by: process.env.VEYRO_RUN ? `run ${process.env.VEYRO_RUN}` : 'user' })];
+      })));
+      return print(many ? saved : saved[rest[0]]);
     }
     if (action === 'check') {
       return print(withDb((db) => startUiRun(db, 'logins', { boards: rest })));
     }
-    if (action && action !== 'status') throw new Error('usage: veyro login status | set <board> in|out ["why"] | check [board ...]');
+    if (action && action !== 'status') throw new Error('usage: veyro login status | set <board> in|out ["why"] | set <board>=in ... | check [board ...]');
     const states = withDb((db) => logins(db, boards.map((c) => c.id)));
     print(boards.map((c) => ({ id: c.id, label: c.label, loginUrl: c.loginUrl, ...states[c.id] })));
   },

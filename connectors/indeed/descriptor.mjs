@@ -15,6 +15,7 @@ export default defineDescriptor({
   // Indeed's terms: "Use of any automation, scripting, or bots to automate the Indeed Apply process
   // outside of Indeed's official vendors and tooling is prohibited." So VEYRO only reads Indeed
   // (off until you turn it on) and never applies there; apply on the company's own site instead.
+  cards: { item: 'a[data-jk]', within: 'li', ref: { find: 'a[data-jk]', attr: 'data-jk' }, url: 'https://in.indeed.com/viewjob?jk={ref}', detail: '.jobsearch-RightPane' },
   flows: {
     find: 'flows/board.md',
   },

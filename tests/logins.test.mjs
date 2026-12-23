@@ -36,7 +36,8 @@ test('signed-out boards are the ones a run leaves out; unknown ones stay in', ()
 test('the sign-in run records each board through the CLI', () => {
   const p = checkPrompt([{ id: 'yc', url: 'https://www.workatastartup.com/companies' }]);
   assert.match(p, /yc https:\/\/www\.workatastartup\.com\/companies/);
-  assert.match(p, /veyro\.mjs login set <board> in/);
+  assert.match(p, /veyro\.mjs login set "<board>=in/);
+  assert.doesNotThrow(() => new Function(`return ${p.slice(p.indexOf('(() =>'), p.indexOf('})()') + 4)}`), 'the page script parses');
   assert.match(p, /Never type/);
 });
 

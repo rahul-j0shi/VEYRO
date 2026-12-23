@@ -40,6 +40,53 @@ function runFor(db, id) {
 }
 
 /**
+ * How much of each application limit a board has used: this run, 24 hours, 7 days, and every board together.
+ * cap null = no limit.
+ */
+export function usage(db, run, connector, at = Date.now()) {
+  const caps = JSON.parse(run.caps_json ?? '{}');
+  const since = (days) => new Date(at - days * 86_400_000).toISOString();
+  const count = (days, board) => db.prepare(`SELECT COUNT(*) AS n FROM applications WHERE status IN ('Submitting','Applied')
+    AND created_at >= ? AND (? IS NULL OR connector = ?)`).get(since(days), board, board).n;
+  const limit = (key, board, used) => {
+    const b = resolveBudget(db, key, board);
+    return { used, cap: b.value, source: b.source };
+  };
+  return {
+    run: {
+      used: db.prepare(`SELECT COUNT(*) AS n FROM applications WHERE run_id = ? AND connector = ? AND status IN ${COUNTS}`).get(run.id, connector).n,
+      cap: caps[connector] ?? caps.default ?? resolveBudget(db, 'applications.per-run', connector).value,
+    },
+    day: limit('applications.per-day', connector, count(1, connector)),
+    week: limit('applications.per-week', connector, count(7, connector)),
+    total: limit('applications.total-per-day', null, count(1, null)),
+  };
+}
+
+/** Submits a board can still make in this run: the tightest of its limits, and which one that is. */
+export function remaining(db, run, connector, at = Date.now()) {
+  const names = { run: 'this run', day: '24 hours', week: '7 days', total: 'all boards, 24 hours' };
+  return Object.entries(usage(db, run, connector, at))
+    .filter(([, l]) => l.cap != null)
+    .map(([k, l]) => ({ left: Math.max(0, l.cap - l.used), limit: names[k] }))
+    .sort((a, b) => a.left - b.left)[0] ?? { left: Infinity, limit: 'no limit' };
+}
+
+/** What an apply run did, from the records, so nobody has to add it up. */
+export function runSummary(db, runId) {
+  const run = runFor(db, Number(runId));
+  const boards = {};
+  const at = (c) => (boards[c ?? 'other'] ??= {});
+  for (const r of db.prepare(`SELECT connector, status, COUNT(*) AS n FROM applications WHERE run_id = ? GROUP BY 1, 2`).all(run.id)) at(r.connector)[r.status] = r.n;
+  for (const r of db.prepare(`SELECT connector, COUNT(*) AS n, SUM(status = 'skip') AS skipped FROM listings WHERE source_run_id = ? GROUP BY 1`).all(run.id)) {
+    Object.assign(at(r.connector), { new_jobs: r.n, skipped: r.skipped });
+  }
+  const leads = db.prepare(`SELECT COUNT(*) AS n FROM outreach WHERE status = 'needs_you' AND created_at >= ?`).get(run.started_at).n;
+  const questions = db.prepare('SELECT COUNT(*) AS n FROM open_questions WHERE created_at >= ?').get(run.started_at).n;
+  return { boards, ...(leads ? { leads } : {}), ...(questions ? { questions } : {}) };
+}
+
+/**
  * Reserve one submit. Returns { ok: true, application, dry_run } or
  * { ok: false, reasons, retry_after_seconds? }.
  */
@@ -56,35 +103,15 @@ export function claim(db, a, at = Date.now()) {
 
   const { reasons } = check(db, { company: a.company, title: a.role, url: a.url }, at);
 
-  const caps = JSON.parse(run.caps_json ?? '{}');
-  const cap = caps[a.connector] ?? caps.default ?? resolveBudget(db, 'applications.per-run', a.connector).value;
-  const inRun = db.prepare(`SELECT COUNT(*) AS n FROM applications WHERE run_id = ? AND connector = ? AND status IN ${COUNTS}`)
-    .get(run.id, a.connector).n;
-  if (cap != null && inRun >= cap) reasons.push(`cap reached for ${a.connector} in this run (${inRun}/${cap})`);
-
-  const since = new Date(at - 86_400_000).toISOString();
-  const day = resolveBudget(db, 'applications.per-day', a.connector);
-  const today = db.prepare(`SELECT COUNT(*) AS n FROM applications WHERE connector = ? AND status IN ('Submitting','Applied') AND created_at >= ?`)
-    .get(a.connector, since).n;
-  if (day.value != null && today >= day.value) reasons.push(`${a.connector}: ${today} submits in the last 24h (daily cap ${day.value}, ${day.source})`);
-
-  const week = resolveBudget(db, 'applications.per-week', a.connector);
-  if (week.value != null) {
-    const weekSince = new Date(at - 7 * 86_400_000).toISOString();
-    const n = db.prepare(`SELECT COUNT(*) AS n FROM applications WHERE connector = ? AND status IN ('Submitting','Applied') AND created_at >= ?`)
-      .get(a.connector, weekSince).n;
-    if (n >= week.value) {
-      reasons.push(week.source === 'connector default'
-        ? `${a.connector}: ${n} submits in the last 7 days (the board allows ${week.value} a week)`
-        : `${a.connector}: ${n} submits in the last 7 days (weekly cap ${week.value}, ${week.source})`);
-    }
+  const u = usage(db, run, a.connector, at);
+  if (u.run.cap != null && u.run.used >= u.run.cap) reasons.push(`cap reached for ${a.connector} in this run (${u.run.used}/${u.run.cap})`);
+  if (u.day.cap != null && u.day.used >= u.day.cap) reasons.push(`${a.connector}: ${u.day.used} submits in the last 24h (daily cap ${u.day.cap}, ${u.day.source})`);
+  if (u.week.cap != null && u.week.used >= u.week.cap) {
+    reasons.push(u.week.source === 'connector default'
+      ? `${a.connector}: ${u.week.used} submits in the last 7 days (the board allows ${u.week.cap} a week)`
+      : `${a.connector}: ${u.week.used} submits in the last 7 days (weekly cap ${u.week.cap}, ${u.week.source})`);
   }
-
-  const total = resolveBudget(db, 'applications.total-per-day');
-  if (total.value != null) {
-    const all = db.prepare(`SELECT COUNT(*) AS n FROM applications WHERE status IN ('Submitting','Applied') AND created_at >= ?`).get(since).n;
-    if (all >= total.value) reasons.push(`${all} submits across all boards in the last 24h (total daily cap ${total.value}, ${total.source})`);
-  }
+  if (u.total.cap != null && u.total.used >= u.total.cap) reasons.push(`${u.total.used} submits across all boards in the last 24h (total daily cap ${u.total.cap}, ${u.total.source})`);
 
   if (reasons.length) return { ok: false, reasons };
 

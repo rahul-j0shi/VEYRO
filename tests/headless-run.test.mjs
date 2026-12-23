@@ -18,6 +18,10 @@ test('claudeArgs streams JSON and routes permission prompts to VEYRO', () => {
   }
   assert.ok(a.includes('--chrome'));
   assert.ok(!claudeArgs({ prompt: 'x' }).includes('--chrome'));
+  assert.ok(!a.includes('--strict-mcp-config'));
+  const lean = claudeArgs({ prompt: 'x', chrome: true, lean: true, mcpConfig: '/m.json' });
+  assert.ok(lean.includes('--strict-mcp-config') && lean.includes('--disable-slash-commands') && lean.includes('--mcp-config') && lean.includes('--chrome'));
+  assert.equal(lean[lean.indexOf('--setting-sources') + 1], 'project');
 });
 
 test('the Claude Code process never inherits VEYRO mail credentials, and keeps the user own setup', () => {
@@ -38,7 +42,7 @@ test('a headless run streams into run events and closes the run with cost, turns
   const record = join(dir, 'claude-call.json');
   const r = spawnSync(process.execPath, [join(ROOT, 'src/pipelines/agent-worker.mjs'), String(id)], {
     cwd: ROOT,
-    env: { ...process.env, VEYRO_DB: dbPath, VEYRO_DATA: dir, VEYRO_CLAUDE_BIN: join(ROOT, 'tests/fixtures/fake-claude.mjs'), FAKE_CLAUDE_RECORD: record, VEYRO_TEST_SKIP_PREFLIGHT: '1', GMAIL_APP_PASSWORD: 'secret' },
+    env: { ...process.env, VEYRO_DB: dbPath, VEYRO_DATA: dir, VEYRO_PROFILE: join(ROOT, 'profile.example'), VEYRO_CLAUDE_BIN: join(ROOT, 'tests/fixtures/fake-claude.mjs'), FAKE_CLAUDE_RECORD: record, VEYRO_TEST_SKIP_PREFLIGHT: '1', GMAIL_APP_PASSWORD: 'secret' },
     encoding: 'utf8', timeout: 30000,
   });
   assert.equal(r.status, 0, r.stderr);
@@ -68,7 +72,7 @@ test('a headless Chrome run stops early when Claude in Chrome is not connected',
   db.close();
   spawnSync(process.execPath, [join(ROOT, 'src/pipelines/agent-worker.mjs'), String(id)], {
     cwd: ROOT, encoding: 'utf8', timeout: 30000,
-    env: { ...process.env, VEYRO_DB: dbPath, VEYRO_DATA: dir, VEYRO_CLAUDE_BIN: join(ROOT, 'tests/fixtures/fake-claude.mjs'), FAKE_CLAUDE_STREAM: stream, VEYRO_TEST_SKIP_PREFLIGHT: '1' },
+    env: { ...process.env, VEYRO_DB: dbPath, VEYRO_DATA: dir, VEYRO_PROFILE: join(ROOT, 'profile.example'), VEYRO_CLAUDE_BIN: join(ROOT, 'tests/fixtures/fake-claude.mjs'), FAKE_CLAUDE_STREAM: stream, VEYRO_TEST_SKIP_PREFLIGHT: '1' },
   });
   const db2 = openDb(dbPath);
   const run = db2.prepare('SELECT status, summary_json FROM runs WHERE id = ?').get(id);
