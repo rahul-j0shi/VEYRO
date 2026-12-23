@@ -19,12 +19,17 @@ export default (argv) => ({
 
 
   // veyro record application|outreach|question '<json>' | record listings '<json array>' (or - for stdin)
-  record() {
+  async record() {
     const [kind, json] = argv;
     if (kind === 'listings') {
-      const band = bandOf(loadMe());
       const me = loadMe();
-      return print(withDb((db) => recordListings(db, payload(json), band, process.env.VEYRO_RUN ? Number(process.env.VEYRO_RUN) : null, { floorFor: floorFor(db, me) })));
+      const items = payload(json);
+      // a JD read on the way is screened too; its parser loads only when there is one
+      const { screenJd, jdRules } = items.some?.((x) => x?.jd_text) ? await import('../../domain/screening/jd.mjs') : {};
+      const band = bandOf(me);
+      return print(withDb((db) => recordListings(db, items, band, process.env.VEYRO_RUN ? Number(process.env.VEYRO_RUN) : null, {
+        floorFor: floorFor(db, me), screenJd: screenJd && ((l) => screenJd(db, l, jdRules(me, band))),
+      })));
     }
     const fns = { application: recordApplication, outreach: recordOutreach, question: recordQuestion };
     if (!fns[kind]) throw new Error('usage: veyro record application|outreach|question|listings <json|->');

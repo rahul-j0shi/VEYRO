@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { join } from 'node:path';
 import { ENGINE_DIR } from '../platform-engine/index.mjs';
 import { upsertListing, tx } from '../../db/index.mjs';
-import { regionOf, parseYearsRange } from '../../utils/listing.mjs';
+import { regionOf, yearsInText } from '../../utils/listing.mjs';
 import { newSince } from '../../domain/fetch/cursors.mjs';
 
 const providerCache = new Map();
@@ -29,8 +29,9 @@ const salaryText = (s) => {
 
 /** An engine Job -> a VEYRO listing row. */
 export function toListing(connector, job) {
-  const text = `${job.title ?? ''}\n${job.description ?? ''}`;
-  const yrs = parseYearsRange(text);
+  const jd = job.description && job.description.length >= 200 ? job.description : null;
+  // A full JD's years are read by the JD screen (domain/screening/jd.mjs), which knows a team size from a requirement.
+  const yrs = yearsInText(`${job.title ?? ''}\n${jd ? '' : job.description ?? ''}`);
   const location = job.location || (job.locations ?? []).join('; ') || (job.workplaceType === 'remote' ? 'Remote' : '');
   return {
     connector,
@@ -43,12 +44,12 @@ export function toListing(connector, job) {
     work_mode: job.workplaceType ?? null,
     employment_type: job.employmentType ?? null,
     salary_text: salaryText(job.salary),
-    min_years: yrs?.min ?? null,
-    max_years: yrs?.max ?? null,
+    min_years: yrs.min,
+    max_years: yrs.max,
     visa_text: job.visaText ?? null,
     apply_method: 'external',
     posted_at: iso(job.postedAt),
-    jd_text: job.description && job.description.length >= 200 ? job.description : null,
+    jd_text: jd,
   };
 }
 

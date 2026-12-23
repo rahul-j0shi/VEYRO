@@ -1,10 +1,7 @@
 // Code pipelines: find, research, screen, triage, import.
 import { openDb } from '../../db/index.mjs';
 import { loadMe } from '../../domain/profile/index.mjs';
-import * as screening from '../../domain/screening/screen.mjs';
-import { bandOf } from '../../domain/screening/band.mjs';
-import { floorFor, globalFloorLpa } from '../../domain/screening/prefs.mjs';
-import { flags, print, withDb } from '../helpers.mjs';
+import { flags, print } from '../helpers.mjs';
 import { targetingFrom, searchTerms, experienceQuery, classifyTitle } from '../../domain/targeting/index.mjs';
 
 export default (argv) => ({
@@ -45,15 +42,18 @@ export default (argv) => ({
     print(out);
   },
 
-  // free prefilter of listings still 'new', then the experience band over every active listing
-  screen() {
+  // every free check on what's on file: titles, stated years, the JDs already read, the experience band; then the scores
+  async screen() {
+    const { screenAll } = await import('../../pipelines/run.mjs');
+    const { scoreListings } = await import('../../domain/scoring/index.mjs');
     const me = loadMe();
-    const band = bandOf(me);
-    print(withDb((db) => ({
-      band: `${band.min}-${band.max} yrs`,
-      screened: screening.screenNew(db, { minimumInr: globalFloorLpa(me) * 100_000, band, floorFor: floorFor(db, me), targeting: targetingFrom(me) }),
-      ...screening.screenBand(db, band),
-    })));
+    const targeting = targetingFrom(me);
+    const db = openDb();
+    try {
+      print({ ...(await screenAll(db, me, targeting)), scored: scoreListings(db, { me, targeting }).scored });
+    } finally {
+      db.close();
+    }
   },
 
 

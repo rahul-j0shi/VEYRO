@@ -11,10 +11,12 @@ const freshDb = () => openDb(join(mkdtempSync(join(tmpdir(), 'veyro-')), 'test.d
 const day = (n) => Date.parse('2026-12-20T00:00:00Z') - n * 86_400_000;
 const job = (i, age, extra = {}) => ({ title: "Backend Engineer", url: `https://feed.example/jobs/${i}`, company: `Acme ${i}`, location: 'Remote', postedAt: day(age), description: 'We need 2+ years of Python and PostgreSQL. '.repeat(10), ...extra });
 
-test('an engine job becomes a listing with years, region and the JD', () => {
+test('an engine job becomes a listing with region and the JD, and years only when they are stated as years', () => {
   const l = toListing('himalayas', job(1, 0, { salary: { min: 100000, max: 150000, currency: 'USD', period: 'year' } }));
   assert.equal(l.connector, 'himalayas');
-  assert.equal(l.min_years, 2);
+  assert.equal(l.min_years, null, "a full JD's years are left to the JD screen");
+  assert.equal(toListing('himalayas', job(1, 0, { description: 'Python, 2+ years' })).min_years, 2);
+  assert.equal(toListing('himalayas', job(1, 0, { description: 'Join our team of 40' })).min_years, null);
   assert.equal(l.region, 'remote');
   assert.equal(l.posted_at, '2026-12-20T00:00:00.000Z');
   assert.match(l.salary_text, /100,000-150,000 USD\/year/);

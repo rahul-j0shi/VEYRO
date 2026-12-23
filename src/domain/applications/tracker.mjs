@@ -145,7 +145,7 @@ export function canonicalUrl(db, url) {
   return db.prepare(`SELECT url FROM listings WHERE connector = 'yc' AND external_id = ? ORDER BY id LIMIT 1`).get(id)?.url ?? url;
 }
 
-export function recordListings(db, items, band = DEFAULT_BAND, runId = null, { floorFor = null } = {}) {
+export function recordListings(db, items, band = DEFAULT_BAND, runId = null, { floorFor = null, screenJd = null } = {}) {
   if (!Array.isArray(items)) throw new Error('record listings needs a JSON array');
   const counts = { new: 0, updated: 0, fit: 0, skip: 0, band: 0 };
   tx(db, () => {
@@ -180,6 +180,13 @@ export function recordListings(db, items, band = DEFAULT_BAND, runId = null, { f
         db.prepare(`UPDATE listings SET status = ?, fit_reason = CASE WHEN ? = 'skip' THEN fit_reason ELSE COALESCE(?, fit_reason) END,
             skip_reason = CASE WHEN ? = 'skip' THEN ? ELSE skip_reason END
           WHERE id = ? AND status NOT IN ('applied')`).run(status, status, reason, status, reason, id);
+      }
+      if (screenJd && it.jd_text && status !== 'skip') {
+        const why = screenJd(db.prepare('SELECT id, jd_text, location, salary_text, min_years, max_years FROM listings WHERE id = ?').get(id));
+        if (why) {
+          status = 'skip';
+          counts[why.split(':')[0]] = (counts[why.split(':')[0]] ?? 0) + 1;
+        }
       }
       counts[isNew ? 'new' : 'updated']++;
       if (status === 'skip') counts.skip++;

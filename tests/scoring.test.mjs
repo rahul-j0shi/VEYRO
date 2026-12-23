@@ -28,6 +28,8 @@ test('scores are stored, and redone once the JD arrives', () => {
   db.prepare('UPDATE listings SET jd_text = ? WHERE id = ?').run(jd, id);
   assert.equal(scoreListings(db, { me, at }).scored, 1);
   assert.ok(db.prepare('SELECT total FROM listing_scores WHERE listing_id = ?').get(id).total > 0);
+  db.prepare(`UPDATE listing_scores SET scored_at = '2026-01-01T00:00:00.000Z'`).run();
+  assert.equal(scoreListings(db, { me, at }).scored, 1, 'an older score is redone, since the posting has aged');
 });
 
 test('triage rules and the brief come from the profile', () => {

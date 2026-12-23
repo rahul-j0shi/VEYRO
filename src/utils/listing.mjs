@@ -25,6 +25,13 @@ export function parseYearsRange(text) {
   return one ? { min: Number(one[1]), max: null } : { min: null, max: null };
 }
 
+// Years stated in free text (a feed teaser, a title): only numbers followed by "years" count, so
+// "a team of 40" or "Engineer 2" is not experience. A full JD goes through screening/jd.mjs instead.
+export function yearsInText(text) {
+  const m = String(text ?? '').match(/(\d{1,2}(?:\.\d)?)\s*(?:(?:-|–|to)\s*(\d{1,2}(?:\.\d)?))?\s*\+?\s*(?:years?|yrs?)\b/i);
+  return m ? { min: Number(m[1]), max: m[2] ? Number(m[2]) : null } : { min: null, max: null };
+}
+
 // "3+ years" -> 3, "1-3 yrs" -> 1, "Any (new grads ok)" -> 0, unknown -> null
 export function parseMinYears(text) {
   if (text === null || text === undefined) return null;
@@ -34,14 +41,17 @@ export function parseMinYears(text) {
   return m ? Number(m[1]) : null;
 }
 
-// "5 months", "about 1 year", "3 days ago", "an hour" -> the date that long before `ref` (YYYY-MM-DD).
-// YC job pages state age, not dates, as of when the page was saved.
+// "5 months", "about 1 year", "3 days ago", "30+ days ago", "3d", "yesterday", "just now" -> the
+// date that long before `ref` (YYYY-MM-DD). YC job pages state age, not dates, as of when the page was saved.
 const UNIT_DAYS = { minute: 1 / 1440, hour: 1 / 24, day: 1, week: 7, month: 30.44, year: 365.25 };
+const SHORT_UNIT = { h: 'hour', d: 'day', w: 'week', mo: 'month', y: 'year' };
 export function ageToDate(text, ref = new Date()) {
   if (!text) return null;
-  const m = String(text).toLowerCase().match(/(\d+|an?|one)\s*(minute|hour|day|week|month|year)s?/);
-  if (!m) return null;
-  const n = /^\d+$/.test(m[1]) ? Number(m[1]) : 1;
-  const d = new Date(ref.getTime() - n * UNIT_DAYS[m[2]] * 86_400_000);
-  return d.toISOString().slice(0, 10);
+  const s = String(text).toLowerCase();
+  const back = (days) => new Date(ref.getTime() - days * 86_400_000).toISOString().slice(0, 10);
+  const m = s.match(/(\d+|an?|one|few)\s*\+?\s*(minute|hour|day|week|month|year)s?/) ?? s.match(/(\d+)\s*\+?\s*(h|d|w|mo|y)(?![a-z])/);
+  if (m) return back((/^\d+$/.test(m[1]) ? Number(m[1]) : m[1] === 'few' ? 3 : 1) * UNIT_DAYS[SHORT_UNIT[m[2]] ?? m[2]]);
+  if (/yesterday/.test(s)) return back(1);
+  if (/^\s*new\s*$|\btoday\b|just (now|posted)|moments? ago/.test(s)) return back(0);
+  return null;
 }

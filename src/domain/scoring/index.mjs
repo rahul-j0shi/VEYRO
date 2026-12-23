@@ -2,7 +2,7 @@
 // the title against your target roles, the stated years against your band, the JD's skills
 // against yours, how fresh the posting is, and what research found about the company.
 // Triage (a small model) later adds its own verdict; the queue orders by this score.
-import { now } from '../../db/index.mjs';
+import { now, tx } from '../../db/index.mjs';
 import { classifyTitle, DEFAULT_TARGETING } from '../targeting/index.mjs';
 
 export const WEIGHTS = Object.freeze({ title: 0.3, experience: 0.2, skills: 0.3, freshness: 0.15, company: 0.05 });
@@ -72,7 +72,7 @@ export function scoreListing(listing, { targeting = DEFAULT_TARGETING, skills = 
   return { total, parts, reasons };
 }
 
-/** Score every active listing that has no score yet, or whose JD arrived since it was scored. */
+/** Score every active listing with no score from today (postings age), or whose JD arrived since it was scored. */
 export function scoreListings(db, { me = {}, targeting = DEFAULT_TARGETING, connector = null, at = Date.now() } = {}) {
   const skills = skillTerms(me);
   const rows = db.prepare(`SELECT l.*, c.description, c.one_liner, c.hiring,
@@ -80,14 +80,14 @@ export function scoreListings(db, { me = {}, targeting = DEFAULT_TARGETING, conn
     FROM listings l LEFT JOIN companies c ON c.id = l.company_id
     LEFT JOIN listing_scores s ON s.listing_id = l.id
     WHERE l.status IN ('new','seen','fit','maybe') AND (? IS NULL OR l.connector = ?)
-      AND (s.listing_id IS NULL OR (s.had_jd = 0 AND length(COALESCE(l.jd_text, '')) >= 200))`).all(connector, connector);
+      AND (s.listing_id IS NULL OR substr(s.scored_at, 1, 10) < ? OR (s.had_jd = 0 AND length(COALESCE(l.jd_text, '')) >= 200))`).all(connector, connector, now().slice(0, 10));
   const save = db.prepare(`INSERT INTO listing_scores (listing_id, total, parts_json, reasons, had_jd, scored_at) VALUES (?, ?, ?, ?, ?, ?)
     ON CONFLICT(listing_id) DO UPDATE SET total = excluded.total, parts_json = excluded.parts_json, reasons = excluded.reasons, had_jd = excluded.had_jd, scored_at = excluded.scored_at`);
   const t = now();
-  for (const r of rows) {
+  tx(db, () => rows.forEach((r) => {
     const company = r.company_id ? { description: r.description, one_liner: r.one_liner, hiring: r.hiring, matching_roles: r.matching_roles } : null;
     const s = scoreListing(r, { targeting, skills, company, at });
     save.run(r.id, s.total, JSON.stringify(s.parts), s.reasons.join(' · '), String(r.jd_text ?? '').length >= 200 ? 1 : 0, t);
-  }
+  }));
   return { scored: rows.length };
 }

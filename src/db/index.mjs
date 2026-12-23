@@ -138,8 +138,9 @@ export function putDocument(db, { kind, title, mime, content, source_path = null
   return Number(r.lastInsertRowid);
 }
 
-export function startRun(db, pipeline, connector = null) {
-  const r = db.prepare('INSERT INTO runs (pipeline, connector, started_at) VALUES (?,?,?)').run(pipeline, connector, now());
+// pid: the process doing the work, so a run that dies with it can be closed (pipelines/agent.mjs reapDeadRuns).
+export function startRun(db, pipeline, connector = null, pid = null) {
+  const r = db.prepare('INSERT INTO runs (pipeline, connector, started_at, pid) VALUES (?,?,?,?)').run(pipeline, connector, now(), pid);
   return Number(r.lastInsertRowid);
 }
 

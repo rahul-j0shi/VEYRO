@@ -1,69 +1,15 @@
-### 1. Hard DQ check
-Scan the JD text for the Hard DQ Criteria listed in the brief. If any hit, you
-already know the score is ≤ 2.5. Note the DQ reason and skip step 2.
+The candidate applies wherever there is any chance, so the verdict turns on one question: is there a
+reason this application has zero chance? The score only orders the ones that pass.
 
-### 2. Quick score
-Assess five dimensions. 1–2 sentences per dimension — no prose, no headers.
-(Weights below are defaults; if the brief defines its own dimension weights,
-use those.)
+1. **Zero chance → FAIL.** Check the ZERO-CHANCE REASONS and the brief's Hard DQ criteria. One plain hit
+   is a FAIL at 2.5 or below; name it. When unsure whether one applies, it doesn't.
+2. **Unreadable → SKIP, 0/5.** Empty text, a generic careers page, or a posting that says it's closed.
+3. **Everything else → score it.** Rate each 1-5, then take the weighted mean, to the nearest 0.1:
+   archetype fit 35% (direct hit 4-5, adjacent 3), comp 25% (only when stated; unstated comp is left
+   out and the other weights are rescaled, never guessed), location 25% (the brief's location rules),
+   proof points that match the requirements 15%. Subtract 0.5 per soft red flag in the brief.
+   3.5 or more → PASS; 3.0-3.4 → MARGINAL. A gap that isn't a zero-chance reason never takes a job
+   below 3.5: score it 3.5 and name the gap.
+4. A company on the brief's priority list is always PASS.
 
-**Archetype fit (weight 35%):** Does this map to one of the target archetypes in
-the brief? Score 1–5. A direct archetype hit = 4–5. Adjacent = 3. Mismatch = 1–2.
-
-**Comp (weight 25%):** Does stated comp clear the comp strategy
-threshold in the brief? Use the published range when the posting states one.
-When it states none, comp is unknown. Leave that term out of the sum and rescale
-the other weights so they still add up to 1. Do not estimate pay from the title,
-the company, or the location, and do not use 3 as a stand-in. Unknown comp does
-not move the score.
-
-**Location (weight 25%):** Score per the Location Scoring rules in the brief.
-Flag high-travel or relocation risk explicitly.
-
-**CV match estimate (weight 15%):** Do the proof points in the brief map
-directly to JD requirements? Strong overlap = 4–5. Partial = 3. No match = 1–2.
-
-**Red flags (adjustment):** Apply the Soft Red Flags from the brief at −0.5 each.
-Hard DQs override to ≤2.5.
-
-**Global score** = (archetype × 0.35) + (comp × 0.25) + (location × 0.25) +
-(cv_match × 0.15) + red_flag_adjustment. Round to nearest 0.1.
-
-### 3. Verdict
-| Score | Verdict |
-|-------|---------|
-| ≥ 3.5 | **PASS** — worth applying to |
-| 3.0 up to 3.5 | **MARGINAL** — shown to the user, who decides |
-| below 3.0 | **FAIL** — clear no-go |
-| N/A | **SKIP** — inaccessible posting |
-
-A threshold given in the brief replaces 3.5.
-
-**Priority override:** If the company is on the Priority Override List in the
-brief, return PASS regardless of score. Check the company name before returning a
-verdict.
-
-### 4. Return
-Return ONLY this single line. No prose. No markdown. No headers.
-
-```text
-TRIAGE: {PASS|MARGINAL|FAIL|SKIP} | {Company} | {Role} | {Score}/5 | {reason ≤ 25 words}
-```
-
-The line is machine-readable: keep the `TRIAGE:` prefix, the verdict keyword and
-the `{Company} | {Role} | {Score}/5` cells exactly as written above.
-
-**Examples:**
-```text
-TRIAGE: PASS | Acme Corp | Senior Program Manager | 4.3/5 | Remote, comp clears floor, archetype direct match, 3+ proof points map
-TRIAGE: FAIL | Globex | Staff Engineer | 2.0/5 | Hard DQ: primary hands-on coding required — outside target archetypes
-TRIAGE: MARGINAL | Initech | Sr PM | 3.4/5 | Required cert is a gap, travel risk, comp barely clears floor
-TRIAGE: SKIP | Umbrella | Program Manager | 0/5 | Posting redirected to generic careers page — expired
-TRIAGE: SKIP | Hooli | VP, Engineering | 0/5 | Page says the listing was removed — expired
-```
-
-## Rules
-- Max 500 tokens of output total
-- Return the TRIAGE line as the very last line of your response
-- If you are uncertain whether a DQ applies, score conservatively and note it
-- Triage produces INTERNAL assessments only — no employer-facing content
+Weights or thresholds given in the brief replace these.
